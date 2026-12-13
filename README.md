@@ -48,3 +48,8 @@ Admin logini bilan kiring → Admin → "Yangi test qo'shish". Namuna testni o'c
 - Repozitoriydagi Dockerfile bilan ishga tushadi, port: PORT o'zgaruvchisi.
 - Doimiy disk (volume) ulang va DATA_DIR ni shu diskka yo'naltiring (masalan /data). Diskisiz har qayta ishga tushganda ma'lumot o'chadi.
 - O'zgaruvchilar: ADMIN_USERNAME, ADMIN_PASSWORD, ANTHROPIC_API_KEY, BOT_TOKEN, COOKIE_SECURE=1.
+
+## Saytda "Telegram orqali kirish" tugmasi
+1. Railway Variables: BOT_USERNAME = botingiz username'i (@ siz).
+2. BotFather → /setdomain → botni tanlang → saytning domenini yuboring (masalan tbv-ielts-production.up.railway.app).
+3. Kirish sahifasida Telegram tugmasi chiqadi; login-parol zaxira sifatida qoladi.

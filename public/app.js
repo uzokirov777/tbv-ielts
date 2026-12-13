@@ -26,7 +26,8 @@ async function api(url, body) {
 }
 
 async function refreshMe() {
-  me = (await api('me')).user;
+  const r = await api('me');
+  me = r.user; window.BOT = r.bot;
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
@@ -78,19 +79,32 @@ async function practice() {
 
 // ---------- Kirish ----------
 function signin() {
-  app.innerHTML = `<form class="box panel">
-    <h2>Kirish / ro'yxatdan o'tish</h2>
-    <input name="username" placeholder="Login" autocomplete="username" required>
-    <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
-    <button class="primary wide" value="login">Kirish</button>
-    <button class="wide" value="register">Yangi hisob ochish</button>
-    <div class="err"></div></form>`;
+  const bot = window.BOT;
+  app.innerHTML = `<div class="auth">
+    <div class="auth-card">
+      <span class="tile">${ic('premium', 24)}</span>
+      <h2>Topic Based Vocabulary'ga kirish</h2>
+      <p class="mute">Natijalaringiz saqlanadi, Premium hisobingizga ulanadi.</p>
+      ${bot ? `<div id="tgbtn" class="tgbtn"></div><p class="mute small">Telegram'da bir marta tasdiqlaysiz, parol kerak emas.</p>` : ''}
+      <details ${bot ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
+        <form><input name="username" placeholder="Login" autocomplete="username" required>
+          <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
+          <button class="primary wide" value="login">Kirish</button><button class="wide" value="register">Yangi hisob ochish</button></form>
+      </details>
+      <div class="err"></div>
+    </div></div>`;
+  const done = async () => { await refreshMe(); location.hash = '#/'; };
+  if (bot) {
+    window.onTgAuth = async (user) => { try { await api('tg-widget', user); await done(); } catch (x) { $('.err').textContent = x.message; } };
+    const sc = document.createElement('script');
+    sc.async = true; sc.src = 'https://telegram.org/js/telegram-widget.js?22';
+    sc.dataset.telegramLogin = bot; sc.dataset.size = 'large'; sc.dataset.radius = '12'; sc.dataset.onauth = 'onTgAuth(user)'; sc.dataset.requestAccess = 'write';
+    $('#tgbtn').append(sc);
+  }
   $('form').onsubmit = async (e) => {
     e.preventDefault();
-    try {
-      await api(e.submitter.value, Object.fromEntries(new FormData(e.target)));
-      await refreshMe(); location.hash = '#/';
-    } catch (x) { $('.err').textContent = x.message; }
+    try { await api(e.submitter.value, Object.fromEntries(new FormData(e.target))); await done(); }
+    catch (x) { $('.err').textContent = x.message; }
   };
 }
 

@@ -47,6 +47,16 @@ CREATE TABLE IF NOT EXISTS partners(user_id INTEGER PRIMARY KEY REFERENCES users
 try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); } catch {}
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
+const BOT_USERNAME = (process.env.BOT_USERNAME || '').replace(/^@/, '');
+function tgUser(tg) {
+  if (!Number.isSafeInteger(tg.id)) fail(400, 'Telegram foydalanuvchisi topilmadi');
+  const name = tg.username ? '@' + tg.username : [tg.first_name, tg.last_name].filter(Boolean).join(' ').slice(0, 60) || 'tg_' + tg.id;
+  const login = 'tg_' + tg.id;
+  const u = q('SELECT id FROM users WHERE username=?').get(login);
+  if (u) { q('UPDATE users SET tg_name=? WHERE id=?').run(name, u.id); return u.id; }
+  return Number(q('INSERT INTO users(username,pass,tg_name,created) VALUES(?,?,?,?)').run(login, hash(crypto.randomBytes(24).toString('hex')), name, Date.now()).lastInsertRowid);
+}
+const sameHex = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 db.exec('CREATE TABLE IF NOT EXISTS exam_dates(id INTEGER PRIMARY KEY, provider TEXT NOT NULL, city TEXT NOT NULL, day TEXT NOT NULL, slots TEXT NOT NULL, created INTEGER, UNIQUE(provider, city, day))');
 const CITIES = ['Tashkent', 'Samarkand', 'Namangan', 'Fergana', 'Urgench', 'Andijan', 'Bukhara', 'Jizzakh', 'Navoi', 'Termez', 'Nukus', 'Karshi'];
 const SLOTS = ['morning', 'afternoon', 'evening'];
@@ -224,7 +234,7 @@ async function api(req, res, url) {
 
   switch (route) {
     case 'GET /api/me':
-      return send(res, 200, { user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0) } : null });
+      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0) } : null });
     case 'POST /api/register': {
       rateLimit(req);
       const b = await readJson(req);
@@ -254,14 +264,19 @@ async function api(req, res, url) {
       const good = crypto.createHmac('sha256', secret).update(check).digest('hex');
       if (given.length !== good.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(good))) fail(401, "Telegram ma'lumoti tasdiqlanmadi");
       if (Date.now() / 1000 - Number(params.get('auth_date')) > 86400) fail(401, 'Telegram sessiyasi eskirgan, ilovani qayta oching');
-      const tg = JSON.parse(params.get('user') || '{}');
-      if (!Number.isSafeInteger(tg.id)) fail(400, "Telegram foydalanuvchisi topilmadi");
-      const name = tg.username ? '@' + tg.username : [tg.first_name, tg.last_name].filter(Boolean).join(' ').slice(0, 60) || 'tg_' + tg.id;
-      const login = 'tg_' + tg.id;
-      let u = q('SELECT id FROM users WHERE username=?').get(login);
-      if (u) q('UPDATE users SET tg_name=? WHERE id=?').run(name, u.id);
-      else u = { id: Number(q('INSERT INTO users(username,pass,tg_name,created) VALUES(?,?,?,?)').run(login, hash(crypto.randomBytes(24).toString('hex')), name, Date.now()).lastInsertRowid) };
-      return startSession(res, u.id);
+      return startSession(res, tgUser(JSON.parse(params.get('user') || '{}')));
+    }
+    case 'POST /api/tg-widget': {
+      // Saytdagi "Telegram orqali kirish" tugmasi (Telegram Login Widget)
+      rateLimit(req);
+      if (!BOT_TOKEN) fail(503, 'Telegram orqali kirish sozlanmagan');
+      const b = await readJson(req);
+      const fields = Object.entries(b).filter(([k, v]) => k !== 'hash' && v != null && ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date'].includes(k));
+      const check = fields.map(([k, v]) => `${k}=${v}`).sort().join('\n');
+      const secret = crypto.createHash('sha256').update(BOT_TOKEN).digest();
+      if (!sameHex(String(b.hash || ''), crypto.createHmac('sha256', secret).update(check).digest('hex'))) fail(401, "Telegram ma'lumoti tasdiqlanmadi");
+      if (Date.now() / 1000 - Number(b.auth_date) > 86400) fail(401, 'Qayta urinib ko\'ring');
+      return startSession(res, tgUser({ id: Number(b.id), username: b.username, first_name: b.first_name, last_name: b.last_name }));
     }
     case 'POST /api/logout': {
       await readJson(req);
