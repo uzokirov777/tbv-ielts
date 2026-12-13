@@ -85,13 +85,9 @@ function signin() {
       <span class="tile">${ic('premium', 24)}</span>
       <h2>Topic Based Vocabulary'ga kirish</h2>
       <p class="mute">Natijalaringiz saqlanadi, Premium hisobingizga ulanadi.</p>
-      ${bot ? `<div id="tgbtn" class="tgbtn"></div><p class="mute small">Telegram'da bir marta tasdiqlaysiz, parol kerak emas.</p>
-        <details class="switch"><summary>Boshqa Telegram akkaunt bilan kirish</summary>
-          <ol><li><a href="https://oauth.telegram.org" target="_blank" rel="noopener">oauth.telegram.org</a> sahifasini oching va <b>Log out</b> ni bosing.</li>
-            <li>Shu sahifaga qaytib, sahifani yangilang va Telegram tugmasini bosing.</li>
-            <li>Kerakli akkauntning telefon raqamini kiriting va Telegram'da tasdiqlang.</li></ol>
-          <p class="mute small">Yoki saytni brauzerning yashirin oynasida oching (Ctrl+Shift+N).</p>
-          <button type="button" class="wide" id="reload">Sahifani yangilash</button></details>` : ''}
+      ${bot ? `<div class="qrlogin"><div id="qr" class="qr"></div>
+          <div class="qrtext"><b>Telegram orqali kirish</b><span class="mute">Telefon kamerasi yoki Telegram bilan QR kodni skanerlang, botda <b>"Ha, saytga kiraman"</b> ni bosing.</span>
+          <a class="btn primary" id="tglink" target="_blank" rel="noopener">Telegram'da ochish</a><span class="mute small" id="qrstate">Tasdiqlashni kutyapmiz...</span></div></div>` : ''}
       <details ${bot ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
         <form><input name="username" placeholder="Login" autocomplete="username" required>
           <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
@@ -100,13 +96,29 @@ function signin() {
       <div class="err"></div>
     </div></div>`;
   const done = async () => { await refreshMe(); location.hash = '#/'; };
-  $('#reload')?.addEventListener('click', () => location.reload());
   if (bot) {
-    window.onTgAuth = async (user) => { try { await api('tg-widget', user); await done(); } catch (x) { $('.err').textContent = x.message; } };
-    const sc = document.createElement('script');
-    sc.async = true; sc.src = 'https://telegram.org/js/telegram-widget.js?22';
-    sc.dataset.telegramLogin = bot; sc.dataset.size = 'large'; sc.dataset.radius = '12'; sc.dataset.onauth = 'onTgAuth(user)'; sc.dataset.requestAccess = 'write';
-    $('#tgbtn').append(sc);
+    let stop = false, timer;
+    cleanup = () => { stop = true; clearTimeout(timer); };
+    const start = async () => {
+      try {
+        const { code, link } = await api('qr-login', {});
+        $('#tglink').href = link;
+        const box = $('#qr'); box.innerHTML = '';
+        if (window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(link); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+        else box.innerHTML = '<span class="mute small">QR yuklanmadi — tugmani bosing</span>';
+        const began = Date.now();
+        const poll = async () => {
+          if (stop) return;
+          const r = await fetch('/api/qr-login/' + code);
+          if (r.status === 410 || Date.now() - began > 540000) { $('#qrstate').textContent = 'Kod yangilanmoqda...'; return start(); }
+          const j = await r.json();
+          if (j.ok) { $('#qrstate').textContent = 'Kirdingiz!'; return done(); }
+          timer = setTimeout(poll, 2000);
+        };
+        poll();
+      } catch (x) { $('.err').textContent = x.message; }
+    };
+    start();
   }
   $('form').onsubmit = async (e) => {
     e.preventDefault();

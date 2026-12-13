@@ -67,7 +67,7 @@ const PRICE_SUM = 49000;
 async function botSend(chatId, text, photoFile) {
   if (!BOT_TOKEN || !chatId) return;
   try {
-    const url = `https://api.telegram.org/bot${BOT_TOKEN}/${photoFile ? 'sendPhoto' : 'sendMessage'}`;
+    const url = `${process.env.TG_API || "https://api.telegram.org"}/bot${BOT_TOKEN}/${photoFile ? 'sendPhoto' : 'sendMessage'}`;
     if (photoFile) {
       const fd = new FormData();
       fd.append('chat_id', String(chatId)); fd.append('caption', text);
@@ -260,8 +260,69 @@ function saveImage(dataUrl) {
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 
 // ---------- API ----------
+// ---------- QR / bot havolasi orqali kirish ----------
+// Sayt bir martalik kod yaratadi -> foydalanuvchi botda /start login_<kod> ni ochadi
+// -> botda "Tasdiqlash"ni bosadi -> sayt kodni tekshirib sessiya ochadi.
+const loginCodes = new Map(); // kod -> { created, tg }
+const SITE_URL = process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
+setInterval(() => { for (const [k, v] of loginCodes) if (Date.now() - v.created > 600000) loginCodes.delete(k); }, 60000).unref();
+async function botCall(method, payload) {
+  const r = await fetch(`${process.env.TG_API || "https://api.telegram.org"}/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(60000) });
+  return r.json();
+}
+async function onUpdate(u) {
+  const m = u.message, cb = u.callback_query;
+  if (m?.text?.startsWith('/start')) {
+    const code = /^\/start login_([A-Za-z0-9_-]{20,64})$/.exec(m.text.trim())?.[1];
+    if (code && loginCodes.has(code)) {
+      return botCall('sendMessage', { chat_id: m.chat.id,
+        text: "TBV saytiga kirishni tasdiqlaysizmi?\n\nAgar bu QR kod yoki havolani o'zingiz ochmagan bo'lsangiz, tasdiqlamang.",
+        reply_markup: { inline_keyboard: [[{ text: '✅ Ha, saytga kiraman', callback_data: 'login:' + code }]] } });
+    }
+    if (code) return botCall('sendMessage', { chat_id: m.chat.id, text: "Kod eskirgan. Saytdagi kirish sahifasini yangilab, qayta urinib ko'ring." });
+    return botCall('sendMessage', { chat_id: m.chat.id, text: "Topic Based Vocabulary IELTS platformasiga xush kelibsiz! Quyidagi tugma orqali oching 👇",
+      reply_markup: SITE_URL ? { inline_keyboard: [[{ text: '📚 Platformani ochish', web_app: { url: SITE_URL } }]] } : undefined });
+  }
+  if (cb?.data?.startsWith('login:')) {
+    const entry = loginCodes.get(cb.data.slice(6));
+    if (!entry || entry.tg) return botCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Kod eskirgan yoki ishlatilgan', show_alert: true });
+    entry.tg = cb.from;
+    await botCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Tasdiqlandi' });
+    return botCall('editMessageText', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: '✅ Tasdiqlandi. Saytga qayting — kirdingiz.' });
+  }
+}
+async function pollBot() {
+  if (!BOT_TOKEN) return;
+  let offset = 0;
+  try { await botCall('deleteWebhook', {}); } catch {}
+  for (;;) {
+    try {
+      const r = await botCall('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
+      for (const u of r.result || []) { offset = u.update_id + 1; onUpdate(u).catch((e) => console.error('Bot:', e.message)); }
+      if (!r.ok) await new Promise((ok) => setTimeout(ok, 5000));
+    } catch { await new Promise((ok) => setTimeout(ok, 5000)); }
+  }
+}
+pollBot();
+
 async function api(req, res, url) {
   const user = currentUser(req);
+  if (url.pathname === '/api/qr-login' && req.method === 'POST') {
+    rateLimit(req);
+    if (!BOT_TOKEN || !BOT_USERNAME) fail(503, 'Telegram orqali kirish sozlanmagan');
+    await readJson(req);
+    const code = crypto.randomBytes(24).toString('base64url');
+    loginCodes.set(code, { created: Date.now(), tg: null });
+    return send(res, 200, { code, link: `https://t.me/${BOT_USERNAME}?start=login_${code}` });
+  }
+  if (url.pathname.startsWith('/api/qr-login/') && req.method === 'GET') {
+    const code = url.pathname.slice('/api/qr-login/'.length);
+    const entry = loginCodes.get(code);
+    if (!entry || Date.now() - entry.created > 600000) { loginCodes.delete(code); return send(res, 410, { error: 'Kod eskirdi' }); }
+    if (!entry.tg) return send(res, 200, { pending: true });
+    loginCodes.delete(code);
+    return startSession(res, tgUser({ id: entry.tg.id, username: entry.tg.username, first_name: entry.tg.first_name, last_name: entry.tg.last_name }));
+  }
   const need = () => user || fail(401, 'Avval tizimga kiring');
   const admin = () => (need().is_admin ? user : fail(403, 'Faqat admin uchun'));
   const route = req.method + ' ' + url.pathname.replace(/\/\d+(?=\/|$)/, '/:id');
@@ -656,7 +717,7 @@ function sendFile(req, res, file, name) {
 
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 http.createServer(async (req, res) => {

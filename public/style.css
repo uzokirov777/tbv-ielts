@@ -287,3 +287,9 @@ body.in-exam main{max-width:none}
 .auth-card details.switch summary{color:var(--accent);font-size:13.5px}
 .switch ol{margin:12px 0 8px 18px;font-size:14px;line-height:1.6;color:var(--text)}.switch li{margin:4px 0}
 .switch a{color:var(--accent);font-weight:600}
+.qrlogin{display:flex;gap:18px;align-items:center;margin:22px 0 6px;padding:16px;border-radius:16px;background:var(--soft);text-align:left}
+.qr{flex:none;width:196px;height:196px;padding:8px;border-radius:12px;background:#fff;display:grid;place-items:center}
+.qr svg{width:180px;height:180px}
+.qrtext{display:flex;flex-direction:column;gap:8px;font-size:14px}.qrtext b{font-size:15px}.qrtext .btn{align-self:flex-start}
+@media(max-width:560px){.qrlogin{flex-direction:column;text-align:center}.qrtext .btn{align-self:stretch}}
+.auth-card{max-width:520px}
