@@ -287,7 +287,7 @@ async function progress() {
   list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
   const chart = bandChart(list);
-  app.innerHTML = `<h2>Natijalarim</h2>${streakCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
+  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
     <b>${a.status === 'done' ? 'Band ' + Number(a.band) : label[a.status] || ''}</b></a>`).join('') || '<p class="mute">Hali test ishlamagansiz.</p>');
   typeAnalysis($('#tanalysis'), list);
@@ -528,8 +528,13 @@ async function route() {
   const [page, a, b, c] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: 'premium' }[a] ?? (a || 'cd-tests'))
     : { '': 'home', test: c ? 'mock' : 'writing-questions', quiz: b ? 'mock' : 'cd-tests', result: 'progress' }[page || ''] ?? page;
-  const tab = MATERIAL_TABS.includes(nav) || nav === 'materials' ? 'materials' : nav;
-  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
+  const inMat = MATERIAL_TABS.includes(nav) || nav === 'materials';
+  const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
+  const tab = inMat ? 'materials' : meNav ? 'me' : nav === 'writing-questions' ? 'cd-tests' : nav;
+  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'me') || (inMat && x.dataset.nav === 'materials' && nav === 'materials')));
+  document.getElementById('subnav')?.classList.toggle('open', inMat);
+  document.querySelector('.has-sub')?.classList.toggle('open', inMat);
+  document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
     '': home, signin, progress, materials: materialsPage, leaderboard: leaderboardPage,

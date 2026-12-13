@@ -48,6 +48,30 @@ async function typeAnalysis(box, attempts) {
 }
 
 // ---------- Xatolar daftari ----------
+// "Mening natijalarim": bitta sahifa, uchta tab
+const meTabs = (on) => `<h1 class="me-h">Mening natijalarim</h1><div class="tabs me-tabs">${[['progress', 'progress', 'Natijalar va tahlil'], ['mistakes', 'notebook', 'Xatolar daftari'], ['leaderboard', 'trophy', 'Reyting']]
+  .map(([k, i, n]) => `<a class="${k === on ? 'on' : ''}" href="#/${k}">${ic(i, 15)} ${n}</a>`).join('')}</div>`;
+
+// Bosh sahifa: tugallanmagan ishlar
+async function resumeBlock() {
+  const box = $('#resume');
+  if (!box || !me) return;
+  const items = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      const pre = `quiz:${me.username}:`, m = k && k.startsWith(pre) && /^\d+$/.test(k.slice(pre.length)) ? [0, k.slice(pre.length)] : null;
+      if (m) items.push({ kind: 'quiz', id: +m[1] });
+    }
+  } catch {}
+  const [quizzes, mocks] = await Promise.all([items.length ? api('quizzes').catch(() => []) : [], api('mocks').catch(() => ({ runs: [] }))]);
+  const cards = [];
+  (mocks.runs || []).filter((r) => r.next).slice(0, 1).forEach((r) => cards.push(`<a class="resume" href="#/mock/run/${r.id}"><span class="tile sm">${ic('target', 18)}</span><span><b>${esc(r.title)}</b><small class="mute">Mock exam · keyingi bosqich: ${SKILL_UZ[r.next]}</small></span><span class="btn primary">Davom ettirish</span></a>`));
+  items.forEach((x) => { const t = quizzes.find((q) => q.id === x.id); if (t) cards.push(`<a class="resume" href="#/quiz/${t.id}"><span class="tile sm">${ic(t.skill, 18)}</span><span><b>${esc(t.title)}</b><small class="mute">Tugallanmagan test · javoblaringiz saqlangan</small></span><span class="btn primary">Davom ettirish</span></a>`); });
+  if (!box.isConnected || !cards.length) return;
+  box.innerHTML = `<h2 class="sec" style="margin-top:0">Davom ettirish</h2>${cards.slice(0, 3).join('')}`;
+}
+
 async function mistakesPage(mode) {
   if (!me) return signin();
   const list = await api('mistakes');
@@ -57,8 +81,8 @@ async function mistakesPage(mode) {
   const types = [...new Map(list.map((x) => [typeKey(x.type), x.type])).entries()];
   const draw = () => {
     const items = list.filter((x) => !filter || typeKey(x.type) === filter);
-    app.innerHTML = `<section class="hero-sm"><span class="tile">${ic('notebook', 24)}</span><div><h1>Xatolar daftari</h1>
-      <p class="mute">Reading va Listening testlarida xato qilgan savollaringiz shu yerga avtomatik yig'iladi. Qayta ishlab, to'g'ri topsangiz — daftardan o'chadi.</p></div></section>
+    app.innerHTML = `${meTabs('mistakes')}
+      <p class="mute">Reading va Listening testlarida xato qilgan savollaringiz shu yerga avtomatik yig'iladi. Qayta ishlab, to'g'ri topsangiz — daftardan o'chadi.</p>
       ${list.length ? `<div class="mk-top"><div class="tabs">${[['', `Hammasi (${list.length})`], ...types.map(([k, n]) => [k, `${n} (${list.filter((x) => typeKey(x.type) === k).length})`])]
         .map(([k, n]) => `<button data-f="${esc(k)}" class="${k === filter ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
         <a class="btn primary" href="#/mistakes/practice">${ic('arrow', 16)} Xatolarimni qayta ishlash (${items.length})</a></div>

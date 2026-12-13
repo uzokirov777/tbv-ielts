@@ -90,14 +90,14 @@ async function home() {
     app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span>
         <h1>Xush kelibsiz, ${esc(me.username)}!</h1><p>Barcha materiallar siz uchun ochiq. Qayerdan davom etamiz?</p>
         <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing yozish</a></div></section>
-      <div id="mystats"></div><div id="refbox"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
-    myStats(); referralBlock($('#refbox'));
+      <div id="resume"></div><div id="mystats"></div><div id="refbox"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+    resumeBlock(); myStats(); referralBlock($('#refbox'));
     return;
   }
   // Premium bo'lmagan: birinchi ekranda taklif
-  app.innerHTML = `${offerHTML()}<div id="refbox"></div><div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+  app.innerHTML = `${me ? '<div id="resume"></div>' : ''}${offerHTML()}<div id="refbox"></div><div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
   payBox();
-  if (me) { myStats(); referralBlock($('#refbox')); }
+  if (me) { resumeBlock(); myStats(); referralBlock($('#refbox')); }
 }
 async function referralBlock(box) {
   if (!box || !me || !window.BOT) return;
@@ -136,9 +136,8 @@ async function leaderboardPage() {
   const row = (x) => `<div class="lb-row${x.me ? ' me' : ''}"><span class="rk r${x.rank}">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>
     <span class="nm">${esc(x.name)}${x.me ? ' <span class="badge">Siz</span>' : ''}</span><span class="vals"><b>${x.n}</b> test${x.avg ? ` · <b>${x.avg}</b> o'rtacha` : ''}</span></div>`;
   const mineOut = r.me && r.me.rank > 10 ? `<div class="lb-sep">…</div>${row(r.me)}` : '';
-  app.innerHTML = `<section class="hero-sm"><span class="tile">${ic('trophy', 24)}</span><div><h1>Haftalik reyting</h1>
-      <p class="mute">Har dushanba yangilanadi. Eng ko'p test ishlaganlar yuqorida, teng bo'lsa — o'rtacha band. G'oliblar ${esc('@topic_based_vocabulary')} kanalida e'lon qilinadi.</p></div></section>
-    ${streakCard(true)}
+  app.innerHTML = `${me ? meTabs('leaderboard') : `<h1>Haftalik reyting</h1>`}
+    <p class="mute">Har dushanba yangilanadi. Eng ko'p test ishlaganlar yuqorida, teng bo'lsa — o'rtacha band. G'oliblar @topic_based_vocabulary kanalida e'lon qilinadi.</p>
     <div class="panel lb"><div class="row"><h3 style="margin:0">Bu hafta</h3><span class="mute small">${ic('clock', 14)} Tugashiga ${dd} kun ${hh} soat · ${r.total} ishtirokchi</span></div>
       ${r.top.length ? r.top.map(row).join('') + mineOut : `<p class="mute">Bu hafta hali hech kim test ishlamadi. Birinchi bo'ling!</p>`}
       ${me && !r.me ? `<p class="mute small">Siz hali bu hafta reytingda yo'qsiz — bitta test ishlasangiz ro'yxatga tushasiz.</p>` : ''}
