@@ -48,13 +48,16 @@ try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); }
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const BOT_USERNAME = (process.env.BOT_USERNAME || '').replace(/^@/, '');
+// Telegram orqali kirganda admin bo'ladiganlar (username, vergul bilan)
+const ADMIN_TG = (process.env.ADMIN_TELEGRAM || '').toLowerCase().split(',').map((x) => x.trim().replace(/^@/, '')).filter(Boolean);
 function tgUser(tg) {
   if (!Number.isSafeInteger(tg.id)) fail(400, 'Telegram foydalanuvchisi topilmadi');
   const name = tg.username ? '@' + tg.username : [tg.first_name, tg.last_name].filter(Boolean).join(' ').slice(0, 60) || 'tg_' + tg.id;
   const login = 'tg_' + tg.id;
+  const isAdmin = tg.username && ADMIN_TG.includes(String(tg.username).toLowerCase()) ? 1 : 0;
   const u = q('SELECT id FROM users WHERE username=?').get(login);
-  if (u) { q('UPDATE users SET tg_name=? WHERE id=?').run(name, u.id); return u.id; }
-  return Number(q('INSERT INTO users(username,pass,tg_name,created) VALUES(?,?,?,?)').run(login, hash(crypto.randomBytes(24).toString('hex')), name, Date.now()).lastInsertRowid);
+  if (u) { q('UPDATE users SET tg_name=?, is_admin=MAX(is_admin,?) WHERE id=?').run(name, isAdmin, u.id); return u.id; }
+  return Number(q('INSERT INTO users(username,pass,tg_name,is_admin,created) VALUES(?,?,?,?,?)').run(login, hash(crypto.randomBytes(24).toString('hex')), name, isAdmin, Date.now()).lastInsertRowid);
 }
 const sameHex = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 db.exec('CREATE TABLE IF NOT EXISTS exam_dates(id INTEGER PRIMARY KEY, provider TEXT NOT NULL, city TEXT NOT NULL, day TEXT NOT NULL, slots TEXT NOT NULL, created INTEGER, UNIQUE(provider, city, day))');
