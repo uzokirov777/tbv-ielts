@@ -26,7 +26,7 @@ const ICONS = {
 };
 const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const href = (k) => '#/' + (k === 'writing' ? 'practice' : k === 'words' ? 'vocabulary' : k === 'club' ? 'club' : 'practice/' + k);
-const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['support', 'IDP & BC Support', 'club'], ['collocations', 'Collocations', 'words'], ['books', 'TBV Books', 'reading'],
+const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['collocations', 'Collocations', 'words'], ['books', 'TBV Books', 'reading'],
   ['writing-questions', 'Real Exam Writing', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
 const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kaliti
 const TAB_DESC = { 'cd-tests': 'Listening, Reading va Speaking testlari, CD formatdagi fayllar', support: "IDP va British Council imtihonlari bo'yicha yordam", collocations: "Mavzuli iboralar o'zbekcha tarjimasi bilan",

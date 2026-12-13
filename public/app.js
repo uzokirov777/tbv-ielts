@@ -1,7 +1,7 @@
 const app = document.getElementById('app');
 let me = null, cleanup = null;
 const SECTIONS = [
-  ['cd-tests', '💻', 'CD IELTS Tests'], ['support', '🤝', 'IDP & BC IELTS 24/7 Support'], ['collocations', '🔤', 'Collocations with Uzbek Translations'],
+  ['cd-tests', '💻', 'CD IELTS Tests'], ['collocations', '🔤', 'Collocations with Uzbek Translations'],
   ['books', '📚', 'TBV Publishing Books'], ['writing-questions', '✍️', 'Real Exam Writing Questions'], ['shadowing', '🎙', 'Shadowing'],
   ['articles', '📰', 'Article Challenge'], ['listening', '🎧', 'Listening Stop-Repeat-Write: 27-Day Challenge'], ['bonus', '🎁', 'Bonus'],
 ];
