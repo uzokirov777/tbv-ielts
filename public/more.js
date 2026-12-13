@@ -29,21 +29,41 @@ const href = (k) => '#/' + (k === 'writing' ? 'practice' : k === 'words' ? 'voca
 const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['collocations', 'Collocations', 'words'], ['books', 'TBV Books', 'reading'],
   ['writing-questions', 'Real Exam Writing', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
 const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kaliti
-const TAB_DESC = { 'cd-tests': 'Listening, Reading va Speaking testlari, CD formatdagi fayllar', support: "IDP va British Council imtihonlari bo'yicha yordam", collocations: "Mavzuli iboralar o'zbekcha tarjimasi bilan",
-  books: 'TBV Publishing kitoblari va kurslari', 'writing-questions': "Real imtihon savollari. Yozing, AI tekshiradi va izoh beradi", shadowing: '30 kunlik shadowing mashqlari',
-  articles: 'Maqolalar va lug\'at challenge', 'stop-repeat-write': '27 kunlik Listening challenge', bonus: "Qo'shimcha materiallar" };
+const TAB_DESC = { 'cd-tests': '400+ CDI formatidagi test: haqiqiy imtihon formatida mashq', collocations: "Eng kerakli iboralar tayyor o'zbekcha tarjimasi bilan",
+  books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Real imtihon savollari. Yozing, AI tekshiradi va izoh beradi", shadowing: 'Shadowing marafoni: talaffuz va intonatsiya · 30 kun',
+  articles: '42-Day Article Challenge: New Scientist maqolalari, har kuni 1 ta', 'stop-repeat-write': 'Listening Challenge: Stop – Repeat – Write · 27 kun', bonus: "Qo'shimcha materiallar" };
+const empty = (icon, title, text) => `<div class="empty"><span class="tile sm">${ic(icon, 18)}</span><b>${title}</b><span>${text}</span></div>`;
+const PRICE = '49 000';
+const CONTACT = 'https://t.me/murojaat_u';
+const REVIEWS = 'https://t.me/topic_based_vocabulary/2488';
+const PERKS = [
+  ['words', "Collocations + o'zbekcha tarjima", 'Eng kerakli iboralar tayyor tarjimasi bilan'],
+  ['practice', '400+ CDI formatidagi test', 'Haqiqiy imtihon formatida mashq qiling'],
+  ['listening', 'Listening Challenge', 'Stop – Repeat – Write · 27 kun'],
+  ['reading', 'Collocations in Use I', '12 mavzu · 500+ ibora · real kontekst'],
+  ['reading', 'Collocations in Use II', '12 mavzu · 240+ ibora · amaliy mashqlar'],
+  ['free-articles', '42-Day Article Challenge', 'New Scientist maqolalari · har kuni 1 ta'],
+  ['speaking', 'Shadowing marafoni', 'Talaffuz va intonatsiya · 30 kun'],
+];
+const premiumBanner = () => `<a class="pbanner" href="#/practice/premium"><span><span class="badge gold">${ic('premium', 12)} PREMIUM</span><b>Barcha materiallar: ${PRICE} so'm</b><small>Bir marta to'lov · doimiy foydalanish</small></span><span class="btn">Batafsil ${ic('arrow', 16)}</span></a>`;
 const skillTabs = () => '';
 const tabHero = (k, extra = '') => { const t = TABS.find((x) => x[0] === k); return `<div class="hero hero-sm"><span class="tile">${ic(t[2], 26)}</span><div><h1>${SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1]}</h1><p>${TAB_DESC[k]}</p>${extra}</div></div>`; };
 async function materialsBlock(section) {
-  if (!me) return `<div class="panel row"><span>Materiallarni ko'rish uchun kiring.</span><a class="btn primary" href="#/signin">Kirish</a></div>`;
-  if (!me.premium) return `<div class="panel row"><span>${ic('premium')} Bu bo'lim materiallari Premium a'zolar uchun.</span><a class="btn primary" href="#/practice/premium">Batafsil</a></div>`;
+  if (!me) return premiumBanner();
+  if (!me.premium) return premiumBanner();
   const items = (await api('materials')).filter((m) => m.section === section);
-  return items.map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || '<p class="mute">Hozircha material yo\'q.</p>';
+  return items.map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || empty('reading', "Hozircha material yo'q", "Yangi materiallar tez orada qo'shiladi.");
 }
 async function sectionPage(k) {
-  app.innerHTML = skillTabs(k) + tabHero(k) + '<div id="mat"></div>';
+  app.innerHTML = tabHero(k) + '<div id="mat"></div>';
   const html = await materialsBlock(TAB_SECTION[k] || k);
-  if ($('#mat')) $('#mat').innerHTML = html;
+  if (!$('#mat')) return;
+  $('#mat').innerHTML = html;
+  const items = $$('#mat > .panel');
+  if (items.length > 4) {
+    $('#mat').insertAdjacentHTML('beforebegin', `<div class="tools"><input id="mfind" placeholder="Material qidirish"><span class="mute">${items.length} ta material</span></div>`);
+    $('#mfind').oninput = (e) => items.forEach((p) => (p.hidden = !p.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
+  }
 }
 const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'AI band'], speaking: ['3 part', 'Savol-javob', 'AI band'] };
 const DESC = { listening: 'Haqiqiy audio testlar, darhol natija', reading: 'Imtihon formatidagi matnlar va band', writing: 'AI tekshiradi va izoh beradi', speaking: 'Savollarga javob bering, AI baholaydi' };
@@ -78,6 +98,7 @@ async function home() {
   </section>
   <h2 class="sec">Bo'limlar</h2>
   ${sectionCards()}
+  ${me?.premium ? '' : premiumBanner()}
   <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
 }
 
@@ -92,7 +113,7 @@ async function cdTests(skill) {
     $('#grid').innerHTML = list.filter((t) => (!skill || t.skill === skill) && t.title.toLowerCase().includes($('#find').value.toLowerCase()))
       .map((t) => `<div class="card"><div class="card-head"><span class="tile sm">${ic(t.skill)}</span><span class="badge">${t.count} savol</span>${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
         <div class="meta">${t.skill[0].toUpperCase() + t.skill.slice(1)} · ${t.parts.length} qism</div>${t.parts.map((p) => `<div class="mute">${esc(p)}</div>`).join('')}
-        <a class="btn" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a></div>`).join('') || '<p class="mute">Hozircha test yo\'q.</p>';
+        <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a></div>`).join('') || empty('practice', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
   };
   $('#find').oninput = draw;
   $$('[data-s]').forEach((x) => (x.onclick = () => { skill = x.dataset.s; draw(); }));

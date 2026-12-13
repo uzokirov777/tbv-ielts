@@ -368,9 +368,9 @@ async function api(req, res, url) {
     case 'POST /api/admin/users/:id/premium': {
       admin();
       const days = Number((await readJson(req)).days);
-      if (![0, 30, 90, 365].includes(days)) fail(400, "Noto'g'ri muddat");
+      if (![0, 30, 90, 365, -1].includes(days)) fail(400, "Noto'g'ri muddat");
       const u = q('SELECT premium_until FROM users WHERE id=?').get(id) || fail(404, 'Foydalanuvchi topilmadi');
-      const until = days ? Math.max(u.premium_until, Date.now()) + days * 864e5 : 0;
+      const until = days === -1 ? 4102444800000 : days ? Math.max(u.premium_until, Date.now()) + days * 864e5 : 0; // -1 = doimiy (2100 yilgacha)
       q('UPDATE users SET premium_until=? WHERE id=?').run(until, id);
       return send(res, 200, { ok: true });
     }

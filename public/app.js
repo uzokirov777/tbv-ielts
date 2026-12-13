@@ -67,9 +67,9 @@ async function practice() {
         <div>${[show1 && t.task1_type, show2 && t.task2_type].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>
         ${show1 ? `<div class="clamp"><b>Task 1:</b> ${esc(t.task1)}</div>` : ''}
         ${show2 ? `<div class="clamp"><b>Task 2:</b> ${esc(t.task2)}</div>` : ''}
-        <a class="btn" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a>
+        <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a>
       </div>`;
-    }).join('') || '<p class="mute">Test topilmadi.</p>';
+    }).join('') || empty('writing', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
   };
   $('#q').oninput = (e) => { filters.q = e.target.value; draw(); };
   $$('[data-part]').forEach((b) => (b.onclick = () => { filters.part = +b.dataset.part; draw(); }));
@@ -271,30 +271,25 @@ const mediaOf = (m) => {
 };
 
 const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'words', books: 'reading', 'writing-questions': 'writing', shadowing: 'speaking', articles: 'free-articles', listening: 'listening', bonus: 'premium' };
-async function premium(section) {
-  if (!me) return signin();
-  const head = skillTabs('premium');
-  const hero = (p) => `<div class="hero hero-sm"><span class="tile">${ic('premium', 26)}</span><div><h1>TBV Premium</h1><p>${p}</p></div></div>`;
-  const tile = (k, n, sub, link) => `<${link ? `a href="${link}"` : 'div'} class="card"><div class="card-head"><span class="tile sm">${ic(SECTION_IC[k])}</span><span class="badge gold">Premium</span></div><h3>${n}</h3><div class="meta">${sub}</div></${link ? 'a' : 'div'}>`;
-  if (!me.premium) {
-    app.innerHTML = head + hero(`Bu materiallar faqat Premium a'zolar uchun. A'zo bo'lish uchun administratorga login nomingizni yuboring: <b>${esc(me.username)}</b>`)
-      + `<div class="grid">${SECTIONS.map(([k, , n]) => tile(k, n, 'Yopiq')).join('')}</div>`;
-    return;
-  }
-  const all = await api('materials');
-  const s = SECTIONS.find((x) => x[0] === section);
-  if (!s) {
-    app.innerHTML = head + hero('Barcha premium materiallar bir joyda')
-      + `<div class="grid">${SECTIONS.map(([k, , n]) => tile(k, n, `${all.filter((m) => m.section === k).length} ta material`, `#/practice/${k === 'listening' ? 'stop-repeat-write' : k}`)).join('')}</div>`;
-    return;
-  }
-  const items = all.filter((m) => m.section === section);
-  app.innerHTML = `${head}<div class="hero hero-sm"><span class="tile">${ic(SECTION_IC[section], 26)}</span><div><h1>${esc(s[2])}</h1><p><a href="#/practice/premium">← Premium</a></p></div></div>
-    <input id="find" placeholder="Qidirish" style="max-width:320px;margin-bottom:14px"><div id="list"></div>`;
-  const draw = (text = '') => ($('#list').innerHTML = items.filter((m) => (m.title + ' ' + (m.body || '')).toLowerCase().includes(text.toLowerCase()))
-    .map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || '<p class="mute">Hozircha material yo\'q.</p>');
-  $('#find').oninput = (e) => draw(e.target.value);
-  draw();
+async function premium() {
+  const join = me
+    ? `<p class="mute">To'lovdan keyin administratorga login nomingizni yuboring: <b>${esc(me.username)}</b>. Premium shu hisobga doimiy yoqiladi.</p>`
+    : `<p class="mute">Avval saytda hisob oching yoki bot orqali kiring, keyin administratorga yozing.</p>`;
+  app.innerHTML = `<section class="price">
+      <span class="badge gold">${ic('premium', 12)} TBV PREMIUM</span>
+      <h1>IELTS'ga tayyorlanyapsizmi?</h1>
+      <p>Topic Based Vocabulary'ning barcha materiallari bir joyda</p>
+    </section>
+    ${me?.premium ? `<div class="panel row"><b>${ic('check')} Sizda Premium bor. Barcha materiallar ochiq.</b><a class="btn primary" href="#/materials">Materiallar</a></div>` : ''}
+    <div class="perks">${PERKS.map(([i, t, d], n) => `<div class="perk"><span class="num">${String(n + 1).padStart(2, '0')}</span><span class="tile sm">${ic(i, 18)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
+    <div class="panel">${ic('progress')} <b>Nafaqat o'quvchilar, balki o'qituvchilar ham</b> bu manbalardan foydalanib natijalarga erishmoqda.
+      <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari va natijalari →</a></div>
+    ${me?.premium ? '' : `<div class="buy">
+      <div><span class="mute">Narxi</span><div class="big">${PRICE} <small>so'm</small></div>
+        <div class="chips"><span class="chip">${ic('check', 13)} Bir marta to'lov</span><span class="chip">${ic('check', 13)} Doimiy foydalanish</span></div>
+        <p class="mute">Guruhda yangi kitoblar va to'plamlar keyin ham taqdim etib boriladi: ulardan ham foydalanasiz.</p></div>
+      <div class="buy-cta"><a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>${join}</div>
+    </div>`}`;
 }
 
 // ---------- Admin: materiallar va a'zolar ----------
@@ -344,8 +339,8 @@ async function adminUsers() {
   app.innerHTML = `${adminTabs('users')}<input id="find" placeholder="Login bo'yicha qidirish" style="max-width:320px;margin-bottom:14px"><div id="list"></div>`;
   const draw = (text = '') => {
     $('#list').innerHTML = users.filter((u) => u.username.toLowerCase().includes(text.toLowerCase().replace(/^@/, ''))).map((u) => `<div class="panel row" style="flex-wrap:wrap">
-      <span><b>${esc(u.username)}</b><br><span class="mute">${u.premium_until > Date.now() ? '⭐ ' + new Date(u.premium_until).toLocaleDateString('uz-UZ') + ' gacha' : 'Premium emas'}</span></span>
-      <span>${[[30, '+30 kun'], [90, '+90 kun'], [365, '+1 yil'], [0, 'Bekor qilish']].map(([d, n]) => `<button data-id="${u.id}" data-days="${d}">${n}</button>`).join(' ')}</span></div>`).join('') || '<p class="mute">Foydalanuvchi yo\'q.</p>';
+      <span><b>${esc(u.username)}</b><br><span class="mute">${u.premium_until > 4e12 ? 'Doimiy premium' : u.premium_until > Date.now() ? 'Premium: ' + new Date(u.premium_until).toLocaleDateString('uz-UZ') + ' gacha' : 'Premium emas'}</span></span>
+      <span>${[[-1, 'Doimiy premium'], [30, '+30 kun'], [365, '+1 yil'], [0, 'Bekor qilish']].map(([d, n]) => `<button data-id="${u.id}" data-days="${d}">${n}</button>`).join(' ')}</span></div>`).join('') || '<p class="mute">Foydalanuvchi yo\'q.</p>';
     $$('[data-days]').forEach((b) => (b.onclick = async () => {
       if (b.dataset.days === '0' && !confirm('Premium bekor qilinsinmi?')) return;
       await api(`admin/users/${b.dataset.id}/premium`, { days: +b.dataset.days }); await adminUsers();
@@ -359,8 +354,11 @@ async function adminUsers() {
 const fail = (e) => (app.innerHTML = `<p class="err">${esc(e.message)}</p><a class="btn" href="#/">Bosh sahifa</a>`);
 async function route() {
   cleanup?.(); cleanup = null;
+  const loading = setTimeout(() => (app.innerHTML = '<div class="loading"><span></span><span></span><span></span></div>'), 150);
+  app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
+  scrollTo(0, 0);
   const [page, a, b] = location.hash.slice(2).split('/');
-  const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: '' }[a] ?? (a || 'cd-tests'))
+  const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: 'premium' }[a] ?? (a || 'cd-tests'))
     : { '': 'home', test: 'writing-questions', quiz: 'cd-tests', result: 'progress' }[page || ''] ?? page;
   const tab = MATERIAL_TABS.includes(nav) || nav === 'materials' ? 'materials' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
@@ -368,14 +366,14 @@ async function route() {
   const pages = {
     '': home, signin, progress, materials: materialsPage,
     idp: examPage,
-    practice: async () => (!a || a === 'cd-tests' ? cdTests('') : ['listening', 'reading', 'speaking'].includes(a) ? cdTests(a) : a === 'writing' || a === 'writing-questions' ? practice() : TABS.some((t) => t[0] === a) ? sectionPage(a) : a === 'premium' ? (await refreshMe(), premium(b)) : cdTests('')),
+    practice: async () => (!a || a === 'cd-tests' ? cdTests('') : ['listening', 'reading', 'speaking'].includes(a) ? cdTests(a) : a === 'writing' || a === 'writing-questions' ? practice() : TABS.some((t) => t[0] === a) ? sectionPage(a) : a === 'premium' ? (await refreshMe(), premium()) : cdTests('')),
     test: () => (me ? exam(+a, +b || 0) : signin()),
     quiz: () => (me ? quiz(+a) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
     admin: () => (!me?.admin ? signin() : ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates }[a] || admin)()),
   };
-  try { await (pages[page || ''] || home)(); } catch (e) { fail(e); }
+  try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }
 const setTheme = (t) => { document.documentElement.dataset.theme = t; store.set('theme', t); };
 setTheme(store.get('theme') || 'light');
