@@ -1,0 +1,399 @@
+// Bosh sahifa, Reading/Listening/Speaking, lug'at, study plan, Speaking Club
+const SKILLS = [['listening', '🎧', 'Listening'], ['reading', '📖', 'Reading'], ['writing', '✍️', 'Writing'], ['speaking', '🗣', 'Speaking'],
+  ['free-articles', '📰', 'Articles'], ['podcasts', '🎙', 'Podcast'], ['words', '🔤', 'Academic words'], ['lessons', '🎓', 'Lessons'], ['premium', '⭐', 'Premium']];
+const ICONS = {
+  home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  practice: '<path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/>',
+  plan: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  club: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  words: '<path d="m3 16 4-11 4 11M4.5 12h5M14 9h6l-6 7h6"/>',
+  premium: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+  progress: '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+  idp: '<path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l9 5H3z"/>',
+  admin: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  listening: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+  reading: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  writing: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  speaking: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
+  'free-articles': '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9h4"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>',
+  podcasts: '<circle cx="12" cy="11" r="1"/><path d="M11 17a1 1 0 0 1 2 0l.5 5h-3z"/><path d="M8.5 14.5a5 5 0 1 1 7 0M5.6 17.4a9 9 0 1 1 12.8 0"/>',
+  lessons: '<path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7z"/><path d="M5 20h14"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+};
+const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const href = (k) => '#/' + (k === 'writing' ? 'practice' : k === 'words' ? 'vocabulary' : k === 'club' ? 'club' : 'practice/' + k);
+const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['support', 'IDP & BC Support', 'club'], ['collocations', 'Collocations', 'words'], ['books', 'TBV Books', 'reading'],
+  ['writing-questions', 'Real Exam Writing', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
+const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kaliti
+const TAB_DESC = { 'cd-tests': 'Listening, Reading va Speaking testlari, CD formatdagi fayllar', support: "IDP va British Council imtihonlari bo'yicha yordam", collocations: "Mavzuli iboralar o'zbekcha tarjimasi bilan",
+  books: 'TBV Publishing kitoblari va kurslari', 'writing-questions': "Real imtihon savollari. Yozing, AI tekshiradi va izoh beradi", shadowing: '30 kunlik shadowing mashqlari',
+  articles: 'Maqolalar va lug\'at challenge', 'stop-repeat-write': '27 kunlik Listening challenge', bonus: "Qo'shimcha materiallar" };
+const skillTabs = (on) => `<nav class="seg">${TABS.map(([k, n, i]) => `<a class="${on === k ? 'on' : ''}" href="#/practice/${k}">${ic(i, 16)}<span>${n}</span></a>`).join('')}</nav>`;
+const tabHero = (k, extra = '') => { const t = TABS.find((x) => x[0] === k); return `<div class="hero hero-sm"><span class="tile">${ic(t[2], 26)}</span><div><h1>${SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1]}</h1><p>${TAB_DESC[k]}</p>${extra}</div></div>`; };
+async function materialsBlock(section) {
+  if (!me) return `<div class="panel row"><span>Materiallarni ko'rish uchun kiring.</span><a class="btn primary" href="#/signin">Kirish</a></div>`;
+  if (!me.premium) return `<div class="panel row"><span>${ic('premium')} Bu bo'lim materiallari Premium a'zolar uchun.</span><a class="btn primary" href="#/practice/premium">Batafsil</a></div>`;
+  const items = (await api('materials')).filter((m) => m.section === section);
+  return items.map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || '<p class="mute">Hozircha material yo\'q.</p>';
+}
+async function sectionPage(k) {
+  app.innerHTML = skillTabs(k) + tabHero(k) + '<div id="mat"></div>';
+  const html = await materialsBlock(TAB_SECTION[k] || k);
+  if ($('#mat')) $('#mat').innerHTML = html;
+}
+const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'AI band'], speaking: ['3 part', 'Savol-javob', 'AI band'] };
+const DESC = { listening: 'Haqiqiy audio testlar, darhol natija', reading: 'Imtihon formatidagi matnlar va band', writing: 'AI tekshiradi va izoh beradi', speaking: 'Savollarga javob bering, AI baholaydi' };
+const skillHero = (k, extra = '') => `<div class="hero hero-sm"><span class="tile">${ic(k, 26)}</span><div><h1>${SKILLS.find((x) => x[0] === k)[2]}</h1><p>${DESC[k]}</p>${extra}</div></div>`;
+
+async function home() {
+  const [s, quizzes, tests] = await Promise.all([api('stats'), api('quizzes'), api('tests')]);
+  const n = (k) => (k === 'writing' ? tests.length : quizzes.filter((q) => q.skill === k).length);
+  app.innerHTML = `
+  <section class="landing">
+    <div class="lead">
+      <span class="eyebrow">IELTS'ga onlayn tayyorgarlik</span>
+      <h1>Orzuingizdagi <em>IELTS</em> baliga bir joyda tayyorlaning</h1>
+      <p>Haqiqiy imtihon formatidagi testlar, AI baholash va Topic Based Vocabulary materiallari.</p>
+      <div class="cta"><a class="btn primary lg" href="#/practice">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/plan">${ic('plan', 16)} Shaxsiy reja</a></div>
+      <div class="trust"><span>${ic('check', 15)} Real exam format</span><span>${ic('check', 15)} AI band</span><span>${ic('check', 15)} Natijalar saqlanadi</span></div>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <span class="mock-tag">Namuna</span>
+      <div class="mock-bar"><b>Reading</b><span>Part 1 · Questions 1–13</span><span class="mock-time">${ic('clock', 14)} 18:42</span></div>
+      <p class="mock-text">For most of history the night sky was shared by everyone. Today, artificial light hides the stars above most large cities...</p>
+      <div class="mock-q">1. Astronomers were the first to object to artificial light.</div>
+      <div class="mock-opts"><span class="sel">TRUE</span><span>FALSE</span><span>NOT GIVEN</span></div>
+      <div class="mock-score"><span>Band</span><b>7.5</b></div>
+    </div>
+  </section>
+  <section class="stats">${[[s.users, "o'quvchi"], [s.attempts, 'ishlangan test'], [s.tests, 'mavjud test']].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('')}</section>
+  <h2 class="sec">Barcha ko'nikmalar bir joyda</h2>
+  <div class="skills">${['listening', 'reading', 'writing', 'speaking'].map((k, i) => `<a class="skill" href="#/practice/${k === 'writing' ? 'writing-questions' : k}">
+    <div class="skill-top"><span class="tile">${ic(k, 22)}</span><span class="num">${i + 1}</span></div>
+    <h3>${k[0].toUpperCase() + k.slice(1)}</h3><div class="meta">${META[k].join(' · ')}</div>
+    <div class="skill-foot"><span>${n(k)} ta test</span>${ic('arrow', 16)}</div></a>`).join('')}</div>
+  <h2 class="sec">O'quv vositalari</h2>
+  <div class="tools4">${[['#/practice/collocations', 'words', 'Collocations', "Iboralar o'zbekcha tarjimasi bilan"], ['#/practice/shadowing', 'speaking', 'Shadowing', '30 kunlik mashqlar'], ['#/practice/articles', 'free-articles', 'Article Challenge', "Maqolalar va lug'at"], ['#/vocabulary', 'words', 'Vocabulary', "So'zlarni takrorlash kartalari"]]
+    .map(([h, k, t, d]) => `<a class="tool" href="${h}"><span class="tile sm">${ic(k, 18)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>
+  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
+}
+
+async function cdTests(skill) {
+  const list = await api('quizzes');
+  app.innerHTML = `${skillTabs('cd-tests')}${tabHero('cd-tests')}
+    <div class="tools"><input id="find" placeholder="Test nomi bo'yicha qidirish">
+      <div class="tabs">${[['', 'Hammasi'], ['listening', 'Listening'], ['reading', 'Reading'], ['speaking', 'Speaking']].map(([k, n]) => `<button data-s="${k}">${k ? ic(k, 15) : ''} ${n}</button>`).join('')}</div>
+      <div class="tabs"><button data-r="1">${ic('crown', 15)} Real Exam</button></div></div>
+    <div class="grid" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
+  let real = false;
+  const draw = () => {
+    $$('[data-s]').forEach((x) => x.classList.toggle('on', x.dataset.s === skill));
+    $('[data-r]').classList.toggle('on', real);
+    $('#grid').innerHTML = list.filter((t) => (!skill || t.skill === skill) && (!real || t.real_exam) && t.title.toLowerCase().includes($('#find').value.toLowerCase()))
+      .map((t) => `<div class="card"><div class="card-head"><span class="tile sm">${ic(t.skill)}</span><span class="badge">${t.count} savol</span><span class="badge ${t.premium ? 'gold' : 'free'}">${t.premium ? 'Premium' : 'Free'}</span></div><h3>${esc(t.title)}</h3>
+        <div class="meta">${t.skill[0].toUpperCase() + t.skill.slice(1)}</div>${t.parts.map((p) => `<div class="mute">${esc(p)}</div>`).join('')}
+        <a class="btn" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a></div>`).join('') || '<p class="mute">Hozircha test yo\'q.</p>';
+  };
+  $('#find').oninput = draw;
+  $$('[data-s]').forEach((x) => (x.onclick = () => { skill = x.dataset.s; draw(); }));
+  $('[data-r]').onclick = () => { real = !real; draw(); };
+  draw();
+  const html = await materialsBlock('cd-tests');
+  if ($('#mat')) $('#mat').innerHTML = html;
+}
+
+async function openSection(section) {
+  if (section === 'lessons' && !me?.premium) return (app.innerHTML = `${skillTabs(section)}<div class="panel">Darslar faqat Premium a'zolar uchun. <a class="btn" href="#/practice/premium">Premium</a></div>`);
+  if (!me && section !== 'idp') return signin();
+  const items = (await api('materials')).filter((m) => m.section === section);
+  app.innerHTML = (section === 'idp' ? `<div class="hero hero-sm"><span class="tile">${ic('idp', 26)}</span><div><h1>IELTS'ga ro'yxatdan o'tish</h1><p>Imtihon sanalari va yordam</p></div></div>` : skillTabs(section)) + (items.map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || '<p class="mute">Hozircha material yo\'q.</p>');
+}
+
+// Belgilash menyusi: mousedown/touchstart bilan yopiladi (click emas)
+function highlighter(root) {
+  const pop = document.createElement('div');
+  pop.className = 'pop'; pop.hidden = true;
+  pop.innerHTML = '<button type="button" data-a="mark">Belgilash</button><button type="button" data-a="word">Lug\'atga</button>';
+  document.body.append(pop);
+  let range;
+  const open = () => setTimeout(() => {
+    const sel = getSelection();
+    if (!sel.rangeCount || sel.isCollapsed || !root.contains(sel.anchorNode) || !root.contains(sel.focusNode)) return;
+    range = sel.getRangeAt(0).cloneRange();
+    const r = range.getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.left = Math.max(8, r.left) + 'px'; pop.style.top = Math.max(8, r.top - 50) + 'px';
+  }, 10);
+  const away = (e) => { if (!pop.contains(e.target)) pop.hidden = true; };
+  root.addEventListener('mouseup', open); root.addEventListener('touchend', open);
+  document.addEventListener('mousedown', away); document.addEventListener('touchstart', away);
+  pop.onmousedown = (e) => e.preventDefault();
+  pop.onclick = async (e) => {
+    const a = e.target.dataset.a, text = range.toString().trim();
+    if (a === 'mark') { try { const m = document.createElement('mark'); m.append(range.extractContents()); range.insertNode(m); } catch {} }
+    if (a === 'word' && text) await api('words', { word: text.slice(0, 100) });
+    pop.hidden = true; getSelection().removeAllRanges();
+  };
+  return () => { pop.remove(); document.removeEventListener('mousedown', away); document.removeEventListener('touchstart', away); };
+}
+
+async function quiz(id) {
+  const t = await api('quizzes/' + id);
+  if (t.skill === 'speaking') return speaking(t);
+  let n = 0;
+  const field = (x) => {
+    if (x.note) return `<p><i>${esc(x.note)}</i></p>`;
+    const i = n++;
+    return `<div class="q" id="q${i}"><p><b>${i + 1}.</b> ${esc(x.q)}</p>${x.options.length
+      ? x.options.map((o) => `<label class="opt"><input type="radio" name="a${i}" value="${esc(o)}"> ${esc(o)}</label>`).join('')
+      : `<input name="a${i}" autocomplete="off" spellcheck="false" placeholder="Javob">`}</div>`;
+  };
+  const body = t.parts.map((p, pi) => ({ text: `<h3>${esc(p.title)}</h3><div class="pre">${esc(p.text.trim())}</div>`, qs: `<h3>${esc(p.title)}</h3>${p.items.map(field).join('')}`, pi }));
+  const listening = t.skill === 'listening';
+  app.innerHTML = `<div class="exam-top"><a class="btn" href="#/practice/${t.skill}">← Chiqish</a><b>${esc(t.title)}</b><span class="timer"></span><button class="primary" id="submit">Topshirish</button></div>
+    <div class="err"></div>${(t.audio || []).map((a, i) => `<div class="panel">Audio ${i + 1}<audio controls preload="metadata" src="/audio/${esc(a)}" style="width:100%"></audio></div>`).join('')}
+    <form id="form">${t.parts.length > 1 ? `<div class="tabs">${t.parts.map((p, i) => `<button type="button" data-p="${i}">Part ${i + 1}</button>`).join('')}</div>` : ''}
+    ${body.map((b) => `<div data-body="${b.pi}" class="${listening ? '' : 'split'}">${listening ? `<div class="panel">${b.qs}</div>` : `<div class="panel passage">${b.text}</div><div class="panel">${b.qs}</div>`}</div>`).join('')}</form>`;
+  const show = (i) => { $$('[data-body]').forEach((x) => (x.hidden = +x.dataset.body !== i)); $$('[data-p]').forEach((x) => x.classList.toggle('on', +x.dataset.p === i)); };
+  $$('[data-p]').forEach((b) => (b.onclick = () => show(+b.dataset.p)));
+  show(0);
+  const start = Date.now(), limit = (listening ? 32 : 20 * t.parts.length) * 60;
+  const tick = () => { const left = Math.max(limit - Math.round((Date.now() - start) / 1000), 0); $('.timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); $('.timer').classList.toggle('over', !left); };
+  const timer = setInterval(tick, 1000); tick();
+  const stopMarks = highlighter($('#form'));
+  cleanup = () => { clearInterval(timer); stopMarks(); };
+  $('#form').onsubmit = (e) => e.preventDefault();
+  $('#submit').onclick = async (e) => {
+    const data = new FormData($('#form'));
+    const answers = Array.from({ length: n }, (_, i) => data.get('a' + i) || '');
+    const empty = answers.filter((a) => !a).length;
+    if (!confirm(empty ? `${empty} ta savol javobsiz. Topshirasizmi?` : 'Topshirasizmi?')) return;
+    e.target.disabled = true;
+    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000) }); location.hash = '#/result/' + r.id; }
+    catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
+  };
+}
+
+function speaking(t) {
+  const qs = t.parts.flatMap((p) => p.items.map((i) => ({ part: p.title, q: i.q })));
+  const answers = qs.map(() => '');
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let i = 0, rec = null;
+  const stop = () => { rec?.stop(); rec = null; };
+  cleanup = () => { stop(); window.speechSynthesis?.cancel(); };
+  const draw = () => {
+    stop();
+    app.innerHTML = `<div class="exam-top"><a class="btn" href="#/practice/speaking">← Chiqish</a><b>${esc(t.title)}</b><span>${i + 1} / ${qs.length}</span></div>
+      <div class="panel"><div class="mute">${esc(qs[i].part)}</div><h2>${esc(qs[i].q)}</h2><button id="say">🔊 Savolni eshitish</button> <button class="primary" id="mic">🎙 Gapirishni boshlash</button>
+      <p class="mute">${Rec ? "Gapirganingiz matnga aylanadi (Chrome/Edge). Kerak bo'lsa tuzating." : 'Bu brauzer ovozni matnga aylantira olmaydi: Chrome ishlating yoki javobni yozing.'}</p>
+      <textarea rows="7" id="ans">${esc(answers[i])}</textarea></div>
+      <div class="err"></div><button id="prev" ${i ? '' : 'hidden'}>← Oldingi</button> <button class="primary" id="next">${i === qs.length - 1 ? 'Topshirish' : 'Keyingi →'}</button>`;
+    $('#ans').oninput = (e) => (answers[i] = e.target.value);
+    $('#say').onclick = () => { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(qs[i].q); u.lang = 'en-GB'; speechSynthesis.speak(u); };
+    $('#mic').onclick = (e) => {
+      if (rec) { stop(); e.target.textContent = '🎙 Davom etish'; return; }
+      if (!Rec) return;
+      const base = answers[i], n = i;
+      rec = new Rec(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
+      rec.onresult = (ev) => { answers[n] = (base + ' ' + [...ev.results].map((r) => r[0].transcript).join(' ')).trim(); if (n === i) $('#ans').value = answers[n]; };
+      rec.onerror = (ev) => ($('.err').textContent = 'Mikrofon xatosi: ' + ev.error);
+      rec.onend = () => { rec = null; if (n === i && $('#mic')) $('#mic').textContent = '🎙 Davom etish'; };
+      rec.start(); e.target.textContent = "⏹ To'xtatish";
+    };
+    $('#prev').onclick = () => { i--; draw(); };
+    $('#next').onclick = async (e) => {
+      if (i < qs.length - 1) { i++; return draw(); }
+      if (!confirm('Javoblarni topshirasizmi?')) return;
+      stop(); e.target.disabled = true;
+      try { const r = await api(`quizzes/${t.id}/submit`, { answers }); await refreshMe(); location.hash = '#/result/' + r.id; }
+      catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
+    };
+  };
+  draw();
+}
+
+// ---------- Lug'at ----------
+async function vocabulary() {
+  if (!me) return signin();
+  const { words: list, sets } = await api('words');
+  const due = list.filter((w) => w.due <= Date.now());
+  app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('words', 26)}</span><div><h1>Vocabulary</h1><p>Shaxsiy lug'at, takrorlash kartalari va akademik so'z to'plamlari</p></div></div>
+    <div class="panel"><div class="row"><b>${list.length} ta so'z · ${due.length} tasi takrorlashga tayyor</b><button class="primary" id="review" ${due.length ? '' : 'disabled'}>Takrorlash</button></div></div>
+    <div id="card"></div>
+    <form class="panel"><input name="word" placeholder="Yangi so'z" required style="margin-bottom:8px"><input name="meaning" placeholder="Tarjimasi"><button class="primary wide">Qo'shish</button></form>
+    ${sets.length ? `<h3>Akademik to'plamlar</h3><div class="grid">${sets.map((s) => `<div class="card"><h3>${esc(s.title)}</h3><div class="mute">${s.count} ta so'z</div><button data-set="${s.id}">Lug'atimga qo'shish</button></div>`).join('')}</div>` : ''}
+    <h3>Mening so'zlarim</h3>${list.map((w) => `<div class="panel row"><span><b>${esc(w.word)}</b> — ${esc(w.meaning || '')}</span><button data-del="${w.id}">✕</button></div>`).join('')}`;
+  $('form').onsubmit = async (e) => { e.preventDefault(); await api('words', Object.fromEntries(new FormData(e.target))); vocabulary(); };
+  $$('[data-set]').forEach((b) => (b.onclick = async () => { await api(`sets/${b.dataset.set}/add`, {}); vocabulary(); }));
+  $$('[data-del]').forEach((b) => (b.onclick = async () => { await api(`words/${b.dataset.del}/delete`, {}); vocabulary(); }));
+  const card = (i) => {
+    const w = due[i];
+    if (!w) return vocabulary();
+    $('#card').innerHTML = `<div class="panel" style="text-align:center"><h2>${esc(w.word)}</h2><p id="m" hidden>${esc(w.meaning || "(tarjima yo'q)")}</p><button id="flip">Javobni ko'rsatish</button> <button data-k="0">Bilmadim</button> <button class="primary" data-k="1">Bildim</button></div>`;
+    $('#flip').onclick = () => ($('#m').hidden = false);
+    $$('[data-k]').forEach((b) => (b.onclick = async () => { await api(`words/${w.id}/review`, { known: b.dataset.k === '1' }); card(i + 1); }));
+  };
+  $('#review').onclick = () => card(0);
+}
+
+// ---------- Study plan ----------
+function plan() {
+  const saved = store.get('plan') || { listening: 5.5, reading: 5.5, writing: 5, speaking: 5.5, target: 7, date: '' };
+  const bands = Array.from({ length: 11 }, (_, i) => 4 + i * 0.5);
+  const sel = (k, label) => `<label>${label}</label><select name="${k}">${bands.map((b) => `<option ${b === +saved[k] ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+  app.innerHTML = `<h2>📅 Study plan</h2><form class="panel">${sel('listening', 'Listening')}${sel('reading', 'Reading')}${sel('writing', 'Writing')}${sel('speaking', 'Speaking')}${sel('target', 'Maqsad')}
+    <label>Imtihon sanasi (ixtiyoriy)</label><input type="date" name="date" value="${esc(saved.date)}"><button class="primary wide">Reja tuzish</button></form><div id="out"></div>`;
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    store.set('plan', d);
+    const skills = ['listening', 'reading', 'writing', 'speaking'];
+    const weak = [...skills].sort((a, b) => d[a] - d[b]);
+    const order = [weak[0], weak[1], weak[2], weak[0], weak[3], weak[1]];
+    const task = { listening: '1 ta Listening test + xatolar tahlili', reading: '1 ta Reading test + yangi so\'zlarni lug\'atga', writing: '1 ta Writing task + AI izohlarini tuzatish', speaking: 'Speaking Part 1–3 + Speaking Club' };
+    const days = d.date ? Math.ceil((new Date(d.date) - Date.now()) / 864e5) : null;
+    $('#out').innerHTML = `<div class="panel">${days > 0 ? `<b>Imtihongacha ${days} kun.</b> ` : ''}Eng zaif tomoningiz: <b>${weak[0]}</b>.
+      ${['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'].map((n, i) => `<div class="fix"><b>${n}</b><br>${task[order[i]]} · 15 daqiqa lug'at</div>`).join('')}<div class="fix"><b>Yakshanba</b><br>Dam olish yoki to'liq mock</div></div>`;
+  };
+}
+
+// ---------- Speaking Club ----------
+async function club() {
+  if (!me) return signin();
+  const list = await api('partners');
+  const mine = list.find((p) => p.mine);
+  app.innerHTML = `<h2>🤝 Speaking Club</h2><p class="mute">Sherik topish uchun e'lon qoldiring. E'lon 7 kun turadi, Telegram username'ingiz kirgan foydalanuvchilarga ko'rinadi.</p>
+    <form class="panel"><input name="telegram" placeholder="Telegram username" value="${esc(mine?.telegram)}" required><label>Darajangiz</label><select name="level">${['5.0', '5.5', '6.0', '6.5', '7.0', '7.5+'].map((x) => `<option ${x === mine?.level ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <label>Qachon gaplasha olasiz?</label><input name="note" value="${esc(mine?.note)}"><button class="primary wide">E'lon berish</button>${mine ? '<button type="button" class="wide" id="rm">E\'lonimni o\'chirish</button>' : ''}<div class="err"></div></form>
+    ${list.filter((p) => !p.mine).map((p) => `<div class="panel row"><span><b>${esc(p.username)}</b> · ${esc(p.level)}<br><span class="mute">${esc(p.note)}</span></span><a class="btn" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Yozish</a></div>`).join('') || '<p class="mute">Hozircha boshqa e\'lon yo\'q.</p>'}`;
+  $('form').onsubmit = async (e) => { e.preventDefault(); try { await api('partners', Object.fromEntries(new FormData(e.target))); club(); } catch (x) { $('.err').textContent = x.message; } };
+  if (mine) $('#rm').onclick = async () => { await api('partners', { remove: true }); club(); };
+}
+
+// ---------- Admin: R/L/S testlari va so'z to'plamlari ----------
+const EXAMPLE = `=== Part 1: Passage title
+Passage matni shu yerda...
+---
+@ True/False/Not Given
+1) Birinchi savol = TRUE
+@ Multiple choice
+2) Ikkinchi savol
+A) variant
+B) variant
+= B
+@ Sentence completion
+3) Lights are ___ after midnight. = dimmed | turned down`;
+
+async function adminQuizzes() {
+  const list = await api('quizzes');
+  app.innerHTML = `${adminTabs('quizzes')}<h2>Reading / Listening / Speaking testi</h2>
+    <form class="panel" id="quizForm"><label>Tur</label><select name="skill"><option value="reading">Reading</option><option value="listening">Listening</option><option value="speaking">Speaking</option></select>
+      <label>Nomi</label><input name="title" required>
+      <label>Listening audio (MP3/M4A/OGG, bir nechta bo'lishi mumkin)</label><input type="file" name="audio" multiple accept=".mp3,.m4a,.ogg">
+      <label>Test matni. Speaking uchun: '=== Part 1' dan keyin har qatorga bitta savol.</label><textarea name="source" rows="14" required placeholder="${esc(EXAMPLE)}"></textarea>
+      <label><input type="checkbox" name="real_exam" style="width:auto"> Real Exam</label><label><input type="checkbox" name="premium" style="width:auto"> Faqat Premium</label>
+      <button class="primary">Qo'shish</button><div class="err"></div></form>
+    ${list.map((t) => `<div class="panel row"><span>${esc(t.title)} <span class="mute">${esc(t.skill)} · ${t.count} savol</span></span><button data-del="${t.id}">O'chirish</button></div>`).join('')}
+    <h2>Akademik so'z to'plami</h2><form class="panel" id="setForm"><input name="title" placeholder="To'plam nomi" required><label>Har qatorda: word - tarjima</label><textarea name="source" rows="6" required></textarea><button class="primary wide">Qo'shish</button></form>`;
+  $('#quizForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, data = Object.fromEntries(new FormData(f)), button = e.submitter;
+    button.disabled = true;
+    try {
+      const audio = [];
+      for (const file of data.skill === 'listening' ? [...f.audio.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : []) {
+        const r = await fetch('/api/admin/audio?name=' + encodeURIComponent(file.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error); audio.push(j.file);
+      }
+      await api('admin/quizzes', { ...data, audio }); await adminQuizzes();
+    } catch (x) { $('#quizForm .err').textContent = x.message; button.disabled = false; }
+  };
+  $('#setForm').onsubmit = async (e) => { e.preventDefault(); await api('admin/sets', Object.fromEntries(new FormData(e.target))); e.target.reset(); alert("To'plam qo'shildi"); };
+  $$('[data-del]').forEach((b) => (b.onclick = async () => { if (confirm("O'chirilsinmi?")) { await api(`admin/quizzes/${b.dataset.del}/delete`, {}); await adminQuizzes(); } }));
+}
+
+document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
+
+// ---------- IELTS'ga ro'yxatdan o'tish va imtihon sanalari ----------
+const LOGO = { idp: '/logo-idp.png', bc: '/logo-bc.png', ielts: '/logo-ielts.png' };
+const PROVIDERS = {
+  idp: { name: 'IDP IELTS', url: 'https://bxsearch.ielts.idp.com/rpt/partner/ab97b3de-b52d-4224-969e-88c05fdda87e' },
+  bc: { name: 'British Council', url: 'https://affiliates-britishcouncil.org/?a=413&c=180&p=r&s1=' },
+};
+const CITIES = ['Tashkent', 'Samarkand', 'Namangan', 'Fergana', 'Urgench', 'Andijan', 'Bukhara', 'Jizzakh', 'Navoi', 'Termez', 'Nukus', 'Karshi'];
+const SLOT_NAME = { morning: 'Ertalab', afternoon: 'Kunduzi', evening: 'Kechqurun' };
+const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+async function examPage() {
+  const { dates, updated } = await api('dates');
+  let prov = 'idp', city = store.get('exam:city') || 'Tashkent', slot = '', shift = 0, picked = '';
+  app.innerHTML = `<div class="hero hero-sm"><img class="orglogo big" src="${LOGO.ielts}" alt="IELTS"><div><h1>IELTS'ga ro'yxatdan o'tish</h1><p>Biz orqali ro'yxatdan o'ting: IDP yoki British Council</p></div></div>
+    <div class="reg">${Object.entries(PROVIDERS).map(([k, p]) => `<div class="panel regcard"><img class="orglogo" src="${LOGO[k]}" alt="${p.name}">
+      <p class="mute">${k === 'idp' ? 'IDP IELTS rasmiy bron sahifasi orqali sana va markazni tanlang.' : 'British Council sahifasi orqali imtihonga yoziling.'}</p>
+      <a class="btn primary" href="${p.url}" target="_blank" rel="noopener">${p.name} orqali ro'yxatdan o'tish ${ic('arrow', 16)}</a></div>`).join('')}</div>
+    <h2 class="sec">Imtihon sanalari</h2>
+    <div class="tools"><div class="tabs">${Object.entries(PROVIDERS).map(([k, p]) => `<button data-p="${k}">${p.name}</button>`).join('')}</div>
+      <select id="city">${CITIES.map((c) => `<option ${c === city ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <div class="tabs">${[['', 'Hammasi'], ...Object.entries(SLOT_NAME)].map(([k, n]) => `<button data-slot="${k}">${n}</button>`).join('')}</div></div>
+    <div class="panel"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><div id="day"></div></div>
+    <p class="mute">${updated ? 'Yangilangan: ' + new Date(updated).toLocaleString('uz-UZ') + '. ' : ''}Aniq sana va joylarni ro'yxatdan o'tish sahifasida tekshiring.</p>`;
+  const draw = () => {
+    $$('[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === prov));
+    $$('[data-slot]').forEach((b) => b.classList.toggle('on', b.dataset.slot === slot));
+    const open = {};
+    dates.filter((d) => d.provider === prov && d.city === city).forEach((d) => {
+      const s = d.slots.split(',').filter((x) => !slot || x === slot);
+      if (s.length) open[d.day] = s;
+    });
+    const now = new Date(), today = ymd(now);
+    const months = [0, 1].map((i) => new Date(now.getFullYear(), now.getMonth() + shift + i, 1));
+    $('#range').textContent = months.map((m) => `${MONTHS[m.getMonth()]} ${m.getFullYear()}`).join(' – ');
+    $('#prev').disabled = shift <= 0;
+    $('#cals').innerHTML = months.map((m) => {
+      const lead = (m.getDay() + 6) % 7, len = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+      const cells = Array.from({ length: lead }, () => '<span></span>').concat(Array.from({ length: len }, (_, i) => {
+        const day = ymd(new Date(m.getFullYear(), m.getMonth(), i + 1));
+        const ok = open[day] && day >= today;
+        return ok ? `<button class="d on${picked === day ? ' pick' : ''}" data-day="${day}">${i + 1}</button>` : `<span class="d${day < today ? ' past' : ''}">${i + 1}</span>`;
+      }));
+      return `<div class="cal"><b>${MONTHS[m.getMonth()]} ${m.getFullYear()}</b><div class="wk">${['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((d) => `<span>${d}</span>`).join('')}${cells.join('')}</div></div>`;
+    }).join('');
+    $$('[data-day]').forEach((b) => (b.onclick = () => { picked = b.dataset.day; draw(); }));
+    const p = PROVIDERS[prov];
+    $('#day').innerHTML = picked && open[picked]
+      ? `<div class="pickinfo"><b>${+picked.slice(8)} ${MONTHS[+picked.slice(5, 7) - 1]}, ${esc(city)}</b> · ${open[picked].map((x) => SLOT_NAME[x]).join(', ')}<a class="btn primary" href="${p.url}" target="_blank" rel="noopener">Ro'yxatdan o'tish ${ic('arrow', 16)}</a></div>`
+      : `<p class="mute">${Object.keys(open).length ? "Ro'yxatdan o'tish uchun belgilangan kunni tanlang." : "Bu shahar uchun hozircha sana kiritilmagan."}</p>`;
+  };
+  $$('[data-p]').forEach((b) => (b.onclick = () => { prov = b.dataset.p; picked = ''; draw(); }));
+  $$('[data-slot]').forEach((b) => (b.onclick = () => { slot = b.dataset.slot; picked = ''; draw(); }));
+  $('#city').onchange = (e) => { city = e.target.value; store.set('exam:city', city); picked = ''; draw(); };
+  $('#prev').onclick = () => { shift = Math.max(0, shift - 1); draw(); };
+  $('#next').onclick = () => { shift = Math.min(10, shift + 1); draw(); };
+  draw();
+}
+
+async function adminDates() {
+  const { dates } = await api('dates');
+  app.innerHTML = `${adminTabs('dates')}<h2>Imtihon sanalarini kiritish</h2>
+    <form class="panel"><label>Tashkilot</label><select name="provider"><option value="idp">IDP IELTS</option><option value="bc">British Council</option></select>
+      <label>Shahar</label><select name="city">${CITIES.map((c) => `<option>${c}</option>`).join('')}</select>
+      <label>Har qatorda bitta sana. Vaqtlarni yozmasangiz, uchalasi ham bo'sh deb olinadi.</label>
+      <textarea name="source" rows="7" required placeholder="2026-12-16 morning afternoon evening&#10;2026-12-17 morning&#10;2026-12-18"></textarea>
+      <button class="primary wide">Saqlash</button><div class="err"></div></form>
+    <h2>Kiritilgan sanalar (${dates.length})</h2>
+    ${dates.map((d) => `<div class="panel row"><span><b>${esc(d.day)}</b> · ${esc(d.city)} · ${d.provider === 'idp' ? 'IDP' : 'British Council'}<br><span class="mute">${d.slots.split(',').map((x) => SLOT_NAME[x]).join(', ')}</span></span><button data-del="${d.id}">O'chirish</button></div>`).join('')}`;
+  const sel = $('[name=city]');
+  sel.value = store.get('admin:city') || 'Tashkent';
+  sel.onchange = () => store.set('admin:city', sel.value);
+  $('form').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api('admin/dates', Object.fromEntries(new FormData(e.target))); await adminDates(); }
+    catch (x) { $('.err').textContent = x.message; }
+  };
+  $$('[data-del]').forEach((b) => (b.onclick = async () => { await api(`admin/dates/${b.dataset.del}/delete`, {}); await adminDates(); }));
+}
