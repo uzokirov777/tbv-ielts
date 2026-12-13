@@ -3,8 +3,9 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const os = require('node:os');
 const { pipeline } = require('node:stream/promises');
-const { parseQuiz, score, publicData } = require('./features');
+const { parseQuiz, score, publicData, isCorrect } = require('./features');
 const { DatabaseSync } = require('node:sqlite');
 
 const ENV_FILE = path.join(__dirname, '.env');
@@ -47,6 +48,9 @@ CREATE TABLE IF NOT EXISTS partners(user_id INTEGER PRIMARY KEY REFERENCES users
 try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); } catch {}
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
 for (const col of ['last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
+db.exec(`CREATE TABLE IF NOT EXISTS fixed(user_id INTEGER, quiz_id INTEGER, idx INTEGER, created INTEGER, PRIMARY KEY(user_id, quiz_id, idx));
+CREATE TABLE IF NOT EXISTS mocks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, listening_id INTEGER, reading_id INTEGER, writing_id INTEGER, premium INTEGER DEFAULT 0, created INTEGER);
+CREATE TABLE IF NOT EXISTS mock_runs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mock_id INTEGER NOT NULL, l INTEGER, r INTEGER, w INTEGER, created INTEGER);`);
 db.exec('CREATE TABLE IF NOT EXISTS ref_pending(tg_id INTEGER PRIMARY KEY, ref_by INTEGER, created INTEGER)');
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const BOT_USERNAME = (process.env.BOT_USERNAME || '').replace(/^@/, '');
@@ -478,6 +482,52 @@ async function postWeeklyWinners(current) {
   void site;
   return { ok: !!ok, count: top.length };
 }
+// --- xatolar daftari
+const quizItems = (data) => data.parts.flatMap((p, pi) => p.items.filter((i) => !i.note).map((i) => ({ ...i, pi })));
+function mistakesOf(uid) {
+  const latest = new Map();
+  for (const a of q("SELECT id, test_id, skill, result, created FROM attempts WHERE user_id=? AND skill IN ('reading','listening') AND status='done' AND result IS NOT NULL ORDER BY id").all(uid))
+    JSON.parse(a.result).rows.forEach((r, i) => latest.set(a.test_id + ':' + i, { a, r, i }));
+  const fixed = new Map(q('SELECT quiz_id, idx, created FROM fixed WHERE user_id=?').all(uid).map((f) => [f.quiz_id + ':' + f.idx, f.created]));
+  const cache = new Map(), out = [];
+  for (const [k, { a, r, i }] of latest) {
+    if (r.ok || (fixed.get(k) || 0) > a.created) continue;
+    if (!cache.has(a.test_id)) { const x = q('SELECT title, data, hidden FROM quizzes WHERE id=?').get(a.test_id); cache.set(a.test_id, x && !x.hidden ? { title: x.title, items: quizItems(JSON.parse(x.data)) } : null); }
+    const t = cache.get(a.test_id), it = t?.items[i];
+    if (!it) continue;
+    out.push({ quiz: a.test_id, title: t.title, skill: a.skill, idx: i, n: r.n, type: r.type, q: it.q, options: it.options, pi: it.pi, given: r.given, answer: r.answer, explain: r.explain, created: a.created });
+  }
+  return out.sort((x, y) => y.created - x.created || x.n - y.n);
+}
+// --- mock exam (Listening -> Reading -> Writing)
+const STAGES = [['listening', 'l', 'listening_id'], ['reading', 'r', 'reading_id'], ['writing', 'w', 'writing_id']];
+function mockLocked(m, user) {
+  if (isPremium(user)) return false;
+  if (m.premium) return true;
+  return STAGES.some(([sk, , col]) => m[col] && q(`SELECT premium FROM ${sk === 'writing' ? 'tests' : 'quizzes'} WHERE id=?`).get(m[col])?.premium);
+}
+const ieltsRound = (x) => Math.round(x * 2) / 2; // IELTS: .25 -> .5, .75 -> keyingi butun
+function runView(run, user) {
+  const m = q('SELECT * FROM mocks WHERE id=?').get(run.mock_id);
+  if (!m) return null;
+  const stages = STAGES.filter(([, , col]) => m[col]).map(([skill, key, col]) => {
+    const t = q(`SELECT title FROM ${skill === 'writing' ? 'tests' : 'quizzes'} WHERE id=?`).get(m[col]);
+    const a = run[key] ? q('SELECT id, status, band FROM attempts WHERE id=?').get(run[key]) : null;
+    return { skill, test: m[col], title: t?.title || '—', attempt: a?.id || null, status: a?.status || null, band: a?.band ?? null };
+  });
+  const done = stages.filter((x) => x.band != null), next = stages.find((x) => !x.attempt);
+  const waiting = stages.some((x) => x.attempt && ['pending', 'new'].includes(x.status));
+  const finished = !next && !waiting;
+  return { id: run.id, mock: m.id, title: m.title, created: run.created, stages, next: next?.skill || null, finished, waiting,
+    overall: finished && done.length ? ieltsRound(done.reduce((n, x) => n + x.band, 0) / done.length) : null, name: user ? user.tg_name || user.username : '' };
+}
+function linkMock(user, runId, skill, testId, aid) {
+  const run = runId && q('SELECT * FROM mock_runs WHERE id=? AND user_id=?').get(Number(runId), user.id);
+  if (!run) return;
+  const st = STAGES.find(([sk]) => sk === skill), m = q('SELECT * FROM mocks WHERE id=?').get(run.mock_id);
+  if (!st || !m || run[st[1]] || m[st[2]] !== testId) return;
+  q(`UPDATE mock_runs SET ${st[1]}=? WHERE id=?`).run(aid, run.id);
+}
 // kunlik ibora: Collocations bo'limidagi matnli postlardan "ibora — tarjima" qatorlari
 function dailyPhrase() {
   const lines = q("SELECT body FROM materials WHERE section='collocations' AND body IS NOT NULL").all()
@@ -606,6 +656,7 @@ async function api(req, res, url) {
       const r = q('INSERT INTO attempts(user_id,test_id,snapshot,answer1,answer2,seconds,status,created) VALUES(?,?,?,?,?,?,?,?)')
         .run(user.id, t.id, JSON.stringify(snap), str(b.answer1, 8000), str(b.answer2, 8000), Math.max(0, Number(b.seconds) || 0), 'new', Date.now());
       const aid = Number(r.lastInsertRowid);
+      if (part === 0) linkMock(user, b.mock, 'writing', t.id, aid);
       queueGrading(user, aid);
       return send(res, 200, { id: aid });
     }
@@ -778,7 +829,8 @@ async function api(req, res, url) {
       return send(res, 200, q('SELECT * FROM quizzes WHERE hidden=0 ORDER BY id').all().map((t) => {
         const d = JSON.parse(t.data);
         return { id: t.id, skill: t.skill, title: t.title, premium: t.premium, real_exam: t.real_exam, locked: !!t.premium && !isPremium(user),
-          parts: d.parts.map((p) => p.title), count: d.parts.reduce((n, p) => n + p.items.filter((i) => !i.note).length, 0) };
+          parts: d.parts.map((p) => p.title), count: d.parts.reduce((n, p) => n + p.items.filter((i) => !i.note).length, 0),
+          types: [...new Set(d.parts.flatMap((p) => p.items.filter((i) => !i.note && i.type).map((i) => i.type)))] };
       }));
     case 'GET /api/quizzes/:id': {
       need();
@@ -801,6 +853,7 @@ async function api(req, res, url) {
         .run(user.id, t.id, t.skill, JSON.stringify(snap), JSON.stringify(given), Math.max(0, Number(b.seconds) || 0),
           speaking ? 'new' : 'done', result && JSON.stringify(result), result?.band ?? null, Date.now());
       const aid = Number(r.lastInsertRowid);
+      linkMock(user, b.mock, t.skill, t.id, aid);
       if (speaking) queueGrading(user, aid);
       else botSend(tgIdOf(user.username), `📊 ${t.title}\nNatija: ${result.correct}/${result.total} to'g'ri · taxminiy band ${result.band}`, null, openBtn("Natijani ko'rish", '#/result/' + aid));
       return send(res, 200, { id: aid });
@@ -905,6 +958,70 @@ async function api(req, res, url) {
       admin(); await readJson(req);
       q('DELETE FROM exam_dates WHERE id=?').run(id);
       return send(res, 200, { ok: true });
+    case 'GET /api/mistakes':
+      need();
+      return send(res, 200, mistakesOf(user.id));
+    case 'POST /api/mistakes/check': {
+      need();
+      const b = await readJson(req);
+      const t = q('SELECT data FROM quizzes WHERE id=?').get(Number(b.quiz)) || fail(404, 'Test topilmadi');
+      const it = quizItems(JSON.parse(t.data))[Number(b.idx)] || fail(404, 'Savol topilmadi');
+      const ok = isCorrect(it, str(b.answer, 500));
+      if (ok) q('INSERT OR REPLACE INTO fixed VALUES(?,?,?,?)').run(user.id, Number(b.quiz), Number(b.idx), Date.now());
+      return send(res, 200, { ok, answer: it.answers[0], explain: it.explain || null });
+    }
+    case 'GET /api/mocks': {
+      const sets = q('SELECT * FROM mocks ORDER BY id DESC').all().map((m) => ({ id: m.id, title: m.title, premium: !!m.premium, locked: mockLocked(m, user),
+        skills: STAGES.filter(([, , col]) => m[col]).map(([sk]) => sk) }));
+      const runs = user ? q('SELECT * FROM mock_runs WHERE user_id=? ORDER BY id DESC LIMIT 20').all(user.id).map((r) => runView(r, user)).filter(Boolean) : [];
+      return send(res, 200, { sets, runs });
+    }
+    case 'POST /api/mocks/:id/start': {
+      need(); await readJson(req);
+      const m = q('SELECT * FROM mocks WHERE id=?').get(id) || fail(404, 'Mock topilmadi');
+      if (mockLocked(m, user)) fail(403, "Bu mock exam faqat Premium a'zolar uchun");
+      await needChannel(user);
+      const r = q('INSERT INTO mock_runs(user_id, mock_id, created) VALUES(?,?,?)').run(user.id, m.id, Date.now());
+      return send(res, 200, { id: Number(r.lastInsertRowid) });
+    }
+    case 'GET /api/mock-runs/:id': {
+      need();
+      const run = q('SELECT * FROM mock_runs WHERE id=? AND user_id=?').get(id, user.id) || fail(404, 'Topilmadi');
+      return send(res, 200, runView(run, user) || fail(404, 'Mock o\'chirilgan'));
+    }
+    case 'POST /api/mock-runs/:id/cert': {
+      need();
+      const run = q('SELECT * FROM mock_runs WHERE id=? AND user_id=?').get(id, user.id) || fail(404, 'Topilmadi');
+      const v = runView(run, user);
+      if (!v?.finished) fail(400, 'Mock hali tugamagan');
+      if (req.headers['content-type'] !== 'image/png') fail(415, "Noto'g'ri so'rov");
+      const chunks = []; let size = 0;
+      for await (const c of req) { if ((size += c.length) > 5e6) fail(413, 'Rasm juda katta'); chunks.push(c); }
+      const tg = tgIdOf(user.username);
+      if (!tg) fail(400, "Rasmni botga yuborish faqat Telegram orqali kirganlar uchun");
+      const file = path.join(os.tmpdir(), `tbv-cert-${run.id}.png`);
+      fs.writeFileSync(file, Buffer.concat(chunks));
+      const ok = await botSend(tg, `🎓 ${v.title} — umumiy band ${v.overall}\n\nDo'stlaringizga yuboring yoki storyga joylang! 🚀\n@topic_based_vocabulary`, file);
+      fs.rm(file, () => {});
+      if (!ok) fail(502, "Botga yuborib bo'lmadi");
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/mocks': {
+      admin();
+      const b = await readJson(req);
+      const ids = Object.fromEntries(STAGES.map(([sk, , col]) => [col, Number(b[sk]) || null]));
+      if (Object.values(ids).filter(Boolean).length < 2) fail(400, "Kamida 2 ta bo'lim tanlang");
+      if (ids.listening_id && !q("SELECT 1 FROM quizzes WHERE id=? AND skill='listening'").get(ids.listening_id)) fail(400, 'Listening test topilmadi');
+      if (ids.reading_id && !q("SELECT 1 FROM quizzes WHERE id=? AND skill='reading'").get(ids.reading_id)) fail(400, 'Reading test topilmadi');
+      if (ids.writing_id && !q('SELECT 1 FROM tests WHERE id=? AND task1 IS NOT NULL AND task2 IS NOT NULL').get(ids.writing_id)) fail(400, "Writing uchun Task 1 va Task 2 bor test tanlang");
+      q('INSERT INTO mocks(title, listening_id, reading_id, writing_id, premium, created) VALUES(?,?,?,?,?,?)')
+        .run(str(b.title, 120) || 'Mock exam', ids.listening_id, ids.reading_id, ids.writing_id, b.premium ? 1 : 0, Date.now());
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/mocks/:id/delete':
+      admin(); await readJson(req);
+      q('DELETE FROM mocks WHERE id=?').run(id);
+      return send(res, 200, { ok: true });
     case 'GET /api/leaderboard': {
       const from = weekStart(), all = leaderboard(from, Date.now(), 1000);
       const mine = user ? all.findIndex((r) => r.id === user.id) : -1;
@@ -946,7 +1063,7 @@ function sendFile(req, res, file, name) {
 
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 http.createServer(async (req, res) => {

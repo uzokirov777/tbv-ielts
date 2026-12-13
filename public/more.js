@@ -23,6 +23,10 @@ const ICONS = {
   crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7z"/><path d="M5 20h14"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  notebook: '<path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5M9.5 12H16M9.5 16H14"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
 };
@@ -146,6 +150,8 @@ async function leaderboardPage() {
 async function cdTests(skill) {
   const list = await api('quizzes');
   app.innerHTML = `${skillTabs('cd-tests')}${tabHero('cd-tests')}
+    <div class="quick"><a href="#/mock"><span class="tile sm">${ic('target', 18)}</span><span><b>Mock exam</b><small class="mute">Listening → Reading → Writing, umumiy band</small></span>${ic('arrow', 16)}</a>
+      <a href="#/mistakes"><span class="tile sm">${ic('notebook', 18)}</span><span><b>Xatolar daftari</b><small class="mute">Xato qilgan savollaringizni qayta ishlang</small></span>${ic('arrow', 16)}</a></div>
     <div class="tools"><input id="find" placeholder="Test nomi bo'yicha qidirish">
       <div class="tabs">${[['', 'Hammasi'], ['listening', 'Listening'], ['reading', 'Reading'], ['speaking', 'Speaking']].map(([k, n]) => `<button data-s="${k}">${k ? ic(k, 15) : ''} ${n}</button>`).join('')}</div></div>
     <div class="grid" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
@@ -198,7 +204,8 @@ function highlighter(root) {
   return () => { pop.remove(); document.removeEventListener('mousedown', away); document.removeEventListener('touchstart', away); };
 }
 
-async function quiz(id) {
+async function quiz(id, arg) {
+  const mock = /^mock-(\d+)$/.exec(arg || '')?.[1];
   const t = await api('quizzes/' + id);
   if (t.skill === 'speaking') return speaking(t);
   let n = 0, curPart = 0;
@@ -213,7 +220,7 @@ async function quiz(id) {
   };
   const body = t.parts.map((p, pi) => ({ text: `<h3>${esc(p.title)}</h3><div class="pre">${esc(p.text.trim())}</div>`, qs: `<h3>${esc(p.title)}</h3>${(curPart = pi, p.items.map(field).join(''))}`, pi }));
   const listening = t.skill === 'listening';
-  app.innerHTML = `<div class="exam-top"><a class="btn" href="#/practice/${t.skill}">← Chiqish</a><b>${esc(t.title)}</b><span class="timer"></span><button class="primary" id="submit">Topshirish</button></div>
+  app.innerHTML = `<div class="exam-top"><a class="btn" href="${mock ? '#/mock/run/' + mock : '#/practice/' + t.skill}">← Chiqish</a><b>${mock ? '<span class="badge">Mock</span> ' : ''}${esc(t.title)}</b><span class="timer"></span><button class="primary" id="submit">Topshirish</button></div>
     <div class="err"></div>${(t.audio || []).map((a, i) => `<div class="panel">Audio ${i + 1}<audio controls preload="metadata" src="/audio/${esc(a)}" style="width:100%"></audio></div>`).join('')}
     <form id="form">${t.parts.length > 1 ? `<div class="tabs">${t.parts.map((p, i) => `<button type="button" data-p="${i}">Part ${i + 1}</button>`).join('')}</div>` : ''}
     ${body.map((b) => `<div data-body="${b.pi}" class="${listening ? '' : 'split'}">${listening ? `<div class="panel">${b.qs}</div>` : `<div class="panel passage">${b.text}</div><div class="panel">${b.qs}</div>`}</div>`).join('')}</form>
@@ -247,7 +254,7 @@ async function quiz(id) {
     const empty = answers.filter((a) => !a).length;
     if (!confirm(empty ? `${empty} ta savol javobsiz. Topshirasizmi?` : 'Topshirasizmi?')) return;
     e.target.disabled = true;
-    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000) }); store.del(key); location.hash = '#/result/' + r.id; }
+    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000), mock }); store.del(key); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id; }
     catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
   };
 }
@@ -373,6 +380,7 @@ async function adminQuizzes() {
       <label><input type="checkbox" name="real_exam" style="width:auto"> Real Exam</label><label><input type="checkbox" name="premium" style="width:auto"> Faqat Premium</label>
       <button class="primary">Qo'shish</button><div class="err"></div></form>
     ${list.map((t) => `<div class="panel row"><span>${esc(t.title)} <span class="mute">${esc(t.skill)} · ${t.count} savol</span></span><button data-del="${t.id}">O'chirish</button></div>`).join('')}
+    <div id="mockAdmin"></div>
     <h2>Akademik so'z to'plami</h2><form class="panel" id="setForm"><input name="title" placeholder="To'plam nomi" required><label>Har qatorda: word - tarjima</label><textarea name="source" rows="6" required></textarea><button class="primary wide">Qo'shish</button></form>`;
   $('#quizForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -387,6 +395,7 @@ async function adminQuizzes() {
       await api('admin/quizzes', { ...data, audio }); await adminQuizzes();
     } catch (x) { $('#quizForm .err').textContent = x.message; button.disabled = false; }
   };
+  adminMocks($('#mockAdmin'));
   $('#setForm').onsubmit = async (e) => { e.preventDefault(); await api('admin/sets', Object.fromEntries(new FormData(e.target))); e.target.reset(); alert("To'plam qo'shildi"); };
   $$('[data-del]').forEach((b) => (b.onclick = async () => { if (confirm("O'chirilsinmi?")) { await api(`admin/quizzes/${b.dataset.del}/delete`, {}); await adminQuizzes(); } }));
 }

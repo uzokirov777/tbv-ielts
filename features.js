@@ -36,10 +36,14 @@ function parseQuiz(src, skill) {
 }
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/[.,;:!?]+$/, '').trim();
+// bitta savolga javob to'g'rimi
+function isCorrect(x, given) {
+  const g = norm(given);
+  return !!g && x.answers.some((a) => norm(a) === g || (x.options.length && /^[a-z]$/.test(norm(a)) && g.startsWith(norm(a) + ')')));
+}
 function score(data, given, skill) {
   const rows = data.parts.flatMap((p) => p.items.filter((i) => !i.note)).map((x, i) => {
-    const g = norm(given[i]);
-    const ok = !!g && x.answers.some((a) => norm(a) === g || (x.options.length && /^[a-z]$/.test(norm(a)) && g.startsWith(norm(a) + ')')));
+    const ok = isCorrect(x, given[i]);
     return { n: i + (data.start || 1), explain: x.explain, type: x.type, given: String(given[i] ?? '').slice(0, 200), answer: x.answers[0], ok };
   });
   const correct = rows.filter((r) => r.ok).length;
@@ -49,4 +53,4 @@ function score(data, given, skill) {
 // javoblarsiz nusxa (foydalanuvchiga)
 const publicData = (d) => ({ audio: d.audio, start: d.start || 1, parts: d.parts.map((p) => ({ title: p.title, text: p.text, items: p.items.map(({ answers, explain, ...rest }) => rest) })) });
 
-module.exports = { parseQuiz, score, publicData };
+module.exports = { parseQuiz, score, publicData, isCorrect };

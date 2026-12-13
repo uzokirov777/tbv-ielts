@@ -130,7 +130,8 @@ function signin() {
 }
 
 // ---------- Test ishlash ----------
-async function exam(id, part) {
+async function exam(id, part, arg) {
+  const mock = /^mock-(\d+)$/.exec(arg || '')?.[1];
   const t = await api('tests/' + id);
   const tasks = [1, 2].filter((n) => t['task' + n] && (!part || part === n));
   if (!tasks.length) throw new Error('Bu testda bunday task yo\'q');
@@ -140,7 +141,7 @@ async function exam(id, part) {
   let cur = tasks[0];
   app.innerHTML = `
   <div class="exam-top">
-    <a class="btn" href="#/">← Chiqish</a>
+    <a class="btn" href="${mock ? '#/mock/run/' + mock : '#/'}">← Chiqish</a>
     <div class="tabs">${tasks.map((n) => `<button data-t="${n}">Task ${n}</button>`).join('')}</div>
     <span class="timer"></span>
     <button class="primary" id="submit">Topshirish</button>
@@ -177,8 +178,8 @@ async function exam(id, part) {
     if (!confirm(short.length ? `Task ${short.join(' va ')} da so'z soni yetarli emas. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?')) return;
     e.target.disabled = true;
     try {
-      const r = await api('attempts', { testId: id, part, answer1: draft.answer1, answer2: draft.answer2, seconds: elapsed() });
-      store.del(key); await refreshMe(); location.hash = '#/result/' + r.id;
+      const r = await api('attempts', { testId: id, part, answer1: draft.answer1, answer2: draft.answer2, seconds: elapsed(), mock });
+      store.del(key); await refreshMe(); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id;
     } catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
   };
   show(cur); tick();
@@ -286,12 +287,10 @@ async function progress() {
   list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
   const chart = bandChart(list);
-  const byType = {};
-  list.flatMap((a) => a.rows || []).forEach(([t, ok]) => { byType[t] ||= [0, 0]; byType[t][0] += ok ? 1 : 0; byType[t][1]++; });
-  const types = Object.entries(byType).map(([t, [ok, n]]) => `<div class="row"><span>${esc(t)}</span><b>${Math.round((ok / n) * 100)}%</b></div><progress max="${n}" value="${ok}" style="width:100%"></progress>`).join('');
-  app.innerHTML = `<h2>Natijalarim</h2>${streakCard()}${chart}${types ? `<div class="panel"><h3>Savol turlari bo'yicha aniqlik</h3>${types}</div>` : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
+  app.innerHTML = `<h2>Natijalarim</h2>${streakCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
     <b>${a.status === 'done' ? 'Band ' + Number(a.band) : label[a.status] || ''}</b></a>`).join('') || '<p class="mute">Hali test ishlamagansiz.</p>');
+  typeAnalysis($('#tanalysis'), list);
 }
 
 // ---------- Admin ----------
@@ -526,18 +525,19 @@ async function route() {
   const loading = setTimeout(() => { if (!view.childNodes.length) view.innerHTML = '<div class="loading"><span></span><span></span><span></span></div>'; }, 150);
   root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
   scrollTo(0, 0);
-  const [page, a, b] = location.hash.slice(2).split('/');
+  const [page, a, b, c] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: 'premium' }[a] ?? (a || 'cd-tests'))
-    : { '': 'home', test: 'writing-questions', quiz: 'cd-tests', result: 'progress' }[page || ''] ?? page;
+    : { '': 'home', test: c ? 'mock' : 'writing-questions', quiz: b ? 'mock' : 'cd-tests', result: 'progress' }[page || ''] ?? page;
   const tab = MATERIAL_TABS.includes(nav) || nav === 'materials' ? 'materials' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
     '': home, signin, progress, materials: materialsPage, leaderboard: leaderboardPage,
+    mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => (!a || a === 'cd-tests' ? cdTests('') : ['listening', 'reading', 'speaking'].includes(a) ? cdTests(a) : a === 'writing' || a === 'writing-questions' ? practice() : TABS.some((t) => t[0] === a) ? sectionPage(a) : a === 'premium' ? (await refreshMe(), premium()) : cdTests('')),
-    test: () => (me ? exam(+a, +b || 0) : signin()),
-    quiz: () => (me ? quiz(+a) : signin()),
+    test: () => (me ? exam(+a, +b || 0, c) : signin()),
+    quiz: () => (me ? quiz(+a, b) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
     admin: async () => { if (!me?.admin) return signin(); await ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, broadcast: adminBroadcast }[a] || admin)(); adminStats(); },
