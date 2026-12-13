@@ -90,6 +90,7 @@ async function home() {
   }
   // Premium bo'lmagan: birinchi ekranda taklif
   app.innerHTML = `${offerHTML()}<div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+  payBox();
   if (me) myStats();
 }
 async function myStats() {

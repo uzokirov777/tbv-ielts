@@ -250,11 +250,33 @@ async function progress() {
 }
 
 // ---------- Admin ----------
+async function adminPayments() {
+  const [list, info] = await Promise.all([api('admin/payments'), api('pay-info')]);
+  const label = { pending: '<span class="badge gold">Kutilmoqda</span>', approved: '<span class="badge free">Tasdiqlandi</span>', rejected: '<span class="badge bad">Rad etildi</span>' };
+  app.innerHTML = `${adminTabs('payments')}
+    <form class="panel" id="cardform"><h3 style="margin-top:0">To'lov kartasi</h3>
+      <p class="mute">O'quvchilar shu kartaga ${info.price.toLocaleString('ru-RU')} so'm o'tkazadi va chek yuboradi.</p>
+      <label>Karta raqami</label><input name="card" value="${esc(info.card)}" placeholder="8600 0000 0000 0000" inputmode="numeric">
+      <label>Karta egasining ismi</label><input name="holder" value="${esc(info.holder)}" placeholder="Ism Familiya">
+      <button class="primary wide">Saqlash</button><span class="mute" id="saved"></span></form>
+    <h2>Cheklar</h2>
+    ${list.map((p) => `<div class="panel pay">
+      <a href="/api/admin/receipt/${p.id}" target="_blank" rel="noopener" class="thumb">${/\.pdf$/.test(p.file) ? 'PDF' : `<img src="/api/admin/receipt/${p.id}" alt="Chek #${p.id}" loading="lazy">`}</a>
+      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id} · ${new Date(p.created).toLocaleString('uz-UZ')}${p.note ? ' · ' + esc(p.note) : ''}</div>
+        ${p.status === 'pending' ? `<div class="paybtns"><button class="primary" data-ok="${p.id}">Tasdiqlash (doimiy Premium)</button><button data-no="${p.id}">Rad etish</button></div>` : ''}</div></div>`).join('') || empty('premium', "Hozircha chek yo'q", "O'quvchilar chek yuborganda shu yerda va botda ko'rinadi.")}`;
+  $('#cardform').onsubmit = async (e) => { e.preventDefault(); await api('admin/settings', Object.fromEntries(new FormData(e.target))); $('#saved').textContent = ' Saqlandi'; };
+  $$('[data-ok]').forEach((b) => (b.onclick = async () => { b.disabled = true; await api(`admin/payments/${b.dataset.ok}`, { action: 'approve' }); await adminPayments(); adminStats(); }));
+  $$('[data-no]').forEach((b) => (b.onclick = async () => {
+    const note = prompt('Sababi (foydalanuvchiga yuboriladi):', "Summa yoki chek mos kelmadi");
+    if (note === null) return;
+    await api(`admin/payments/${b.dataset.no}`, { action: 'reject', note }); await adminPayments(); adminStats();
+  }));
+}
 async function adminStats() {
   try {
     const s = await api('admin/stats');
     const box = $('#astats');
-    if (box) box.innerHTML = [[s.users, "o'quvchi"], [s.premium, 'premium a\'zo'], [s.newUsers, "bugun ro'yxatdan o'tdi"], [s.attempts, 'bugun ishlangan test']].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('');
+    if (box) box.innerHTML = [[s.pending, "tekshirilmagan chek"], [s.users, "o'quvchi"], [s.premium, 'premium a\'zo'], [s.newUsers, "bugun ro'yxatdan o'tdi"]].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('');
   } catch {}
 }
 async function admin() {
@@ -303,14 +325,13 @@ const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'wor
 // Premium taklifi: bosh sahifa (premium bo'lmaganlar) va Premium sahifasi uchun
 function offerHTML() {
   const join = me
-    ? `<p class="mute">To'lovdan keyin administratorga login nomingizni yuboring: <b>${esc(me.username)}</b>. Premium shu hisobga doimiy yoqiladi.</p>`
-    : `<p class="mute">To'lovdan keyin saytga kiring va login nomingizni administratorga yuboring.</p>`;
+    ? '' : '';
   return `<section class="price">
       <span class="badge gold">${ic('premium', 12)} TBV PREMIUM</span>
       <h1>IELTS'ga tayyorlanyapsizmi?</h1>
       <p>Topic Based Vocabulary'ning barcha materiallari bir joyda</p>
       <div class="price-tag"><b>${PRICE} so'm</b><span>Bir marta to'lov · doimiy foydalanish</span></div>
-      <a class="btn lg gold-btn" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u ${ic('arrow', 16)}</a>
+      <a class="btn lg gold-btn" href="#buy" onclick="document.querySelector('.buy').scrollIntoView({behavior:'smooth'});return false">Sotib olish ${ic('arrow', 16)}</a>
     </section>
     <div class="perks">${PERKS.map(([i, t, d], n) => `<div class="perk"><span class="num">${String(n + 1).padStart(2, '0')}</span><span class="tile sm">${ic(i, 18)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
     <div class="panel">${ic('progress')} <b>Nafaqat o'quvchilar, balki o'qituvchilar ham</b> bu manbalardan foydalanib natijalarga erishmoqda.
@@ -319,8 +340,40 @@ function offerHTML() {
       <div><span class="mute">Narxi</span><div class="big">${PRICE} <small>so'm</small></div>
         <div class="chips"><span class="chip">${ic('check', 13)} Bir marta to'lov</span><span class="chip">${ic('check', 13)} Doimiy foydalanish</span></div>
         <p class="mute">Guruhda yangi kitoblar va to'plamlar keyin ham taqdim etib boriladi: ulardan ham foydalanasiz.</p></div>
-      <div class="buy-cta"><a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>${join}</div>
+      <div class="buy-cta" id="paybox">${join}</div>
     </div>`;
+}
+// Karta orqali to'lov: karta raqami, chek yuklash, holat
+async function payBox() {
+  const box = $('#paybox');
+  if (!box) return;
+  const info = await api('pay-info').catch(() => null);
+  if (!info?.card) { box.innerHTML = `<a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>`; return; }
+  const sum = info.price.toLocaleString('ru-RU').replace(/,/g, ' ');
+  const status = info.mine && {
+    pending: `<div class="paystate wait">${ic('clock', 16)} Chekingiz tekshirilmoqda. Tasdiqlangach, Premium o'zi yoqiladi va botga xabar keladi.</div>`,
+    rejected: `<div class="paystate bad">Oldingi chek tasdiqlanmadi: ${esc(info.mine.note || '')}. Qayta yuborishingiz mumkin.</div>`,
+  }[info.mine.status];
+  box.innerHTML = `<div class="paycard">
+      <span class="mute">1. ${sum} so'mni shu kartaga o'tkazing (Payme, Click, Paynet yoki bank ilovasi)</span>
+      <div class="cardno"><b id="cardno">${esc(info.card)}</b><button type="button" id="copy">Nusxa olish</button></div>
+      ${info.holder ? `<span class="mute">Karta egasi: <b>${esc(info.holder)}</b></span>` : ''}
+    </div>
+    ${status || ''}
+    ${info.mine?.status === 'pending' ? '' : me
+      ? `<label class="upload"><span class="mute">2. To'lov chekining rasmini yuklang</span><input type="file" id="receipt" accept="image/*,.pdf"></label><button class="btn primary lg" id="sendpay">Chekni yuborish</button>`
+      : `<a class="btn primary lg" href="#/signin">2. Chek yuborish uchun kiring</a>`}
+    <a class="mute" href="${CONTACT}" target="_blank" rel="noopener">Savol bo'lsa: @murojaat_u</a><div class="err"></div>`;
+  $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(info.card.replace(/\s/g, '')); $('#copy').textContent = 'Nusxa olindi'; } catch {} };
+  const send = $('#sendpay');
+  if (send) send.onclick = async () => {
+    const f = $('#receipt').files[0];
+    if (!f) return ($('#paybox .err').textContent = 'Avval chek rasmini tanlang');
+    send.disabled = true; send.textContent = 'Yuborilmoqda...';
+    const r = await fetch('/api/payments?ext=' + encodeURIComponent(f.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
+    if (!r.ok) { $('#paybox .err').textContent = (await r.json().catch(() => ({}))).error || 'Yuborilmadi'; send.disabled = false; send.textContent = 'Chekni yuborish'; return; }
+    payBox();
+  };
 }
 async function premium() {
   if (me?.premium) {
@@ -329,10 +382,11 @@ async function premium() {
     return;
   }
   app.innerHTML = offerHTML();
+  payBox();
 }
 
 // ---------- Admin: materiallar va a'zolar ----------
-const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"]]
+const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['payments', "To'lovlar"], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"]]
   .map(([k, n]) => `<a class="btn${on === k ? ' primary' : ''}" href="#/admin/${k}">${n}</a>`).join('')}</div>`;
 
 async function adminMaterials() {
@@ -410,7 +464,7 @@ async function route() {
     quiz: () => (me ? quiz(+a) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
-    admin: async () => { if (!me?.admin) return signin(); await ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates }[a] || admin)(); adminStats(); },
+    admin: async () => { if (!me?.admin) return signin(); await ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments }[a] || admin)(); adminStats(); },
   };
   try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }

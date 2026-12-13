@@ -59,6 +59,26 @@ function tgUser(tg) {
   if (u) { q('UPDATE users SET tg_name=?, is_admin=MAX(is_admin,?) WHERE id=?').run(name, isAdmin, u.id); return u.id; }
   return Number(q('INSERT INTO users(username,pass,tg_name,is_admin,created) VALUES(?,?,?,?,?)').run(login, hash(crypto.randomBytes(24).toString('hex')), name, isAdmin, Date.now()).lastInsertRowid);
 }
+db.exec(`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, file TEXT NOT NULL, status TEXT DEFAULT 'pending', note TEXT, created INTEGER, decided INTEGER);`);
+const getSetting = (k) => q('SELECT value FROM settings WHERE key=?').get(k)?.value || '';
+const PRICE_SUM = 49000;
+// Telegram bot orqali xabar (xatolar saytni to'xtatmaydi)
+async function botSend(chatId, text, photoFile) {
+  if (!BOT_TOKEN || !chatId) return;
+  try {
+    const url = `https://api.telegram.org/bot${BOT_TOKEN}/${photoFile ? 'sendPhoto' : 'sendMessage'}`;
+    if (photoFile) {
+      const fd = new FormData();
+      fd.append('chat_id', String(chatId)); fd.append('caption', text);
+      fd.append('photo', new Blob([fs.readFileSync(photoFile)]), path.basename(photoFile));
+      await fetch(url, { method: 'POST', body: fd, signal: AbortSignal.timeout(20000) });
+    } else {
+      await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text }), signal: AbortSignal.timeout(20000) });
+    }
+  } catch (e) { console.error('Bot xabari yuborilmadi:', e.message); }
+}
+const tgIdOf = (username) => /^tg_(\d+)$/.exec(username || '')?.[1];
 const sameHex = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 db.exec('CREATE TABLE IF NOT EXISTS exam_dates(id INTEGER PRIMARY KEY, provider TEXT NOT NULL, city TEXT NOT NULL, day TEXT NOT NULL, slots TEXT NOT NULL, created INTEGER, UNIQUE(provider, city, day))');
 const CITIES = ['Tashkent', 'Samarkand', 'Namangan', 'Fergana', 'Urgench', 'Andijan', 'Bukhara', 'Jizzakh', 'Navoi', 'Termez', 'Nukus', 'Karshi'];
@@ -392,6 +412,64 @@ async function api(req, res, url) {
       q('DELETE FROM materials WHERE id=?').run(id);
       return send(res, 200, { ok: true });
     }
+    case 'GET /api/pay-info':
+      return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: PRICE_SUM,
+        mine: user ? q('SELECT id,status,note,created FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 1').get(user.id) || null : null });
+    case 'POST /api/payments': {
+      need();
+      if (isPremium(user)) fail(400, 'Sizda Premium allaqachon bor');
+      if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(user.id)) fail(400, 'Chekingiz tekshirilmoqda, biroz kuting');
+      if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
+      const ext = { png: '.png', jpg: '.jpg', jpeg: '.jpg', webp: '.webp', pdf: '.pdf' }[String(url.searchParams.get('ext')).toLowerCase()];
+      if (!ext) fail(400, 'Chek rasmini (JPG, PNG) yoki PDF yuklang');
+      const file = 'chek-' + crypto.randomBytes(12).toString('hex') + ext;
+      const full = path.join(FILES, file);
+      let size = 0;
+      try {
+        await pipeline(req, async function* (source) {
+          for await (const chunk of source) { if ((size += chunk.length) > 8e6) fail(413, 'Fayl 8 MB dan katta'); yield chunk; }
+        }, fs.createWriteStream(full));
+      } catch (e) { fs.rmSync(full, { force: true }); throw e; }
+      const pid = Number(q('INSERT INTO payments(user_id,file,created) VALUES(?,?,?)').run(user.id, file, Date.now()).lastInsertRowid);
+      const who = user.tg_name || user.username;
+      for (const a of q("SELECT username FROM users WHERE is_admin=1").all())
+        botSend(tgIdOf(a.username), `Yangi to'lov cheki #${pid}\nFoydalanuvchi: ${who}\nTasdiqlash: sayt → Admin → To'lovlar`, ext === '.pdf' ? null : full);
+      return send(res, 200, { ok: true });
+    }
+    case 'GET /api/admin/payments':
+      admin();
+      return send(res, 200, q("SELECT p.id,p.status,p.note,p.created,p.file, COALESCE(u.tg_name,u.username) AS who, u.premium_until FROM payments p JOIN users u ON u.id=p.user_id ORDER BY p.status='pending' DESC, p.id DESC LIMIT 200").all());
+    case 'GET /api/admin/receipt/:id': {
+      admin();
+      const p = q('SELECT file FROM payments WHERE id=?').get(id) || fail(404, 'Chek topilmadi');
+      const ct = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf' }[path.extname(p.file)];
+      const full = path.join(FILES, p.file);
+      if (!fs.existsSync(full)) fail(404, 'Chek topilmadi');
+      res.writeHead(200, { 'Content-Type': ct, 'Cache-Control': 'private, no-store' });
+      return fs.createReadStream(full).pipe(res);
+    }
+    case 'POST /api/admin/payments/:id': {
+      admin();
+      const b = await readJson(req);
+      const p = q('SELECT p.*, u.username FROM payments p JOIN users u ON u.id=p.user_id WHERE p.id=?').get(id) || fail(404, "To'lov topilmadi");
+      if (p.status !== 'pending') fail(400, "Bu to'lov allaqachon ko'rib chiqilgan");
+      if (b.action === 'approve') {
+        q("UPDATE payments SET status='approved', decided=? WHERE id=?").run(Date.now(), id);
+        q('UPDATE users SET premium_until=? WHERE id=?').run(4102444800000, p.user_id);
+        botSend(tgIdOf(p.username), "✅ To'lovingiz tasdiqlandi! TBV Premium doimiy yoqildi. Barcha materiallar siz uchun ochiq.");
+      } else if (b.action === 'reject') {
+        const note = str(b.note, 200) || "Chek tasdiqlanmadi";
+        q("UPDATE payments SET status='rejected', note=?, decided=? WHERE id=?").run(note, Date.now(), id);
+        botSend(tgIdOf(p.username), `❌ To'lov tasdiqlanmadi: ${note}\nSavollar bo'lsa: @murojaat_u`);
+      } else fail(400, "Noto'g'ri amal");
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/settings': {
+      admin();
+      const b = await readJson(req);
+      for (const k of ['card', 'holder']) q('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k, str(b[k], 60));
+      return send(res, 200, { ok: true });
+    }
     case 'GET /api/admin/stats': {
       admin();
       const day = Date.now() - 864e5;
@@ -400,6 +478,7 @@ async function api(req, res, url) {
         premium: q('SELECT COUNT(*) n FROM users WHERE is_admin=0 AND premium_until>?').get(Date.now()).n,
         newUsers: q('SELECT COUNT(*) n FROM users WHERE is_admin=0 AND created>?').get(day).n,
         attempts: q('SELECT COUNT(*) n FROM attempts WHERE created>?').get(day).n,
+        pending: q("SELECT COUNT(*) n FROM payments WHERE status='pending'").get().n,
       });
     }
     case 'GET /api/admin/users':
