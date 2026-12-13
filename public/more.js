@@ -98,7 +98,7 @@ async function home() {
 async function referralBlock(box) {
   if (!box || !me || !window.BOT) return;
   const r = await api('referral').catch(() => null);
-  if (!r?.link) return;
+  if (!r?.link || r.off) return;
   const left = Math.max(r.goal - r.count, 0);
   box.innerHTML = `<div class="ref"><span class="tile sm">${ic('club', 18)}</span>
     <div><b>Do'stlaringizni taklif qiling</b><span class="mute">${me.premium ? `Taklif qilganlar: ${r.count}` : left ? `Yana ${left} ta do'stingiz qo'shilsa, Premium bepul! (${r.count}/${r.goal})` : 'Sovg\'a Premium yoqildi!'}</span>

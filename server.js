@@ -103,7 +103,10 @@ function decidePayment(id, approve, note) {
 const openBtn = (text, hash) => (process.env.SITE_URL || process.env.RAILWAY_PUBLIC_DOMAIN) ? { inline_keyboard: [[{ text, web_app: { url: (process.env.SITE_URL || 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN) + '/' + hash } }]] } : undefined;
 // --- taklif (referral)
 const REF_GOAL = Number(process.env.REF_GOAL || 5);
+// Taklif aksiyasi ("5 ta do'st = bepul Premium") vaqtincha o'chiq. Qayta yoqish: Railway'da REF_REWARD=1
+const REF_ON = process.env.REF_REWARD === '1';
 function onReferral(refId, newName) {
+  if (!REF_ON) return; // aksiya o'chiq: kim kimni taklif qilgani saqlanadi, lekin sovg'a/xabar yo'q
   const r = q('SELECT id, username, premium_until, ref_rewarded FROM users WHERE id=?').get(refId);
   if (!r) return;
   const n = q('SELECT COUNT(*) n FROM users WHERE ref_by=?').get(refId).n;
@@ -374,6 +377,7 @@ async function onUpdate(u) {
       return reply(on ? "✅ Kunlik ibora yoqildi. Har kuni ertalab soat 9 da 1 ta foydali ibora yuboraman.\nO'chirish uchun yana /kunlik yozing." : "Kunlik ibora o'chirildi. Qayta yoqish: /kunlik");
     }
     if (cmd === '/taklif') {
+      if (!REF_ON) return reply("Taklif aksiyasi hozircha to'xtatilgan. Yangiliklar uchun kanalni kuzatib boring: @topic_based_vocabulary");
       if (!me) return needAcc();
       const n = q('SELECT COUNT(*) n FROM users WHERE ref_by=?').get(me.id).n;
       return reply(`🎁 Do'stlaringizni taklif qiling!\n\n${REF_GOAL} ta do'stingiz shu havola orqali qo'shilsa, TBV Premium sizga bepul.\nHozircha: ${n}/${REF_GOAL}\n\nSizning havolangiz:\nhttps://t.me/${BOT_USERNAME}?start=ref_${me.id}`);
@@ -416,7 +420,7 @@ if (BOT_TOKEN) botCall('setMyCommands', { commands: [
   { command: 'natijalarim', description: 'Oxirgi natijalarim' },
   { command: 'reyting', description: 'Haftalik reyting 🏆' },
   { command: 'kunlik', description: 'Kunlik iborani yoqish/o\'chirish' },
-  { command: 'taklif', description: "Do'stlarni taklif qilish" },
+  ...(REF_ON ? [{ command: 'taklif', description: "Do'stlarni taklif qilish" }] : []),
   { command: 'yordam', description: 'Yordam' },
 ] }).catch(() => {});
 
@@ -743,6 +747,7 @@ async function api(req, res, url) {
       return send(res, 200, { sent: n });
     }
     case 'GET /api/referral': {
+      if (!REF_ON) return send(res, 200, { off: true });
       need();
       return send(res, 200, { link: BOT_USERNAME ? `https://t.me/${BOT_USERNAME}?start=ref_${user.id}` : null, count: q('SELECT COUNT(*) n FROM users WHERE ref_by=?').get(user.id).n, goal: REF_GOAL });
     }
