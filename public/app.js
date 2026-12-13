@@ -33,7 +33,7 @@ async function refreshMe() {
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
-    ? `<span class="who"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}</span>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
+    ? `<span class="who"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">🔥 ${me.streak}</span>` : ''}</span>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
     : `<a class="btn primary" href="#/signin">Kirish</a>`;
   const out = box.querySelector('button.link');
   if (out) out.onclick = async () => { await api('logout', {}); await refreshMe(); location.hash = '#/'; route(); };
@@ -252,20 +252,44 @@ async function result(id) {
   await load();
 }
 
+// Band o'sish grafigi: har bir ko'nikma alohida chiziq, vaqt bo'yicha
+const SKILL_COLORS = { listening: '#0ea5e9', reading: '#10b981', writing: '#f59e0b', speaking: '#8b5cf6' };
+const SKILL_NAMES = { listening: 'Listening', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' };
+function bandChart(list) {
+  const done = list.filter((a) => a.status === 'done' && a.band != null).sort((p, q) => p.created - q.created);
+  if (!done.length) return '';
+  const W = 640, H = 240, L = 34, R = 12, T = 14, B = 28;
+  const t0 = done[0].created, t1 = done.at(-1).created, span = Math.max(t1 - t0, 1);
+  const x = (t) => (done.length === 1 ? (L + W - R) / 2 : L + ((t - t0) / span) * (W - L - R));
+  const y = (b) => T + (1 - b / 9) * (H - T - B);
+  const grid = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => `<line x1="${L}" x2="${W - R}" y1="${y(b)}" y2="${y(b)}" class="gl"/><text x="${L - 8}" y="${y(b) + 4}" text-anchor="end" class="gt">${b}</text>`).join('');
+  const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek'];
+  const fmt = (t) => { const d = new Date(t); return `${d.getDate()}-${MON[d.getMonth()]}`; };
+  const xl = done.length > 1 ? `<text x="${L}" y="${H - 8}" class="gt">${fmt(t0)}</text><text x="${W - R}" y="${H - 8}" text-anchor="end" class="gt">${fmt(t1)}</text>` : `<text x="${x(t0)}" y="${H - 8}" text-anchor="middle" class="gt">${fmt(t0)}</text>`;
+  const skills = Object.keys(SKILL_COLORS).filter((k) => done.some((a) => a.skill === k));
+  const lines = skills.map((k) => {
+    const pts = done.filter((a) => a.skill === k).map((a) => [x(a.created), y(a.band), a]);
+    return `<polyline fill="none" stroke="${SKILL_COLORS[k]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p[0] + ',' + p[1]).join(' ')}"/>` +
+      pts.map(([px, py, a]) => `<circle cx="${px}" cy="${py}" r="4.5" fill="var(--card, #fff)" stroke="${SKILL_COLORS[k]}" stroke-width="2.5"><title>${esc(a.title)} — ${a.band}</title></circle>`).join('');
+  }).join('');
+  const legend = skills.map((k) => {
+    const b = done.filter((a) => a.skill === k).map((a) => a.band), d = b.length > 1 ? Math.round((b.at(-1) - b[0]) * 10) / 10 : 0;
+    return `<span class="lg"><i style="background:${SKILL_COLORS[k]}"></i>${SKILL_NAMES[k]} <b>${b.at(-1)}</b>${d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}</small>` : ''}</span>`;
+  }).join('');
+  return `<div class="panel chart"><div class="row"><h3 style="margin:0">Band o'sishi</h3><div class="legend">${legend}</div></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Band o'sish grafigi">${grid}${xl}${lines}</svg>
+    <p class="mute small" style="margin:4px 0 0">Nuqta ustiga bosing — test nomi va bandi chiqadi. ▲/▼ — birinchi natijaga nisbatan o'zgarish.</p></div>`;
+}
 async function progress() {
   if (!me) return signin();
-  const list = await api('attempts');
+  const [list] = await Promise.all([api('attempts'), refreshMe()]);
+  list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
-  const chart = ['listening', 'reading', 'writing', 'speaking'].map((k) => {
-    const pts = list.filter((a) => a.skill === k && a.status === 'done').map((a) => a.band).reverse().slice(-20);
-    if (!pts.length) return '';
-    const xy = pts.map((v, i) => `${pts.length === 1 ? 100 : 5 + (i * 190) / (pts.length - 1)},${75 - (v / 9) * 70}`);
-    return `<div class="panel" style="margin:0"><b>${k}</b> · oxirgi band ${pts.at(-1)}<svg viewBox="0 0 200 80" style="width:100%"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${xy.join(' ')}"/>${xy.map((p) => `<circle r="3" fill="var(--accent)" cx="${p.split(',')[0]}" cy="${p.split(',')[1]}"/>`).join('')}</svg></div>`;
-  }).join('');
+  const chart = bandChart(list);
   const byType = {};
   list.flatMap((a) => a.rows || []).forEach(([t, ok]) => { byType[t] ||= [0, 0]; byType[t][0] += ok ? 1 : 0; byType[t][1]++; });
   const types = Object.entries(byType).map(([t, [ok, n]]) => `<div class="row"><span>${esc(t)}</span><b>${Math.round((ok / n) * 100)}%</b></div><progress max="${n}" value="${ok}" style="width:100%"></progress>`).join('');
-  app.innerHTML = `<h2>Natijalarim</h2><div class="grid" style="margin-bottom:14px">${chart}</div>${types ? `<div class="panel"><h3>Savol turlari bo'yicha aniqlik</h3>${types}</div>` : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
+  app.innerHTML = `<h2>Natijalarim</h2>${streakCard()}${chart}${types ? `<div class="panel"><h3>Savol turlari bo'yicha aniqlik</h3>${types}</div>` : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
     <b>${a.status === 'done' ? 'Band ' + Number(a.band) : label[a.status] || ''}</b></a>`).join('') || '<p class="mute">Hali test ishlamagansiz.</p>');
 }
@@ -299,7 +323,15 @@ async function adminBroadcast() {
     <label>Kimga</label><select name="to"><option value="all">Hammaga</option><option value="free">Premium bo'lmaganlarga</option><option value="premium">Faqat Premium a'zolarga</option></select>
     <label>Xabar</label><textarea name="text" rows="6" required placeholder="Masalan: Yangi Reading test qo'shildi! Ishlab ko'ring 💪"></textarea>
     <label class="opt"><input type="checkbox" name="button" checked> "Platformani ochish" tugmasini qo'shish</label>
-    <button class="primary wide">Yuborish</button><div class="err"></div><p class="mute" id="bcres"></p></form>`;
+    <button class="primary wide">Yuborish</button><div class="err"></div><p class="mute" id="bcres"></p></form>
+    <div class="panel"><h3 style="margin-top:0">🏆 Haftalik reyting</h3><p class="mute">Har dushanba soat 10:00 da o'tgan hafta g'oliblari kanalga avtomatik joylanadi. Buning uchun botga kanalda <b>"Post messages"</b> huquqi kerak, aks holda matn sizga yuboriladi.</p>
+      <div class="cta"><button id="wkNow">Bu haftaning reytingini hozir joylash</button><button id="wkLast">O'tgan hafta g'oliblarini joylash</button></div><p class="mute" id="wkres"></p></div>`;
+  const wk = (current) => async () => {
+    if (!confirm('Reyting kanalga joylansinmi?')) return;
+    try { const r = await api('admin/weekly', { current }); $('#wkres').textContent = !r.count ? "Bu davrda hali hech kim test ishlamagan." : r.ok ? `✓ Kanalga joylandi (${r.count} kishi).` : "Kanalga joylab bo'lmadi — matn sizga botda yuborildi."; }
+    catch (x) { $('#wkres').textContent = x.message; }
+  };
+  $('#wkNow').onclick = wk(true); $('#wkLast').onclick = wk(false);
   $('#bc').onsubmit = async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
@@ -501,7 +533,7 @@ async function route() {
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    '': home, signin, progress, materials: materialsPage,
+    '': home, signin, progress, materials: materialsPage, leaderboard: leaderboardPage,
     idp: examPage,
     practice: async () => (!a || a === 'cd-tests' ? cdTests('') : ['listening', 'reading', 'speaking'].includes(a) ? cdTests(a) : a === 'writing' || a === 'writing-questions' ? practice() : TABS.some((t) => t[0] === a) ? sectionPage(a) : a === 'premium' ? (await refreshMe(), premium()) : cdTests('')),
     test: () => (me ? exam(+a, +b || 0) : signin()),

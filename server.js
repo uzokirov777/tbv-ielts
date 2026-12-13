@@ -78,11 +78,11 @@ async function botSend(chatId, text, photoFile, markup) {
       fd.append('chat_id', String(chatId)); fd.append('caption', text);
       if (markup) fd.append('reply_markup', JSON.stringify(markup));
       fd.append('photo', new Blob([fs.readFileSync(photoFile)]), path.basename(photoFile));
-      await fetch(url, { method: 'POST', body: fd, signal: AbortSignal.timeout(20000) });
+      return (await fetch(url, { method: 'POST', body: fd, signal: AbortSignal.timeout(20000) })).ok;
     } else {
-      await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text, reply_markup: markup }), signal: AbortSignal.timeout(20000) });
+      return (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chatId, text, reply_markup: markup }), signal: AbortSignal.timeout(20000) })).ok;
     }
-  } catch (e) { console.error('Bot xabari yuborilmadi:', e.message); }
+  } catch (e) { console.error('Bot xabari yuborilmadi:', e.message); return false; }
 }
 const tgIdOf = (username) => /^tg_(\d+)$/.exec(username || '')?.[1];
 function decidePayment(id, approve, note) {
@@ -359,7 +359,13 @@ async function onUpdate(u) {
       if (!me) return needAcc();
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
       if (!list.length) return reply("Hali test ishlamagansiz. Birinchi testni boshlang! 💪", openBtn('Test ishlash', '#/practice/cd-tests'));
-      return reply('📈 Oxirgi natijalaringiz:\n\n' + list.map((a) => `• ${JSON.parse(a.snapshot).title} — band ${a.band}`).join('\n'), openBtn("Batafsil ko'rish", '#/progress'));
+      const st = streakOf(me.id);
+      return reply(`🔥 Streak: ${st.streak} kun (rekord: ${st.best})\n\n📈 Oxirgi natijalaringiz:\n\n` + list.map((a) => `• ${JSON.parse(a.snapshot).title} — band ${a.band}`).join('\n'), openBtn("Batafsil ko'rish", '#/progress'));
+    }
+    if (cmd === '/reyting') {
+      const top = leaderboard(weekStart(), Date.now(), 10);
+      if (!top.length) return reply("Bu hafta hali hech kim test ishlamadi — birinchi bo'ling! 🏆", openBtn('Test ishlash', '#/practice/cd-tests'));
+      return reply("🏆 Haftalik reyting (dushanbadan beri):\n\n" + top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
     }
     if (cmd === '/kunlik') {
       if (!me) return needAcc();
@@ -408,6 +414,7 @@ if (BOT_TOKEN) botCall('setMyCommands', { commands: [
   { command: 'start', description: 'Platformani ochish' },
   { command: 'premium', description: "Premium haqida (49 000 so'm)" },
   { command: 'natijalarim', description: 'Oxirgi natijalarim' },
+  { command: 'reyting', description: 'Haftalik reyting 🏆' },
   { command: 'kunlik', description: 'Kunlik iborani yoqish/o\'chirish' },
   { command: 'taklif', description: "Do'stlarni taklif qilish" },
   { command: 'yordam', description: 'Yordam' },
@@ -426,6 +433,46 @@ function broadcast(rows, text, markup) {
   for (const r of rows) { const id = tgIdOf(r.username); if (id) { sendQueue.push([id, text, markup]); n++; } }
   pumpQueue();
   return n;
+}
+// --- streak (Toshkent vaqti bo'yicha kunlar)
+const TZ = 5 * 3600000;
+const tday = (ms) => new Date(ms + TZ).toISOString().slice(0, 10);
+function streakOf(uid) {
+  const days = new Set(q('SELECT created FROM attempts WHERE user_id=? AND created>?').all(uid, Date.now() - 400 * 864e5).map((r) => tday(r.created)));
+  const now = Date.now(), today = days.has(tday(now));
+  let n = 0, d = today ? now : now - 864e5;
+  while (days.has(tday(d))) { n++; d -= 864e5; }
+  const sorted = [...days].sort();
+  let best = 0, run = 0, prev = null;
+  for (const k of sorted) { run = prev && Date.parse(k) - Date.parse(prev) === 864e5 ? run + 1 : 1; best = Math.max(best, run); prev = k; }
+  const week = [];
+  for (let i = 6; i >= 0; i--) week.push(days.has(tday(now - i * 864e5)));
+  return { streak: n, today, best, week };
+}
+// --- haftalik reyting (dushanbadan boshlab, Toshkent vaqti)
+function weekStart(ms = Date.now()) {
+  const d = new Date(ms + TZ); const dow = (d.getUTCDay() + 6) % 7;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow) - TZ;
+}
+function leaderboard(from, to, limit = 10) {
+  return q(`SELECT u.id, COALESCE(u.tg_name, u.username) name, COUNT(*) n, ROUND(AVG(CASE WHEN a.status='done' THEN a.band END), 1) avg, MAX(CASE WHEN a.status='done' THEN a.band END) best
+    FROM attempts a JOIN users u ON u.id=a.user_id WHERE a.created>=? AND a.created<? AND u.is_admin=0
+    GROUP BY u.id ORDER BY n DESC, avg DESC, best DESC LIMIT ?`).all(from, to, limit);
+}
+const shortName = (n) => String(n || '').replace(/^tg_\d+$/, 'Foydalanuvchi').slice(0, 28);
+async function postWeeklyWinners(current) {
+  const to = current ? Date.now() : weekStart(), from = current ? weekStart() : to - 7 * 864e5, top = leaderboard(from, to, 5);
+  if (!top.length) return { ok: false, count: 0 };
+  const medal = ['🥇', '🥈', '🥉', '4.', '5.'];
+  const text = `🏆 ${current ? 'Haftalik reyting (hozircha)' : "Hafta g'oliblari"} — TBV platformasi\n\n${top.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha band ${r.avg}` : ''}`).join('\n')}\n\nTabriklaymiz! 👏 Bu hafta siz ham ro'yxatga kiring 💪`;
+  const site = process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
+  const chanMarkup = BOT_USERNAME ? { inline_keyboard: [[{ text: '📚 Test ishlash', url: `https://t.me/${BOT_USERNAME}?start=go` }]] } : undefined;
+  const ok = CHANNEL && await botSend(CHANNEL, text, null, chanMarkup);
+  const admins = q('SELECT username FROM users WHERE is_admin=1').all().map((r) => tgIdOf(r.username)).filter(Boolean);
+  for (const id of admins) botSend(id, ok ? `✅ Hafta g'oliblari ${CHANNEL} kanaliga joylandi.` : `⚠️ Kanalga joylay olmadim (botga kanalda "Post messages" huquqi kerak). Matnni o'zingiz joylashingiz mumkin:\n\n${text}`);
+  if (!current) for (const [i, r] of top.entries()) { const u = q('SELECT username FROM users WHERE id=?').get(r.id); botSend(tgIdOf(u?.username), `🏆 Tabriklaymiz! O'tgan hafta reytingda ${i + 1}-o'rinni egalladingiz (${r.n} ta test).`, null, openBtn('Reytingni ko\'rish', '#/leaderboard')); }
+  void site;
+  return { ok: !!ok, count: top.length };
 }
 // kunlik ibora: Collocations bo'limidagi matnli postlardan "ibora — tarjima" qatorlari
 function dailyPhrase() {
@@ -447,6 +494,18 @@ setInterval(() => {
     for (const r of rows) q('UPDATE users SET reminded=? WHERE id=?').run(Date.now(), r.id);
     broadcast(rows, "Salom! 👋 3 kundan beri ko'rinmadingiz.\nBugun bitta test ishlab ko'ring — 20 daqiqa yetadi 💪", openBtn('Test ishlash', '#/practice/cd-tests'));
   });
+  if (hour === 20) once('streak_sent', () => {
+    // kecha faol bo'lgan, bugun hali test ishlamaganlar
+    const y0 = Date.parse(tday(Date.now() - 864e5)) - TZ, t0 = y0 + 864e5;
+    const rows = q('SELECT DISTINCT u.id, u.username FROM attempts a JOIN users u ON u.id=a.user_id WHERE a.created>=? AND a.created<? AND u.id NOT IN (SELECT user_id FROM attempts WHERE created>=?)').all(y0, t0, t0);
+    for (const r of rows) {
+      const s = streakOf(r.id).streak;
+      if (s >= 1) sendQueue.push([tgIdOf(r.username), `🔥 ${s} kunlik streak'ingiz yo'qolmasin!\nBugun yarim tungacha bitta test yoki mashq ishlang 💪`, openBtn('Test ishlash', '#/practice/cd-tests')]);
+    }
+    pumpQueue();
+  });
+  const dow = new Date(Date.now() + TZ).getUTCDay();
+  if (dow === 1 && hour === 10) once('weekly_sent', () => { postWeeklyWinners(); });
 }, 60000).unref();
 
 async function api(req, res, url) {
@@ -474,7 +533,7 @@ async function api(req, res, url) {
 
   switch (route) {
     case 'GET /api/me':
-      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0) } : null });
+      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), ...streakOf(user.id) } : null });
     case 'POST /api/register': {
       rateLimit(req);
       const b = await readJson(req);
@@ -669,6 +728,10 @@ async function api(req, res, url) {
       for (const k of ['card', 'holder']) q('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k, str(b[k], 60));
       return send(res, 200, { ok: true });
     }
+    case 'POST /api/admin/weekly': {
+      admin(); const b = await readJson(req);
+      return send(res, 200, await postWeeklyWinners(!!b.current));
+    }
     case 'POST /api/admin/broadcast': {
       admin();
       const b = await readJson(req);
@@ -837,6 +900,13 @@ async function api(req, res, url) {
       admin(); await readJson(req);
       q('DELETE FROM exam_dates WHERE id=?').run(id);
       return send(res, 200, { ok: true });
+    case 'GET /api/leaderboard': {
+      const from = weekStart(), all = leaderboard(from, Date.now(), 1000);
+      const mine = user ? all.findIndex((r) => r.id === user.id) : -1;
+      const pub = (r, i) => ({ rank: i + 1, name: shortName(r.name), n: r.n, avg: r.avg, best: r.best, me: !!user && r.id === user.id });
+      const lastTop = leaderboard(from - 7 * 864e5, from, 3).map(pub);
+      return send(res, 200, { top: all.slice(0, 10).map(pub), me: mine >= 0 ? pub(all[mine], mine) : null, total: all.length, ends: from + 7 * 864e5, last: lastTop });
+    }
     case 'GET /api/stats':
       return send(res, 200, {
         users: q('SELECT COUNT(*) n FROM users').get().n,

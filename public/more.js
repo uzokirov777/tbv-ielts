@@ -23,6 +23,8 @@ const ICONS = {
   crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7z"/><path d="M5 20h14"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
 };
 const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const href = (k) => '#/' + (k === 'writing' ? 'practice' : k === 'words' ? 'vocabulary' : k === 'club' ? 'club' : 'practice/' + k);
@@ -104,13 +106,41 @@ async function referralBlock(box) {
     <button id="refcopy">Havolani nusxalash</button></div>`;
   $('#refcopy').onclick = async () => { try { await navigator.clipboard.writeText(r.link); $('#refcopy').textContent = 'Nusxa olindi ✓'; } catch { prompt('Havola:', r.link); } };
 }
+const DOW = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
+function streakCard(onBoard) {
+  if (!me) return '';
+  const s = me.streak || 0, week = me.week || [];
+  const dots = week.map((on, i) => { const d = new Date(Date.now() - (6 - i) * 864e5); return `<span class="sd${on ? ' on' : ''}${i === 6 ? ' now' : ''}"><i>${on ? ic('check', 12) : ''}</i>${DOW[d.getDay()]}</span>`; }).join('');
+  const msg = me.today ? `Bugungi mashq bajarildi. Ertaga davom eting!` : s ? `Bugun bitta test ishlang — streak ${s + 1} kunga chiqadi!` : `Har kuni bitta test ishlang va streak yig'ing.`;
+  return `<div class="streak${me.today ? ' done' : ''}"><div class="flame">${ic('flame', 30)}<b>${s}</b></div>
+    <div class="sinfo"><b>${s ? `${s} kunlik streak` : 'Streak boshlang'}</b><span class="mute">${msg}${me.best > 1 ? ` · Rekord: ${me.best} kun` : ''}</span><div class="sdots">${dots}</div></div>
+    ${me.today ? (onBoard ? '' : `<a class="btn" href="#/leaderboard">${ic('trophy', 16)} Reyting</a>`) : `<a class="btn primary" href="#/practice/cd-tests">Test ishlash</a>`}</div>`;
+}
 async function myStats() {
-  const list = (await api('attempts')).filter((x) => x.status === 'done' && x.band != null);
   const box = $('#mystats');
-  if (!box || !list.length) return;
-  const best = Math.max(...list.map((x) => x.band)), last = list[0];
-  box.innerHTML = `<h2 class="sec">Sizning natijalaringiz</h2><div class="stats">
-    <div><b>${list.length}</b><span>ishlangan test</span></div><div><b>${last.band}</b><span>oxirgi band · ${esc(last.title)}</span></div><div><b>${best}</b><span>eng yaxshi band</span></div></div>`;
+  if (!box || !me) return;
+  const [all] = await Promise.all([api('attempts'), refreshMe()]);
+  const list = all.filter((x) => x.status === 'done' && x.band != null);
+  if (!box.isConnected) return;
+  const best = list.length ? Math.max(...list.map((x) => x.band)) : 0, last = list[0];
+  box.innerHTML = streakCard() + (list.length ? `<h2 class="sec">Sizning natijalaringiz</h2><div class="stats">
+    <div><b>${list.length}</b><span>ishlangan test</span></div><div><b>${last.band}</b><span>oxirgi band · ${esc(last.title)}</span></div><div><b>${best}</b><span>eng yaxshi band</span></div></div>` : '');
+}
+async function leaderboardPage() {
+  const [r] = await Promise.all([api('leaderboard'), me && refreshMe()]);
+  const left = Math.max(0, r.ends - Date.now()), dd = Math.floor(left / 864e5), hh = Math.floor((left % 864e5) / 36e5);
+  const row = (x) => `<div class="lb-row${x.me ? ' me' : ''}"><span class="rk r${x.rank}">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>
+    <span class="nm">${esc(x.name)}${x.me ? ' <span class="badge">Siz</span>' : ''}</span><span class="vals"><b>${x.n}</b> test${x.avg ? ` · <b>${x.avg}</b> o'rtacha` : ''}</span></div>`;
+  const mineOut = r.me && r.me.rank > 10 ? `<div class="lb-sep">…</div>${row(r.me)}` : '';
+  app.innerHTML = `<section class="hero-sm"><span class="tile">${ic('trophy', 24)}</span><div><h1>Haftalik reyting</h1>
+      <p class="mute">Har dushanba yangilanadi. Eng ko'p test ishlaganlar yuqorida, teng bo'lsa — o'rtacha band. G'oliblar ${esc('@topic_based_vocabulary')} kanalida e'lon qilinadi.</p></div></section>
+    ${streakCard(true)}
+    <div class="panel lb"><div class="row"><h3 style="margin:0">Bu hafta</h3><span class="mute small">${ic('clock', 14)} Tugashiga ${dd} kun ${hh} soat · ${r.total} ishtirokchi</span></div>
+      ${r.top.length ? r.top.map(row).join('') + mineOut : `<p class="mute">Bu hafta hali hech kim test ishlamadi. Birinchi bo'ling!</p>`}
+      ${me && !r.me ? `<p class="mute small">Siz hali bu hafta reytingda yo'qsiz — bitta test ishlasangiz ro'yxatga tushasiz.</p>` : ''}
+      ${!me ? `<p class="mute small"><a href="#/signin">Kiring</a> va reytingda qatnashing.</p>` : ''}
+      <a class="btn primary wide" href="#/practice/cd-tests" style="margin-top:12px">Test ishlash ${ic('arrow', 16)}</a></div>
+    ${r.last.length ? `<div class="panel"><h3>O'tgan hafta g'oliblari</h3>${r.last.map(row).join('')}</div>` : ''}`;
 }
 
 async function cdTests(skill) {
