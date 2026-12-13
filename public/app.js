@@ -85,7 +85,13 @@ function signin() {
       <span class="tile">${ic('premium', 24)}</span>
       <h2>Topic Based Vocabulary'ga kirish</h2>
       <p class="mute">Natijalaringiz saqlanadi, Premium hisobingizga ulanadi.</p>
-      ${bot ? `<div id="tgbtn" class="tgbtn"></div><p class="mute small">Telegram'da bir marta tasdiqlaysiz, parol kerak emas.</p>` : ''}
+      ${bot ? `<div id="tgbtn" class="tgbtn"></div><p class="mute small">Telegram'da bir marta tasdiqlaysiz, parol kerak emas.</p>
+        <details class="switch"><summary>Boshqa Telegram akkaunt bilan kirish</summary>
+          <ol><li><a href="https://oauth.telegram.org" target="_blank" rel="noopener">oauth.telegram.org</a> sahifasini oching va <b>Log out</b> ni bosing.</li>
+            <li>Shu sahifaga qaytib, sahifani yangilang va Telegram tugmasini bosing.</li>
+            <li>Kerakli akkauntning telefon raqamini kiriting va Telegram'da tasdiqlang.</li></ol>
+          <p class="mute small">Yoki saytni brauzerning yashirin oynasida oching (Ctrl+Shift+N).</p>
+          <button type="button" class="wide" id="reload">Sahifani yangilash</button></details>` : ''}
       <details ${bot ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
         <form><input name="username" placeholder="Login" autocomplete="username" required>
           <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
@@ -94,6 +100,7 @@ function signin() {
       <div class="err"></div>
     </div></div>`;
   const done = async () => { await refreshMe(); location.hash = '#/'; };
+  $('#reload')?.addEventListener('click', () => location.reload());
   if (bot) {
     window.onTgAuth = async (user) => { try { await api('tg-widget', user); await done(); } catch (x) { $('.err').textContent = x.message; } };
     const sc = document.createElement('script');
