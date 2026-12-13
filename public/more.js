@@ -32,7 +32,7 @@ const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kal
 const TAB_DESC = { 'cd-tests': 'Listening, Reading va Speaking testlari, CD formatdagi fayllar', support: "IDP va British Council imtihonlari bo'yicha yordam", collocations: "Mavzuli iboralar o'zbekcha tarjimasi bilan",
   books: 'TBV Publishing kitoblari va kurslari', 'writing-questions': "Real imtihon savollari. Yozing, AI tekshiradi va izoh beradi", shadowing: '30 kunlik shadowing mashqlari',
   articles: 'Maqolalar va lug\'at challenge', 'stop-repeat-write': '27 kunlik Listening challenge', bonus: "Qo'shimcha materiallar" };
-const skillTabs = (on) => `<nav class="seg">${TABS.map(([k, n, i]) => `<a class="${on === k ? 'on' : ''}" href="#/practice/${k}">${ic(i, 16)}<span>${n}</span></a>`).join('')}</nav>`;
+const skillTabs = () => '';
 const tabHero = (k, extra = '') => { const t = TABS.find((x) => x[0] === k); return `<div class="hero hero-sm"><span class="tile">${ic(t[2], 26)}</span><div><h1>${SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1]}</h1><p>${TAB_DESC[k]}</p>${extra}</div></div>`; };
 async function materialsBlock(section) {
   if (!me) return `<div class="panel row"><span>Materiallarni ko'rish uchun kiring.</span><a class="btn primary" href="#/signin">Kirish</a></div>`;
@@ -58,7 +58,7 @@ async function home() {
       <span class="eyebrow">IELTS'ga onlayn tayyorgarlik</span>
       <h1>Orzuingizdagi <em>IELTS</em> baliga bir joyda tayyorlaning</h1>
       <p>Haqiqiy imtihon formatidagi testlar, AI baholash va Topic Based Vocabulary materiallari.</p>
-      <div class="cta"><a class="btn primary lg" href="#/practice">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/plan">${ic('plan', 16)} Shaxsiy reja</a></div>
+      <div class="cta"><a class="btn primary lg" href="#/practice">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/idp">${ic('idp', 16)} IELTS'ga ro'yxatdan o'tish</a></div>
       <div class="trust"><span>${ic('check', 15)} Real exam format</span><span>${ic('check', 15)} AI band</span><span>${ic('check', 15)} Natijalar saqlanadi</span></div>
     </div>
     <div class="mock" aria-hidden="true">
@@ -77,7 +77,7 @@ async function home() {
     <h3>${k[0].toUpperCase() + k.slice(1)}</h3><div class="meta">${META[k].join(' · ')}</div>
     <div class="skill-foot"><span>${n(k)} ta test</span>${ic('arrow', 16)}</div></a>`).join('')}</div>
   <h2 class="sec">O'quv vositalari</h2>
-  <div class="tools4">${[['#/practice/collocations', 'words', 'Collocations', "Iboralar o'zbekcha tarjimasi bilan"], ['#/practice/shadowing', 'speaking', 'Shadowing', '30 kunlik mashqlar'], ['#/practice/articles', 'free-articles', 'Article Challenge', "Maqolalar va lug'at"], ['#/vocabulary', 'words', 'Vocabulary', "So'zlarni takrorlash kartalari"]]
+  <div class="tools4">${[['#/practice/collocations', 'words', 'Collocations', "Iboralar o'zbekcha tarjimasi bilan"], ['#/practice/shadowing', 'speaking', 'Shadowing', '30 kunlik mashqlar'], ['#/practice/articles', 'free-articles', 'Article Challenge', "Maqolalar va lug'at"], ['#/practice/stop-repeat-write', 'listening', 'Stop-Repeat-Write', '27 kunlik Listening challenge']]
     .map(([h, k, t, d]) => `<a class="tool" href="${h}"><span class="tile sm">${ic(k, 18)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>
   <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
 }
@@ -117,7 +117,7 @@ async function openSection(section) {
 function highlighter(root) {
   const pop = document.createElement('div');
   pop.className = 'pop'; pop.hidden = true;
-  pop.innerHTML = '<button type="button" data-a="mark">Belgilash</button><button type="button" data-a="word">Lug\'atga</button>';
+  pop.innerHTML = '<button type="button" data-a="mark">Belgilash</button>';
   document.body.append(pop);
   let range;
   const open = () => setTimeout(() => {

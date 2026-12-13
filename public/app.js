@@ -369,10 +369,11 @@ const fail = (e) => (app.innerHTML = `<p class="err">${esc(e.message)}</p><a cla
 async function route() {
   cleanup?.(); cleanup = null;
   const [page, a, b] = location.hash.slice(2).split('/');
-  const nav = { '': 'home', practice: 'practice', test: 'practice', quiz: 'practice', result: 'progress' }[page || ''] || page;
+  const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: '' }[a] ?? (a || 'cd-tests'))
+    : { '': 'home', test: 'writing-questions', quiz: 'cd-tests', result: 'progress' }[page || ''] ?? page;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
   const pages = {
-    '': home, signin, plan, vocabulary, progress,
+    '': home, signin, progress,
     idp: examPage,
     practice: async () => (!a || a === 'cd-tests' ? cdTests('') : ['listening', 'reading', 'speaking'].includes(a) ? cdTests(a) : a === 'writing' || a === 'writing-questions' ? practice() : TABS.some((t) => t[0] === a) ? sectionPage(a) : a === 'premium' ? (await refreshMe(), premium(b)) : cdTests('')),
     test: () => (me ? exam(+a, +b || 0) : signin()),
