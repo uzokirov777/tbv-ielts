@@ -20,6 +20,48 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
 
+// Chiroyli tasdiqlash oynasi (brauzer confirm() o'rniga)
+function ask(text, ok = 'Ha', cancel = 'Bekor qilish') {
+  return new Promise((resolve) => {
+    const d = document.createElement('div');
+    d.className = 'modal-bg';
+    d.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><p>${esc(text)}</p><div class="cta"><button class="m-no">${esc(cancel)}</button><button class="primary m-ok">${esc(ok)}</button></div></div>`;
+    const done = (v) => { d.classList.add('out'); setTimeout(() => d.remove(), 150); removeEventListener('keydown', key); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
+    d.onclick = (e) => { if (e.target === d) done(false); };
+    d.querySelector('.m-no').onclick = () => done(false);
+    d.querySelector('.m-ok').onclick = () => { TG?.HapticFeedback?.impactOccurred('light'); done(true); };
+    addEventListener('keydown', key);
+    document.body.append(d);
+    d.querySelector('.m-ok').focus();
+  });
+}
+// Telegram Mini App
+const TG = window.Telegram?.WebApp?.initData ? window.Telegram.WebApp : null;
+function tgMain(text, fn) {
+  if (!TG?.MainButton) return () => {};
+  const h = () => fn();
+  TG.MainButton.setText(text); TG.MainButton.onClick(h); TG.MainButton.show();
+  document.documentElement.classList.add('tg-main');
+  return () => { TG.MainButton.offClick(h); TG.MainButton.hide(); document.documentElement.classList.remove('tg-main'); };
+}
+if (TG) {
+  TG.BackButton?.onClick(() => (history.length > 1 ? history.back() : (location.hash = '#/')));
+  document.addEventListener('change', (e) => { if (e.target.matches?.('input[type=radio], input[type=checkbox]')) TG.HapticFeedback?.selectionChanged(); });
+}
+// Test oynasi: shrift o'lchami va kontrast
+function examTools() {
+  return `<span class="etools"><button type="button" data-fs="-1" title="Shriftni kichraytirish">A−</button><button type="button" data-fs="1" title="Shriftni kattalashtirish">A+</button><button type="button" id="hc" title="Yuqori kontrast" aria-label="Yuqori kontrast">${ic('contrast', 15)}</button></span>`;
+}
+function bindExamTools() {
+  const set = (v) => { v = Math.min(24, Math.max(13, v)); store.set('efs', v); document.body.style.setProperty('--efs', v + 'px'); };
+  set(store.get('efs') || 16);
+  document.body.classList.toggle('hc', !!store.get('hc'));
+  $$('[data-fs]').forEach((b) => (b.onclick = () => set((store.get('efs') || 16) + 2 * b.dataset.fs)));
+  const hc = $('#hc'); if (hc) hc.onclick = () => { const v = !store.get('hc'); store.set('hc', v); document.body.classList.toggle('hc', v); };
+  return () => { document.body.classList.remove('hc'); document.body.style.removeProperty('--efs'); };
+}
+
 async function api(url, body) {
   const r = await fetch('/api/' + url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -141,9 +183,9 @@ async function exam(id, part, arg) {
   let cur = tasks[0];
   app.innerHTML = `
   <div class="exam-top">
-    <a class="btn" href="${mock ? '#/mock/run/' + mock : '#/'}">← Chiqish</a>
+    <a class="btn" href="${mock ? '#/mock/run/' + mock : '#/'}">←<span class="hide-m"> Chiqish</span></a>
     <div class="tabs">${tasks.map((n) => `<button data-t="${n}">Task ${n}</button>`).join('')}</div>
-    <span class="timer"></span>
+    ${examTools()}<span class="timer"></span>
     <button class="primary" id="submit">Topshirish</button>
   </div>
   <div class="err"></div>
@@ -172,10 +214,11 @@ async function exam(id, part, arg) {
   store.set(key, draft);
   const timer = setInterval(tick, 1000);
   document.body.classList.add('in-exam');
-  cleanup = () => { clearInterval(timer); document.body.classList.remove('in-exam'); };
+  const offTools = bindExamTools(), offMain = tgMain('Topshirish', () => $('#submit').click());
+  cleanup = () => { clearInterval(timer); offTools(); offMain(); document.body.classList.remove('in-exam'); };
   $('#submit').onclick = async (e) => {
     const short = tasks.filter((n) => words(draft['answer' + n]) < (n === 1 ? 150 : 250));
-    if (!confirm(short.length ? `Task ${short.join(' va ')} da so'z soni yetarli emas. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?')) return;
+    if (!(await ask(short.length ? `Task ${short.join(' va ')} da so'z soni yetarli emas. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?'))) return;
     e.target.disabled = true;
     try {
       const r = await api('attempts', { testId: id, part, answer1: draft.answer1, answer2: draft.answer2, seconds: elapsed(), mock });
@@ -326,7 +369,7 @@ async function adminBroadcast() {
     <div class="panel"><h3 style="margin-top:0">🏆 Haftalik reyting</h3><p class="mute">Har dushanba soat 10:00 da o'tgan hafta g'oliblari kanalga avtomatik joylanadi. Buning uchun botga kanalda <b>"Post messages"</b> huquqi kerak, aks holda matn sizga yuboriladi.</p>
       <div class="cta"><button id="wkNow">Bu haftaning reytingini hozir joylash</button><button id="wkLast">O'tgan hafta g'oliblarini joylash</button></div><p class="mute" id="wkres"></p></div>`;
   const wk = (current) => async () => {
-    if (!confirm('Reyting kanalga joylansinmi?')) return;
+    if (!(await ask('Reyting kanalga joylansinmi?'))) return;
     try { const r = await api('admin/weekly', { current }); $('#wkres').textContent = !r.count ? "Bu davrda hali hech kim test ishlamagan." : r.ok ? `✓ Kanalga joylandi (${r.count} kishi).` : "Kanalga joylab bo'lmadi — matn sizga botda yuborildi."; }
     catch (x) { $('#wkres').textContent = x.message; }
   };
@@ -334,7 +377,7 @@ async function adminBroadcast() {
   $('#bc').onsubmit = async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
-    if (!confirm('Xabar yuborilsinmi?')) return;
+    if (!(await ask('Xabar yuborilsinmi?'))) return;
     try { const r = await api('admin/broadcast', { ...d, button: !!d.button }); $('#bcres').textContent = `✓ ${r.sent} ta o'quvchiga yuborilmoqda.`; e.target.text.value = ''; }
     catch (x) { $('#bc .err').textContent = x.message; }
   };
@@ -375,7 +418,7 @@ async function admin() {
     } catch (x) { $('.err').textContent = x.message; }
   };
   $$('[data-del]').forEach((b) => (b.onclick = async () => {
-    if (confirm("Test o'chirilsinmi?")) { await api(`admin/tests/${b.dataset.del}/delete`, {}); await admin(); }
+    if ((await ask("Test o'chirilsinmi?"))) { await api(`admin/tests/${b.dataset.del}/delete`, {}); await admin(); }
   }));
 }
 
@@ -490,7 +533,7 @@ async function adminMaterials() {
     catch (x) { $('.err').textContent = x.message; }
   };
   $$('[data-del]').forEach((b) => (b.onclick = async () => {
-    if (confirm("O'chirilsinmi?")) { await api(`admin/materials/${b.dataset.del}/delete`, {}); await adminMaterials(); }
+    if ((await ask("O'chirilsinmi?"))) { await api(`admin/materials/${b.dataset.del}/delete`, {}); await adminMaterials(); }
   }));
 }
 
@@ -502,7 +545,7 @@ async function adminUsers() {
       <span><b>${esc(u.username)}</b><br><span class="mute">${u.refs ? `Taklif qilgan: ${u.refs} · ` : ''}${u.premium_until > 4e12 ? 'Doimiy premium' : u.premium_until > Date.now() ? 'Premium: ' + new Date(u.premium_until).toLocaleDateString('uz-UZ') + ' gacha' : 'Premium emas'}</span></span>
       <span>${[[-1, 'Doimiy premium'], [30, '+30 kun'], [365, '+1 yil'], [0, 'Bekor qilish']].map(([d, n]) => `<button data-id="${u.id}" data-days="${d}">${n}</button>`).join(' ')}</span></div>`).join('') || '<p class="mute">Foydalanuvchi yo\'q.</p>';
     $$('[data-days]').forEach((b) => (b.onclick = async () => {
-      if (b.dataset.days === '0' && !confirm('Premium bekor qilinsinmi?')) return;
+      if (b.dataset.days === '0' && !(await ask('Premium bekor qilinsinmi?'))) return;
       await api(`admin/users/${b.dataset.id}/premium`, { days: +b.dataset.days }); await adminUsers();
     }));
   };
@@ -520,6 +563,7 @@ const fail = (e) => (app.innerHTML = e.channel
   : `<p class="err">${esc(e.message)}</p><a class="btn" href="#/">Bosh sahifa</a>`);
 async function route() {
   cleanup?.(); cleanup = null;
+  if (TG?.BackButton) { if (location.hash.length > 2) TG.BackButton.show(); else TG.BackButton.hide(); }
   const view = (app = document.createElement('div'));
   root.replaceChildren(view);
   const loading = setTimeout(() => { if (!view.childNodes.length) view.innerHTML = '<div class="loading"><span></span><span></span><span></span></div>'; }, 150);
@@ -557,6 +601,7 @@ async function start() {
   const tg = window.Telegram?.WebApp;
   if (tg?.initData) {
     tg.ready(); tg.expand();
+    if (!store.get('theme') && tg.colorScheme === 'dark') setTheme('dark');
     document.documentElement.dataset.miniapp = '1';
     try { await api('tg-login', { initData: tg.initData }); } catch (e) { console.warn(e.message); }
   }

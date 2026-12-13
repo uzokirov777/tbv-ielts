@@ -23,6 +23,8 @@ const ICONS = {
   crown: '<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7z"/><path d="M5 20h14"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   arrow: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  contrast: '<circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20z" fill="currentColor"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   notebook: '<path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9.5 8h5M9.5 12H16M9.5 16H14"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -94,10 +96,17 @@ async function home() {
     resumeBlock(); myStats(); referralBlock($('#refbox'));
     return;
   }
-  // Premium bo'lmagan: birinchi ekranda taklif
-  app.innerHTML = `${me ? '<div id="resume"></div>' : ''}${offerHTML()}<div id="refbox"></div><div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+  if (me) {
+    // Kirgan, lekin Premium emas: avval shaxsiy panel, taklif pastda ixcham
+    app.innerHTML = `<section class="welcome"><h1>Salom, ${esc(me.username)}!</h1><p>Bugun nima bilan shug'ullanamiz?</p>
+        <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/mock">${ic('target', 16)} Mock exam</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing</a></div></section>
+      <div id="resume"></div><div id="mystats"></div>${premiumBanner()}<div id="refbox"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+    resumeBlock(); myStats(); referralBlock($('#refbox'));
+    return;
+  }
+  // Kirmagan mehmon: birinchi ekranda taklif
+  app.innerHTML = `${offerHTML()}<h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
   payBox();
-  if (me) { resumeBlock(); myStats(); referralBlock($('#refbox')); }
 }
 async function referralBlock(box) {
   if (!box || !me || !window.BOT) return;
@@ -213,15 +222,16 @@ async function quiz(id, arg) {
     if (x.note) return `<p><i>${esc(x.note)}</i></p>`;
     const i = n++;
     qPart[i] = curPart;
-    return `<div class="q" id="q${i}"><p><b>${i + (t.start || 1)}.</b> ${esc(x.q)}</p>${x.options.length
+    return `<div class="q" id="q${i}"><p><b>${i + (t.start || 1)}.</b> ${esc(x.q)}<button type="button" class="flag" data-flag="${i}" title="Keyinroq qaytish uchun belgilash" aria-label="Belgilash">${ic('flag', 15)}</button></p>${x.options.length
       ? x.options.map((o) => `<label class="opt"><input type="radio" name="a${i}" value="${esc(o)}"> ${esc(o)}</label>`).join('')
       : `<input name="a${i}" autocomplete="off" spellcheck="false" placeholder="Javob">`}</div>`;
   };
   const body = t.parts.map((p, pi) => ({ text: `<h3>${esc(p.title)}</h3><div class="pre">${esc(p.text.trim())}</div>`, qs: `<h3>${esc(p.title)}</h3>${(curPart = pi, p.items.map(field).join(''))}`, pi }));
   const listening = t.skill === 'listening';
-  app.innerHTML = `<div class="exam-top"><a class="btn" href="${mock ? '#/mock/run/' + mock : '#/practice/' + t.skill}">← Chiqish</a><b>${mock ? '<span class="badge">Mock</span> ' : ''}${esc(t.title)}</b><span class="timer"></span><button class="primary" id="submit">Topshirish</button></div>
+  app.innerHTML = `<div class="exam-top"><a class="btn" href="${mock ? '#/mock/run/' + mock : '#/practice/' + t.skill}">←<span class="hide-m"> Chiqish</span></a><b>${mock ? '<span class="badge">Mock</span> ' : ''}${esc(t.title)}</b>${examTools()}<span class="timer"></span><button class="primary" id="submit">Topshirish</button></div>
+    ${listening ? '' : `<div class="mswitch"><button type="button" data-v="text" class="on">${ic('reading', 15)} Matn</button><button type="button" data-v="qs">${ic('practice', 15)} Savollar</button></div>`}
     <div class="err"></div>${(t.audio || []).map((a, i) => `<div class="panel">Audio ${i + 1}<audio controls preload="metadata" src="/audio/${esc(a)}" style="width:100%"></audio></div>`).join('')}
-    <form id="form">${t.parts.length > 1 ? `<div class="tabs">${t.parts.map((p, i) => `<button type="button" data-p="${i}">Part ${i + 1}</button>`).join('')}</div>` : ''}
+    <form id="form" class="view-text">${t.parts.length > 1 ? `<div class="tabs">${t.parts.map((p, i) => `<button type="button" data-p="${i}">Part ${i + 1}</button>`).join('')}</div>` : ''}
     ${body.map((b) => `<div data-body="${b.pi}" class="${listening ? '' : 'split'}">${listening ? `<div class="panel">${b.qs}</div>` : `<div class="panel passage">${b.text}</div><div class="panel">${b.qs}</div>`}</div>`).join('')}</form>
     <div class="qnav"><span class="qcount"></span><div class="qnums">${qPart.map((_, i) => `<button type="button" data-q="${i}">${i + (t.start || 1)}</button>`).join('')}</div></div>`;
   document.body.classList.add('in-exam');
@@ -243,17 +253,26 @@ async function quiz(id, arg) {
     store.set(key, Object.fromEntries(data));
   };
   form.addEventListener('input', refresh); form.addEventListener('change', refresh);
-  $$('[data-q]').forEach((b) => (b.onclick = () => { show(qPart[+b.dataset.q]); $('#q' + b.dataset.q).scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+  // mobil: Matn | Savollar
+  const view = (v) => { form.classList.toggle('view-text', v === 'text'); form.classList.toggle('view-qs', v === 'qs'); $$('.mswitch button').forEach((x) => x.classList.toggle('on', x.dataset.v === v)); };
+  $$('.mswitch button').forEach((b) => (b.onclick = () => { view(b.dataset.v); scrollTo(0, 0); }));
+  // savolni belgilash
+  const fkey = key + ':flags', flags = new Set(store.get(fkey) || []);
+  const drawFlags = () => { $$('[data-flag]').forEach((b) => { const on = flags.has(+b.dataset.flag); b.classList.toggle('on', on); $('#q' + b.dataset.flag).classList.toggle('flagged', on); }); $$('[data-q]').forEach((b) => b.classList.toggle('flag', flags.has(+b.dataset.q))); };
+  $$('[data-flag]').forEach((b) => (b.onclick = () => { const i = +b.dataset.flag; flags.has(i) ? flags.delete(i) : flags.add(i); store.set(fkey, [...flags]); drawFlags(); TG?.HapticFeedback?.selectionChanged(); }));
+  drawFlags();
+  $$('[data-q]').forEach((b) => (b.onclick = () => { view('qs'); show(qPart[+b.dataset.q]); $('#q' + b.dataset.q).scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
   refresh();
-  cleanup = () => { clearInterval(timer); stopMarks(); document.body.classList.remove('in-exam'); };
+  const offTools = bindExamTools(), offMain = tgMain('Topshirish', () => $('#submit').click());
+  cleanup = () => { clearInterval(timer); stopMarks(); offTools(); offMain(); document.body.classList.remove('in-exam'); };
   $('#form').onsubmit = (e) => e.preventDefault();
   $('#submit').onclick = async (e) => {
     const data = new FormData($('#form'));
     const answers = Array.from({ length: n }, (_, i) => data.get('a' + i) || '');
     const empty = answers.filter((a) => !a).length;
-    if (!confirm(empty ? `${empty} ta savol javobsiz. Topshirasizmi?` : 'Topshirasizmi?')) return;
+    if (!(await ask((empty ? `${empty} ta savol javobsiz.` : 'Barcha savollarga javob berdingiz.') + (flags.size ? ` ${flags.size} ta savol belgilangan.` : '') + ' Topshirasizmi?', 'Topshirish'))) return;
     e.target.disabled = true;
-    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000), mock }); store.del(key); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id; }
+    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000), mock }); store.del(key); store.del(fkey); TG?.HapticFeedback?.notificationOccurred('success'); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id; }
     catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
   };
 }
@@ -288,7 +307,7 @@ function speaking(t) {
     $('#prev').onclick = () => { i--; draw(); };
     $('#next').onclick = async (e) => {
       if (i < qs.length - 1) { i++; return draw(); }
-      if (!confirm('Javoblarni topshirasizmi?')) return;
+      if (!(await ask('Javoblarni topshirasizmi?'))) return;
       stop(); e.target.disabled = true;
       try { const r = await api(`quizzes/${t.id}/submit`, { answers }); await refreshMe(); location.hash = '#/result/' + r.id; }
       catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
@@ -396,7 +415,7 @@ async function adminQuizzes() {
   };
   adminMocks($('#mockAdmin'));
   $('#setForm').onsubmit = async (e) => { e.preventDefault(); await api('admin/sets', Object.fromEntries(new FormData(e.target))); e.target.reset(); alert("To'plam qo'shildi"); };
-  $$('[data-del]').forEach((b) => (b.onclick = async () => { if (confirm("O'chirilsinmi?")) { await api(`admin/quizzes/${b.dataset.del}/delete`, {}); await adminQuizzes(); } }));
+  $$('[data-del]').forEach((b) => (b.onclick = async () => { if ((await ask("O'chirilsinmi?"))) { await api(`admin/quizzes/${b.dataset.del}/delete`, {}); await adminQuizzes(); } }));
 }
 
 document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));

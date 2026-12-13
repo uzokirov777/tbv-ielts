@@ -390,3 +390,37 @@ aside nav a.nav-premium{background:linear-gradient(120deg,#fff7e0,#fff3d1);color
 .resume>span:nth-child(2){flex:1;min-width:0}.resume b,.resume small{display:block}
 @media(max-width:640px){.resume .btn{display:none}}
 @media(max-width:640px){.me-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}.me-tabs::-webkit-scrollbar{display:none}.me-tabs a{white-space:nowrap;padding:8px 10px;font-size:13px}.me-h{font-size:24px}}
+/* tasdiqlash oynasi */
+.modal-bg{position:fixed;inset:0;z-index:100;background:rgba(8,24,40,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;animation:fadein .15s}
+.modal-bg.out{opacity:0;transition:.15s}
+.modal{background:var(--card);border-radius:20px;padding:22px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(8,24,40,.3);animation:pop .18s}
+.modal p{margin:0 0 18px;font-size:16px;line-height:1.5;font-weight:500}
+.modal .cta{justify-content:flex-end}
+@keyframes fadein{from{opacity:0}}@keyframes pop{from{transform:scale(.94);opacity:0}}
+/* test oynasi asboblari */
+.etools{display:inline-flex;gap:4px}
+.etools button{min-width:36px;height:34px;padding:0 8px;font-weight:700;font-size:13px}
+body.in-exam .passage .pre,body.in-exam .q,body.in-exam .q .opt,body.in-exam .split textarea,body.in-exam #prompt .pre{font-size:var(--efs,16px)}
+body.in-exam .passage .pre{line-height:1.75}
+body.hc{--bg:#fff;--card:#fff;--soft:#f1f1f1;--line:#000;--text:#000;--mute:#222}
+body.hc .panel,body.hc .exam-top,body.hc .qnav{border-color:#000;box-shadow:none}
+/* belgilash */
+.flag{float:right;border:0;background:none;padding:2px 4px;color:var(--mute);opacity:.45;cursor:pointer;min-height:0}
+.flag:hover{opacity:1}.flag.on{color:#ef4444;opacity:1}
+.q.flagged{border-left:3px solid #ef4444;padding-left:10px}
+.qnums button.flag{box-shadow:inset 0 -3px 0 #ef4444}
+/* mobil: Matn | Savollar */
+.mswitch{display:none}
+@media(max-width:900px){
+  .mswitch{display:flex;gap:6px;position:sticky;top:0;z-index:6;background:var(--bg);padding:6px 0 10px}
+  .mswitch button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px}
+  .mswitch button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  #form.view-text [data-body]>.panel:not(.passage){display:none}
+  #form.view-qs [data-body]>.passage{display:none}
+  .exam-top b{order:-1;width:100%;font-size:14px}
+}
+/* Telegram: asosiy tugma bor bo'lsa, sahifadagi Topshirish yashirinadi */
+html.tg-main #submit{display:none}
+.qnums button.flag{color:var(--text)}
+.etools button svg{display:block}
+@media(max-width:640px){.hide-m{display:none}.exam-top{gap:6px}.exam-top .btn,.exam-top button{padding-left:10px;padding-right:10px}.etools button{min-width:32px;padding:0 6px}}

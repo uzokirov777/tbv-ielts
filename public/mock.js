@@ -171,7 +171,7 @@ async function mockPage() {
   $$('[data-start]').forEach((b) => (b.onclick = async () => {
     if (!me) return (location.hash = '#/signin');
     if (b.dataset.locked) return (location.hash = '#/practice/premium');
-    if (!confirm("Mock exam boshlansinmi? Har bir bo'limdan keyin shu sahifaga qaytasiz va keyingisini boshlaysiz.")) return;
+    if (!(await ask("Mock exam boshlansinmi? Har bir bo'limdan keyin shu sahifaga qaytasiz va keyingisini boshlaysiz."))) return;
     b.disabled = true;
     try { const r = await api(`mocks/${b.dataset.start}/start`, {}); location.hash = '#/mock/run/' + r.id; }
     catch (x) { b.disabled = false; fail(x); }
@@ -296,5 +296,5 @@ async function adminMocks(box) {
     try { await api('admin/mocks', { ...d, premium: !!d.premium }); adminMocks(box); }
     catch (x) { $('#mockForm .err').textContent = x.message; }
   };
-  $$('[data-mdel]').forEach((b) => (b.onclick = async () => { if (confirm("Mock o'chirilsinmi? O'quvchilarning natijalari saqlanib qoladi.")) { await api(`admin/mocks/${b.dataset.mdel}/delete`, {}); adminMocks(box); } }));
+  $$('[data-mdel]').forEach((b) => (b.onclick = async () => { if ((await ask("Mock o'chirilsinmi? O'quvchilarning natijalari saqlanib qoladi."))) { await api(`admin/mocks/${b.dataset.mdel}/delete`, {}); adminMocks(box); } }));
 }
