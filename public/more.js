@@ -84,14 +84,25 @@ async function home() {
     app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span>
         <h1>Xush kelibsiz, ${esc(me.username)}!</h1><p>Barcha materiallar siz uchun ochiq. Qayerdan davom etamiz?</p>
         <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing yozish</a></div></section>
-      <div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
-    myStats();
+      <div id="mystats"></div><div id="refbox"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+    myStats(); referralBlock($('#refbox'));
     return;
   }
   // Premium bo'lmagan: birinchi ekranda taklif
-  app.innerHTML = `${offerHTML()}<div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+  app.innerHTML = `${offerHTML()}<div id="refbox"></div><div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
   payBox();
-  if (me) myStats();
+  if (me) { myStats(); referralBlock($('#refbox')); }
+}
+async function referralBlock(box) {
+  if (!box || !me || !window.BOT) return;
+  const r = await api('referral').catch(() => null);
+  if (!r?.link) return;
+  const left = Math.max(r.goal - r.count, 0);
+  box.innerHTML = `<div class="ref"><span class="tile sm">${ic('club', 18)}</span>
+    <div><b>Do'stlaringizni taklif qiling</b><span class="mute">${me.premium ? `Taklif qilganlar: ${r.count}` : left ? `Yana ${left} ta do'stingiz qo'shilsa, Premium bepul! (${r.count}/${r.goal})` : 'Sovg\'a Premium yoqildi!'}</span>
+      <span class="bar"><i style="width:${Math.min(100, (r.count / r.goal) * 100)}%"></i></span></div>
+    <button id="refcopy">Havolani nusxalash</button></div>`;
+  $('#refcopy').onclick = async () => { try { await navigator.clipboard.writeText(r.link); $('#refcopy').textContent = 'Nusxa olindi ✓'; } catch { prompt('Havola:', r.link); } };
 }
 async function myStats() {
   const list = (await api('attempts')).filter((x) => x.status === 'done' && x.band != null);

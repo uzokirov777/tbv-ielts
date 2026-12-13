@@ -293,3 +293,5 @@ body.in-exam main{max-width:none}
 .qrtext{display:flex;flex-direction:column;gap:8px;font-size:14px}.qrtext b{font-size:15px}.qrtext .btn{align-self:flex-start}
 @media(max-width:560px){.qrlogin{flex-direction:column;text-align:center}.qrtext .btn{align-self:stretch}}
 .auth-card{max-width:520px}
+.ref{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;margin-bottom:20px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.ref>div{flex:1;min-width:200px;display:flex;flex-direction:column;gap:4px}.ref .bar{margin-top:4px}

@@ -1,4 +1,6 @@
-const app = document.getElementById('app');
+// har bir sahifa o'z konteyneriga chiziladi: eski (sekin) sahifa yangisining ustiga yozolmaydi
+const root = document.getElementById('app');
+let app = root;
 let me = null, cleanup = null;
 const SECTIONS = [
   ['cd-tests', '💻', 'CD IELTS Tests'], ['collocations', '🔤', 'Collocations with Uzbek Translations'],
@@ -21,7 +23,7 @@ const store = {
 async function api(url, body) {
   const r = await fetch('/api/' + url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || 'Xatolik yuz berdi');
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Xatolik yuz berdi'), { channel: j.channel });
   return j;
 }
 
@@ -291,6 +293,21 @@ async function adminPayments() {
     await api(`admin/payments/${b.dataset.no}`, { action: 'reject', note }); await adminPayments(); adminStats();
   }));
 }
+async function adminBroadcast() {
+  app.innerHTML = `${adminTabs('broadcast')}<form class="panel" id="bc"><h3 style="margin-top:0">Bot orqali xabar yuborish</h3>
+    <p class="mute">Xabar Telegram orqali kirgan o'quvchilarga @${esc(window.BOT || 'bot')} dan boradi.</p>
+    <label>Kimga</label><select name="to"><option value="all">Hammaga</option><option value="free">Premium bo'lmaganlarga</option><option value="premium">Faqat Premium a'zolarga</option></select>
+    <label>Xabar</label><textarea name="text" rows="6" required placeholder="Masalan: Yangi Reading test qo'shildi! Ishlab ko'ring 💪"></textarea>
+    <label class="opt"><input type="checkbox" name="button" checked> "Platformani ochish" tugmasini qo'shish</label>
+    <button class="primary wide">Yuborish</button><div class="err"></div><p class="mute" id="bcres"></p></form>`;
+  $('#bc').onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    if (!confirm('Xabar yuborilsinmi?')) return;
+    try { const r = await api('admin/broadcast', { ...d, button: !!d.button }); $('#bcres').textContent = `✓ ${r.sent} ta o'quvchiga yuborilmoqda.`; e.target.text.value = ''; }
+    catch (x) { $('#bc .err').textContent = x.message; }
+  };
+}
 async function adminStats() {
   try {
     const s = await api('admin/stats');
@@ -405,7 +422,7 @@ async function premium() {
 }
 
 // ---------- Admin: materiallar va a'zolar ----------
-const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['payments', "To'lovlar"], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"]]
+const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"]]
   .map(([k, n]) => `<a class="btn${on === k ? ' primary' : ''}" href="#/admin/${k}">${n}</a>`).join('')}</div>`;
 
 async function adminMaterials() {
@@ -451,7 +468,7 @@ async function adminUsers() {
   app.innerHTML = `${adminTabs('users')}<input id="find" placeholder="Login bo'yicha qidirish" style="max-width:320px;margin-bottom:14px"><div id="list"></div>`;
   const draw = (text = '') => {
     $('#list').innerHTML = users.filter((u) => u.username.toLowerCase().includes(text.toLowerCase().replace(/^@/, ''))).map((u) => `<div class="panel row" style="flex-wrap:wrap">
-      <span><b>${esc(u.username)}</b><br><span class="mute">${u.premium_until > 4e12 ? 'Doimiy premium' : u.premium_until > Date.now() ? 'Premium: ' + new Date(u.premium_until).toLocaleDateString('uz-UZ') + ' gacha' : 'Premium emas'}</span></span>
+      <span><b>${esc(u.username)}</b><br><span class="mute">${u.refs ? `Taklif qilgan: ${u.refs} · ` : ''}${u.premium_until > 4e12 ? 'Doimiy premium' : u.premium_until > Date.now() ? 'Premium: ' + new Date(u.premium_until).toLocaleDateString('uz-UZ') + ' gacha' : 'Premium emas'}</span></span>
       <span>${[[-1, 'Doimiy premium'], [30, '+30 kun'], [365, '+1 yil'], [0, 'Bekor qilish']].map(([d, n]) => `<button data-id="${u.id}" data-days="${d}">${n}</button>`).join(' ')}</span></div>`).join('') || '<p class="mute">Foydalanuvchi yo\'q.</p>';
     $$('[data-days]').forEach((b) => (b.onclick = async () => {
       if (b.dataset.days === '0' && !confirm('Premium bekor qilinsinmi?')) return;
@@ -463,11 +480,19 @@ async function adminUsers() {
 }
 
 // ---------- marshrut ----------
-const fail = (e) => (app.innerHTML = `<p class="err">${esc(e.message)}</p><a class="btn" href="#/">Bosh sahifa</a>`);
+const fail = (e) => (app.innerHTML = e.channel
+  ? `<div class="auth"><div class="auth-card"><span class="tile">${ic('club', 24)}</span><h2>Kanalga a'zo bo'ling</h2>
+      <p class="mute">Bepul testlarni ishlash uchun <b>${esc(e.channel)}</b> kanaliga a'zo bo'ling. Kanalda har kuni foydali materiallar chiqadi.</p>
+      <a class="btn primary lg wide" href="https://t.me/${esc(e.channel.replace(/^@/, ''))}" target="_blank" rel="noopener">Kanalga o'tish</a>
+      <button class="wide" onclick="route()">A'zo bo'ldim, tekshirish</button>
+      <p class="mute small">Premium a'zolar uchun bu shart yo'q.</p></div></div>`
+  : `<p class="err">${esc(e.message)}</p><a class="btn" href="#/">Bosh sahifa</a>`);
 async function route() {
   cleanup?.(); cleanup = null;
-  const loading = setTimeout(() => (app.innerHTML = '<div class="loading"><span></span><span></span><span></span></div>'), 150);
-  app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
+  const view = (app = document.createElement('div'));
+  root.replaceChildren(view);
+  const loading = setTimeout(() => { if (!view.childNodes.length) view.innerHTML = '<div class="loading"><span></span><span></span><span></span></div>'; }, 150);
+  root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
   scrollTo(0, 0);
   const [page, a, b] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: 'premium' }[a] ?? (a || 'cd-tests'))
@@ -483,7 +508,7 @@ async function route() {
     quiz: () => (me ? quiz(+a) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
-    admin: async () => { if (!me?.admin) return signin(); await ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments }[a] || admin)(); adminStats(); },
+    admin: async () => { if (!me?.admin) return signin(); await ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, broadcast: adminBroadcast }[a] || admin)(); adminStats(); },
   };
   try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }
