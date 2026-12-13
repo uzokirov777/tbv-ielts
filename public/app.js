@@ -135,7 +135,8 @@ async function exam(id, part) {
   };
   store.set(key, draft);
   const timer = setInterval(tick, 1000);
-  cleanup = () => clearInterval(timer);
+  document.body.classList.add('in-exam');
+  cleanup = () => { clearInterval(timer); document.body.classList.remove('in-exam'); };
   $('#submit').onclick = async (e) => {
     const short = tasks.filter((n) => words(draft['answer' + n]) < (n === 1 ? 150 : 250));
     if (!confirm(short.length ? `Task ${short.join(' va ')} da so'z soni yetarli emas. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?')) return;
@@ -164,9 +165,16 @@ async function result(id) {
     const names = { task: 'Task response', coherence: 'Coherence', lexis: 'Vocabulary', grammar: 'Grammar' };
     const list = (title, items) => (items?.length ? `<h4>${title}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
     if (a.skill === 'reading' || a.skill === 'listening') {
-      app.innerHTML = `<a class="btn" href="#/progress">← Natijalar</a><h2>${esc(a.snapshot.title)}</h2>
-        <div class="panel"><div class="mute">Taxminiy band</div><div class="band">${Number(a.band)}</div><b>${a.result.correct} / ${a.result.total} to'g'ri</b></div>
-        ${a.result.rows.map((r) => `<div class="panel row"><span><b>${r.n}.</b> ${esc(r.given) || '—'} ${r.ok ? '' : `→ <b>${esc(r.answer)}</b>`}<br><span class="mute">${esc(r.type)}</span></span><span>${r.ok ? '✅' : '❌'}</span></div>`).join('')}`;
+      const R = a.result, types = {};
+      R.rows.forEach((r) => { types[r.type] ||= [0, 0]; types[r.type][0] += r.ok; types[r.type][1]++; });
+      const mm = Math.floor((a.seconds || 0) / 60), pct = Math.round((R.correct / R.total) * 100);
+      app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
+        <section class="res-head"><div><span class="mute">${esc(a.skill === 'reading' ? 'Reading' : 'Listening')} · ${esc(a.snapshot.title)}</span><div class="band">${Number(a.band)}</div><span class="mute">taxminiy band</span></div>
+          <div class="ring" style="--p:${pct}"><b>${R.correct}/${R.total}</b><small>to'g'ri</small></div>
+          <div class="res-meta"><span>${ic('clock', 15)} ${mm} daqiqa</span><span>${ic('check', 15)} ${pct}% aniqlik</span>
+            <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="#/practice/cd-tests">Boshqa testlar</a></span></div></section>
+        <div class="panel"><h3 style="margin-top:0">Savol turlari bo'yicha</h3>${Object.entries(types).map(([t, [ok, n]]) => `<div class="trow"><span>${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div>
+        <div class="panel"><h3 style="margin-top:0">Javoblar</h3><div class="answers">${R.rows.map((r) => `<div class="ans ${r.ok ? 'ok' : 'bad'}"><b>${r.n}</b><span>${esc(r.given) || '—'}${r.ok ? '' : `<em>To'g'ri: ${esc(r.answer)}</em>`}</span></div>`).join('')}</div></div>`;
       return;
     }
     if (a.skill === 'speaking') {
@@ -228,6 +236,13 @@ async function progress() {
 }
 
 // ---------- Admin ----------
+async function adminStats() {
+  try {
+    const s = await api('admin/stats');
+    const box = $('#astats');
+    if (box) box.innerHTML = [[s.users, "o'quvchi"], [s.premium, 'premium a\'zo'], [s.newUsers, "bugun ro'yxatdan o'tdi"], [s.attempts, 'bugun ishlangan test']].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('');
+  } catch {}
+}
 async function admin() {
   if (!me?.admin) return signin();
   const tests = await api('tests');
@@ -271,29 +286,39 @@ const mediaOf = (m) => {
 };
 
 const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'words', books: 'reading', 'writing-questions': 'writing', shadowing: 'speaking', articles: 'free-articles', listening: 'listening', bonus: 'premium' };
-async function premium() {
+// Premium taklifi: bosh sahifa (premium bo'lmaganlar) va Premium sahifasi uchun
+function offerHTML() {
   const join = me
     ? `<p class="mute">To'lovdan keyin administratorga login nomingizni yuboring: <b>${esc(me.username)}</b>. Premium shu hisobga doimiy yoqiladi.</p>`
-    : `<p class="mute">Avval saytda hisob oching yoki bot orqali kiring, keyin administratorga yozing.</p>`;
-  app.innerHTML = `<section class="price">
+    : `<p class="mute">To'lovdan keyin saytga kiring va login nomingizni administratorga yuboring.</p>`;
+  return `<section class="price">
       <span class="badge gold">${ic('premium', 12)} TBV PREMIUM</span>
       <h1>IELTS'ga tayyorlanyapsizmi?</h1>
       <p>Topic Based Vocabulary'ning barcha materiallari bir joyda</p>
+      <div class="price-tag"><b>${PRICE} so'm</b><span>Bir marta to'lov · doimiy foydalanish</span></div>
+      <a class="btn lg gold-btn" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u ${ic('arrow', 16)}</a>
     </section>
-    ${me?.premium ? `<div class="panel row"><b>${ic('check')} Sizda Premium bor. Barcha materiallar ochiq.</b><a class="btn primary" href="#/materials">Materiallar</a></div>` : ''}
     <div class="perks">${PERKS.map(([i, t, d], n) => `<div class="perk"><span class="num">${String(n + 1).padStart(2, '0')}</span><span class="tile sm">${ic(i, 18)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
     <div class="panel">${ic('progress')} <b>Nafaqat o'quvchilar, balki o'qituvchilar ham</b> bu manbalardan foydalanib natijalarga erishmoqda.
       <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari va natijalari →</a></div>
-    ${me?.premium ? '' : `<div class="buy">
+    <div class="buy">
       <div><span class="mute">Narxi</span><div class="big">${PRICE} <small>so'm</small></div>
         <div class="chips"><span class="chip">${ic('check', 13)} Bir marta to'lov</span><span class="chip">${ic('check', 13)} Doimiy foydalanish</span></div>
         <p class="mute">Guruhda yangi kitoblar va to'plamlar keyin ham taqdim etib boriladi: ulardan ham foydalanasiz.</p></div>
       <div class="buy-cta"><a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>${join}</div>
-    </div>`}`;
+    </div>`;
+}
+async function premium() {
+  if (me?.premium) {
+    app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span><h1>Sizda Premium bor</h1><p>Barcha materiallar doimiy ochiq.</p></section>
+      <div class="perks">${PERKS.map(([i, t, d], n) => `<div class="perk"><span class="num">${String(n + 1).padStart(2, '0')}</span><span class="tile sm">${ic(i, 18)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>`;
+    return;
+  }
+  app.innerHTML = offerHTML();
 }
 
 // ---------- Admin: materiallar va a'zolar ----------
-const adminTabs = (on) => `<div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"]]
+const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"]]
   .map(([k, n]) => `<a class="btn${on === k ? ' primary' : ''}" href="#/admin/${k}">${n}</a>`).join('')}</div>`;
 
 async function adminMaterials() {
@@ -371,7 +396,7 @@ async function route() {
     quiz: () => (me ? quiz(+a) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
-    admin: () => (!me?.admin ? signin() : ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates }[a] || admin)()),
+    admin: async () => { if (!me?.admin) return signin(); await ({ materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates }[a] || admin)(); adminStats(); },
   };
   try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }

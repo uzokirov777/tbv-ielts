@@ -78,28 +78,27 @@ function materialsPage() {
 }
 
 async function home() {
-  app.innerHTML = `
-  <section class="landing">
-    <div class="lead">
-      <span class="eyebrow">IELTS'ga onlayn tayyorgarlik</span>
-      <h1>Orzuingizdagi <em>IELTS</em> baliga bir joyda tayyorlaning</h1>
-      <p>Haqiqiy imtihon formatidagi testlar, AI baholash va Topic Based Vocabulary materiallari.</p>
-      <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Testni boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/idp">${ic('idp', 16)} IELTS'ga ro'yxatdan o'tish</a></div>
-      <div class="trust"><span>${ic('check', 15)} Real exam format</span><span>${ic('check', 15)} AI band</span><span>${ic('check', 15)} Natijalar saqlanadi</span></div>
-    </div>
-    <div class="mock" aria-hidden="true">
-      <span class="mock-tag">Namuna</span>
-      <div class="mock-bar"><b>Reading</b><span>Part 1 · Questions 1–13</span><span class="mock-time">${ic('clock', 14)} 18:42</span></div>
-      <p class="mock-text">For most of history the night sky was shared by everyone. Today, artificial light hides the stars above most large cities...</p>
-      <div class="mock-q">1. Astronomers were the first to object to artificial light.</div>
-      <div class="mock-opts"><span class="sel">TRUE</span><span>FALSE</span><span>NOT GIVEN</span></div>
-      <div class="mock-score"><span>Band</span><b>7.5</b></div>
-    </div>
-  </section>
-  <h2 class="sec">Bo'limlar</h2>
-  ${sectionCards()}
-  ${me?.premium ? '' : premiumBanner()}
-  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
+  const idp = `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
+  if (me?.premium) {
+    // Premium a'zo: sotuv bloki yo'q, darhol bo'limlarga
+    app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span>
+        <h1>Xush kelibsiz, ${esc(me.username)}!</h1><p>Barcha materiallar siz uchun ochiq. Qayerdan davom etamiz?</p>
+        <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing yozish</a></div></section>
+      <div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+    myStats();
+    return;
+  }
+  // Premium bo'lmagan: birinchi ekranda taklif
+  app.innerHTML = `${offerHTML()}<div id="mystats"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+  if (me) myStats();
+}
+async function myStats() {
+  const list = (await api('attempts')).filter((x) => x.status === 'done' && x.band != null);
+  const box = $('#mystats');
+  if (!box || !list.length) return;
+  const best = Math.max(...list.map((x) => x.band)), last = list[0];
+  box.innerHTML = `<h2 class="sec">Sizning natijalaringiz</h2><div class="stats">
+    <div><b>${list.length}</b><span>ishlangan test</span></div><div><b>${last.band}</b><span>oxirgi band · ${esc(last.title)}</span></div><div><b>${best}</b><span>eng yaxshi band</span></div></div>`;
 }
 
 async function cdTests(skill) {
@@ -160,20 +159,24 @@ function highlighter(root) {
 async function quiz(id) {
   const t = await api('quizzes/' + id);
   if (t.skill === 'speaking') return speaking(t);
-  let n = 0;
+  let n = 0, curPart = 0;
+  const qPart = [];
   const field = (x) => {
     if (x.note) return `<p><i>${esc(x.note)}</i></p>`;
     const i = n++;
+    qPart[i] = curPart;
     return `<div class="q" id="q${i}"><p><b>${i + 1}.</b> ${esc(x.q)}</p>${x.options.length
       ? x.options.map((o) => `<label class="opt"><input type="radio" name="a${i}" value="${esc(o)}"> ${esc(o)}</label>`).join('')
       : `<input name="a${i}" autocomplete="off" spellcheck="false" placeholder="Javob">`}</div>`;
   };
-  const body = t.parts.map((p, pi) => ({ text: `<h3>${esc(p.title)}</h3><div class="pre">${esc(p.text.trim())}</div>`, qs: `<h3>${esc(p.title)}</h3>${p.items.map(field).join('')}`, pi }));
+  const body = t.parts.map((p, pi) => ({ text: `<h3>${esc(p.title)}</h3><div class="pre">${esc(p.text.trim())}</div>`, qs: `<h3>${esc(p.title)}</h3>${(curPart = pi, p.items.map(field).join(''))}`, pi }));
   const listening = t.skill === 'listening';
   app.innerHTML = `<div class="exam-top"><a class="btn" href="#/practice/${t.skill}">← Chiqish</a><b>${esc(t.title)}</b><span class="timer"></span><button class="primary" id="submit">Topshirish</button></div>
     <div class="err"></div>${(t.audio || []).map((a, i) => `<div class="panel">Audio ${i + 1}<audio controls preload="metadata" src="/audio/${esc(a)}" style="width:100%"></audio></div>`).join('')}
     <form id="form">${t.parts.length > 1 ? `<div class="tabs">${t.parts.map((p, i) => `<button type="button" data-p="${i}">Part ${i + 1}</button>`).join('')}</div>` : ''}
-    ${body.map((b) => `<div data-body="${b.pi}" class="${listening ? '' : 'split'}">${listening ? `<div class="panel">${b.qs}</div>` : `<div class="panel passage">${b.text}</div><div class="panel">${b.qs}</div>`}</div>`).join('')}</form>`;
+    ${body.map((b) => `<div data-body="${b.pi}" class="${listening ? '' : 'split'}">${listening ? `<div class="panel">${b.qs}</div>` : `<div class="panel passage">${b.text}</div><div class="panel">${b.qs}</div>`}</div>`).join('')}</form>
+    <div class="qnav"><span class="qcount"></span><div class="qnums">${qPart.map((_, i) => `<button type="button" data-q="${i}">${i + 1}</button>`).join('')}</div></div>`;
+  document.body.classList.add('in-exam');
   const show = (i) => { $$('[data-body]').forEach((x) => (x.hidden = +x.dataset.body !== i)); $$('[data-p]').forEach((x) => x.classList.toggle('on', +x.dataset.p === i)); };
   $$('[data-p]').forEach((b) => (b.onclick = () => show(+b.dataset.p)));
   show(0);
@@ -181,7 +184,20 @@ async function quiz(id) {
   const tick = () => { const left = Math.max(limit - Math.round((Date.now() - start) / 1000), 0); $('.timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); $('.timer').classList.toggle('over', !left); };
   const timer = setInterval(tick, 1000); tick();
   const stopMarks = highlighter($('#form'));
-  cleanup = () => { clearInterval(timer); stopMarks(); };
+  const key = `quiz:${me.username}:${id}`;
+  const saved = store.get(key) || {};
+  const form = $('#form');
+  Object.entries(saved).forEach(([k, v]) => { const el = form.elements[k]; if (!el) return; if (el.length !== undefined && !el.tagName) [...el].forEach((r) => (r.checked = r.value === v)); else el.value = v; });
+  const refresh = () => {
+    const data = new FormData(form); let done = 0;
+    $$('[data-q]').forEach((b) => { const has = !!data.get('a' + b.dataset.q); b.classList.toggle('done', has); done += has; });
+    $('.qcount').textContent = `${done} / ${n} javob`;
+    store.set(key, Object.fromEntries(data));
+  };
+  form.addEventListener('input', refresh); form.addEventListener('change', refresh);
+  $$('[data-q]').forEach((b) => (b.onclick = () => { show(qPart[+b.dataset.q]); $('#q' + b.dataset.q).scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+  refresh();
+  cleanup = () => { clearInterval(timer); stopMarks(); document.body.classList.remove('in-exam'); };
   $('#form').onsubmit = (e) => e.preventDefault();
   $('#submit').onclick = async (e) => {
     const data = new FormData($('#form'));
@@ -189,7 +205,7 @@ async function quiz(id) {
     const empty = answers.filter((a) => !a).length;
     if (!confirm(empty ? `${empty} ta savol javobsiz. Topshirasizmi?` : 'Topshirasizmi?')) return;
     e.target.disabled = true;
-    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000) }); location.hash = '#/result/' + r.id; }
+    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000) }); store.del(key); location.hash = '#/result/' + r.id; }
     catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
   };
 }
@@ -200,7 +216,8 @@ function speaking(t) {
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let i = 0, rec = null;
   const stop = () => { rec?.stop(); rec = null; };
-  cleanup = () => { stop(); window.speechSynthesis?.cancel(); };
+  document.body.classList.add('in-exam');
+  cleanup = () => { stop(); window.speechSynthesis?.cancel(); document.body.classList.remove('in-exam'); };
   const draw = () => {
     stop();
     app.innerHTML = `<div class="exam-top"><a class="btn" href="#/practice/speaking">← Chiqish</a><b>${esc(t.title)}</b><span>${i + 1} / ${qs.length}</span></div>

@@ -362,6 +362,16 @@ async function api(req, res, url) {
       q('DELETE FROM materials WHERE id=?').run(id);
       return send(res, 200, { ok: true });
     }
+    case 'GET /api/admin/stats': {
+      admin();
+      const day = Date.now() - 864e5;
+      return send(res, 200, {
+        users: q('SELECT COUNT(*) n FROM users WHERE is_admin=0').get().n,
+        premium: q('SELECT COUNT(*) n FROM users WHERE is_admin=0 AND premium_until>?').get(Date.now()).n,
+        newUsers: q('SELECT COUNT(*) n FROM users WHERE is_admin=0 AND created>?').get(day).n,
+        attempts: q('SELECT COUNT(*) n FROM attempts WHERE created>?').get(day).n,
+      });
+    }
     case 'GET /api/admin/users':
       admin();
       return send(res, 200, q("SELECT id, COALESCE(tg_name, username) AS username, premium_until FROM users WHERE is_admin=0 ORDER BY id DESC").all());
