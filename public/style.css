@@ -269,3 +269,5 @@ body.in-exam main{max-width:none}
 .auth-card summary{cursor:pointer;color:var(--mute);font-weight:600;font-size:14px;text-align:center;list-style:none}
 .auth-card summary::-webkit-details-marker{display:none}
 .auth-card form{display:flex;flex-direction:column;gap:10px;margin-top:14px}.auth-card form .wide{margin:0}
+.answers.wide{grid-template-columns:1fr}
+.why{display:block;margin-top:4px;font-size:12.5px;color:var(--mute);line-height:1.45}

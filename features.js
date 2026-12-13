@@ -8,7 +8,7 @@ const FIXED = { 'true/false/not given': ['TRUE', 'FALSE', 'NOT GIVEN'], 'yes/no/
 // Admin yozadigan oddiy matn formati -> tuzilma
 function parseQuiz(src, skill) {
   const parts = [];
-  let part = null, inQ = false, type = '', cur = null;
+  let part = null, inQ = false, type = '', cur = null, start = 1;
   for (const raw of String(src).split(/\r?\n/)) {
     const line = raw.trim();
     let m;
@@ -18,6 +18,9 @@ function parseQuiz(src, skill) {
     if (!inQ) { part.text += raw + '\n'; continue; }
     if (!line) continue;
     if (skill === 'speaking') { part.items.push({ q: line }); continue; }
+    let mm;
+    if ((mm = /^start\s*:\s*(\d+)$/i.exec(line))) { start = Number(mm[1]); continue; }
+    if ((mm = /^!\s*(.+)$/.exec(line)) && cur) { cur.explain = mm[1]; continue; }
     if ((m = /^@\s*(.+)$/.exec(line))) { type = m[1]; cur = null; }
     else if ((m = /^#\s*(.+)$/.exec(line))) part.items.push({ note: m[1] });
     else if ((m = /^\d+[.)]\s*(.+?)(?:\s*=\s*([^=]+))?$/.exec(line))) { cur = { q: m[1], type: type || 'Other', options: [...(FIXED[type.toLowerCase()] || [])], answers: m[2] ? m[2].split('|').map((x) => x.trim()) : [] }; part.items.push(cur); }
@@ -29,7 +32,7 @@ function parseQuiz(src, skill) {
   if (!qs.length) return { error: 'Birorta savol topilmadi' };
   const bad = skill !== 'speaking' && qs.findIndex((x) => !x.answers.length);
   if (bad !== false && bad >= 0) return { error: `${bad + 1}-savolning javobi yo'q (= javob)` };
-  return { parts };
+  return { parts, start };
 }
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/[.,;:!?]+$/, '').trim();
@@ -37,13 +40,13 @@ function score(data, given, skill) {
   const rows = data.parts.flatMap((p) => p.items.filter((i) => !i.note)).map((x, i) => {
     const g = norm(given[i]);
     const ok = !!g && x.answers.some((a) => norm(a) === g || (x.options.length && /^[a-z]$/.test(norm(a)) && g.startsWith(norm(a) + ')')));
-    return { n: i + 1, type: x.type, given: String(given[i] ?? '').slice(0, 200), answer: x.answers[0], ok };
+    return { n: i + (data.start || 1), explain: x.explain, type: x.type, given: String(given[i] ?? '').slice(0, 200), answer: x.answers[0], ok };
   });
   const correct = rows.filter((r) => r.ok).length;
   const scaled = Math.round((correct * 40) / rows.length);
   return { rows, correct, total: rows.length, band: (BANDS[skill].find(([min]) => scaled >= min) || [0, 2])[1] };
 }
 // javoblarsiz nusxa (foydalanuvchiga)
-const publicData = (d) => ({ audio: d.audio, parts: d.parts.map((p) => ({ title: p.title, text: p.text, items: p.items.map(({ answers, ...rest }) => rest) })) });
+const publicData = (d) => ({ audio: d.audio, start: d.start || 1, parts: d.parts.map((p) => ({ title: p.title, text: p.text, items: p.items.map(({ answers, explain, ...rest }) => rest) })) });
 
 module.exports = { parseQuiz, score, publicData };

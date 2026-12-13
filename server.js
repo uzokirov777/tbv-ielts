@@ -91,6 +91,18 @@ if (!q('SELECT 1 FROM tests LIMIT 1').get()) {
     'Discussion', Date.now());
 }
 
+// boshlang'ich testlar: nomi bo'yicha bir marta qo'shiladi
+{
+  const f = path.join(__dirname, 'seed-quizzes.json');
+  if (fs.existsSync(f)) for (const t of JSON.parse(fs.readFileSync(f, 'utf8'))) {
+    if (q('SELECT 1 FROM quizzes WHERE title=?').get(t.title)) continue;
+    const data = parseQuiz(t.source, t.skill);
+    if (data.error) { console.error('Seed test xatosi:', t.title, data.error); continue; }
+    data.audio = [];
+    q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(t.skill, t.title, JSON.stringify(data), t.premium ? 1 : 0, t.real_exam ? 1 : 0, Date.now());
+  }
+}
+
 // ---------- yordamchilar ----------
 class HttpError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 const fail = (code, msg) => { throw new HttpError(code, msg); };

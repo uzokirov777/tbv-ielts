@@ -165,7 +165,7 @@ async function quiz(id) {
     if (x.note) return `<p><i>${esc(x.note)}</i></p>`;
     const i = n++;
     qPart[i] = curPart;
-    return `<div class="q" id="q${i}"><p><b>${i + 1}.</b> ${esc(x.q)}</p>${x.options.length
+    return `<div class="q" id="q${i}"><p><b>${i + (t.start || 1)}.</b> ${esc(x.q)}</p>${x.options.length
       ? x.options.map((o) => `<label class="opt"><input type="radio" name="a${i}" value="${esc(o)}"> ${esc(o)}</label>`).join('')
       : `<input name="a${i}" autocomplete="off" spellcheck="false" placeholder="Javob">`}</div>`;
   };
@@ -175,7 +175,7 @@ async function quiz(id) {
     <div class="err"></div>${(t.audio || []).map((a, i) => `<div class="panel">Audio ${i + 1}<audio controls preload="metadata" src="/audio/${esc(a)}" style="width:100%"></audio></div>`).join('')}
     <form id="form">${t.parts.length > 1 ? `<div class="tabs">${t.parts.map((p, i) => `<button type="button" data-p="${i}">Part ${i + 1}</button>`).join('')}</div>` : ''}
     ${body.map((b) => `<div data-body="${b.pi}" class="${listening ? '' : 'split'}">${listening ? `<div class="panel">${b.qs}</div>` : `<div class="panel passage">${b.text}</div><div class="panel">${b.qs}</div>`}</div>`).join('')}</form>
-    <div class="qnav"><span class="qcount"></span><div class="qnums">${qPart.map((_, i) => `<button type="button" data-q="${i}">${i + 1}</button>`).join('')}</div></div>`;
+    <div class="qnav"><span class="qcount"></span><div class="qnums">${qPart.map((_, i) => `<button type="button" data-q="${i}">${i + (t.start || 1)}</button>`).join('')}</div></div>`;
   document.body.classList.add('in-exam');
   const show = (i) => { $$('[data-body]').forEach((x) => (x.hidden = +x.dataset.body !== i)); $$('[data-p]').forEach((x) => x.classList.toggle('on', +x.dataset.p === i)); };
   $$('[data-p]').forEach((b) => (b.onclick = () => show(+b.dataset.p)));
