@@ -49,16 +49,22 @@ const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 pass
 const DESC = { listening: 'Haqiqiy audio testlar, darhol natija', reading: 'Imtihon formatidagi matnlar va band', writing: 'AI tekshiradi va izoh beradi', speaking: 'Savollarga javob bering, AI baholaydi' };
 const skillHero = (k, extra = '') => `<div class="hero hero-sm"><span class="tile">${ic(k, 26)}</span><div><h1>${SKILLS.find((x) => x[0] === k)[2]}</h1><p>${DESC[k]}</p>${extra}</div></div>`;
 
+const MATERIAL_TABS = ['collocations', 'books', 'shadowing', 'articles', 'stop-repeat-write', 'bonus'];
+const sectionCards = (keys = TABS.map((t) => t[0])) => `<div class="sections">${keys.map((k) => { const [, n, i] = TABS.find((t) => t[0] === k);
+  return `<a class="section" href="#/practice/${k}"><span class="tile sm">${ic(i, 18)}</span><span><b>${n}</b><small>${TAB_DESC[k]}</small></span>${ic('arrow', 16)}</a>`; }).join('')}</div>`;
+// telefon: Materiallar sahifasi (pastki menyudan)
+function materialsPage() {
+  app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('reading', 24)}</span><div><h1>Materiallar</h1><p>TBV Premium materiallari</p></div></div>${sectionCards(MATERIAL_TABS)}`;
+}
+
 async function home() {
-  const [s, quizzes, tests] = await Promise.all([api('stats'), api('quizzes'), api('tests')]);
-  const n = (k) => (k === 'writing' ? tests.length : quizzes.filter((q) => q.skill === k).length);
   app.innerHTML = `
   <section class="landing">
     <div class="lead">
       <span class="eyebrow">IELTS'ga onlayn tayyorgarlik</span>
       <h1>Orzuingizdagi <em>IELTS</em> baliga bir joyda tayyorlaning</h1>
       <p>Haqiqiy imtihon formatidagi testlar, AI baholash va Topic Based Vocabulary materiallari.</p>
-      <div class="cta"><a class="btn primary lg" href="#/practice">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/idp">${ic('idp', 16)} IELTS'ga ro'yxatdan o'tish</a></div>
+      <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Testni boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/idp">${ic('idp', 16)} IELTS'ga ro'yxatdan o'tish</a></div>
       <div class="trust"><span>${ic('check', 15)} Real exam format</span><span>${ic('check', 15)} AI band</span><span>${ic('check', 15)} Natijalar saqlanadi</span></div>
     </div>
     <div class="mock" aria-hidden="true">
@@ -70,15 +76,8 @@ async function home() {
       <div class="mock-score"><span>Band</span><b>7.5</b></div>
     </div>
   </section>
-  <section class="stats">${[[s.users, "o'quvchi"], [s.attempts, 'ishlangan test'], [s.tests, 'mavjud test']].map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join('')}</section>
-  <h2 class="sec">Barcha ko'nikmalar bir joyda</h2>
-  <div class="skills">${['listening', 'reading', 'writing', 'speaking'].map((k, i) => `<a class="skill" href="#/practice/${k === 'writing' ? 'writing-questions' : k}">
-    <div class="skill-top"><span class="tile">${ic(k, 22)}</span><span class="num">${i + 1}</span></div>
-    <h3>${k[0].toUpperCase() + k.slice(1)}</h3><div class="meta">${META[k].join(' · ')}</div>
-    <div class="skill-foot"><span>${n(k)} ta test</span>${ic('arrow', 16)}</div></a>`).join('')}</div>
-  <h2 class="sec">O'quv vositalari</h2>
-  <div class="tools4">${[['#/practice/collocations', 'words', 'Collocations', "Iboralar o'zbekcha tarjimasi bilan"], ['#/practice/shadowing', 'speaking', 'Shadowing', '30 kunlik mashqlar'], ['#/practice/articles', 'free-articles', 'Article Challenge', "Maqolalar va lug'at"], ['#/practice/stop-repeat-write', 'listening', 'Stop-Repeat-Write', '27 kunlik Listening challenge']]
-    .map(([h, k, t, d]) => `<a class="tool" href="${h}"><span class="tile sm">${ic(k, 18)}</span><span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>
+  <h2 class="sec">Bo'limlar</h2>
+  ${sectionCards()}
   <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
 }
 
@@ -86,21 +85,17 @@ async function cdTests(skill) {
   const list = await api('quizzes');
   app.innerHTML = `${skillTabs('cd-tests')}${tabHero('cd-tests')}
     <div class="tools"><input id="find" placeholder="Test nomi bo'yicha qidirish">
-      <div class="tabs">${[['', 'Hammasi'], ['listening', 'Listening'], ['reading', 'Reading'], ['speaking', 'Speaking']].map(([k, n]) => `<button data-s="${k}">${k ? ic(k, 15) : ''} ${n}</button>`).join('')}</div>
-      <div class="tabs"><button data-r="1">${ic('crown', 15)} Real Exam</button></div></div>
+      <div class="tabs">${[['', 'Hammasi'], ['listening', 'Listening'], ['reading', 'Reading'], ['speaking', 'Speaking']].map(([k, n]) => `<button data-s="${k}">${k ? ic(k, 15) : ''} ${n}</button>`).join('')}</div></div>
     <div class="grid" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
-  let real = false;
   const draw = () => {
     $$('[data-s]').forEach((x) => x.classList.toggle('on', x.dataset.s === skill));
-    $('[data-r]').classList.toggle('on', real);
-    $('#grid').innerHTML = list.filter((t) => (!skill || t.skill === skill) && (!real || t.real_exam) && t.title.toLowerCase().includes($('#find').value.toLowerCase()))
-      .map((t) => `<div class="card"><div class="card-head"><span class="tile sm">${ic(t.skill)}</span><span class="badge">${t.count} savol</span><span class="badge ${t.premium ? 'gold' : 'free'}">${t.premium ? 'Premium' : 'Free'}</span></div><h3>${esc(t.title)}</h3>
-        <div class="meta">${t.skill[0].toUpperCase() + t.skill.slice(1)}</div>${t.parts.map((p) => `<div class="mute">${esc(p)}</div>`).join('')}
+    $('#grid').innerHTML = list.filter((t) => (!skill || t.skill === skill) && t.title.toLowerCase().includes($('#find').value.toLowerCase()))
+      .map((t) => `<div class="card"><div class="card-head"><span class="tile sm">${ic(t.skill)}</span><span class="badge">${t.count} savol</span>${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
+        <div class="meta">${t.skill[0].toUpperCase() + t.skill.slice(1)} · ${t.parts.length} qism</div>${t.parts.map((p) => `<div class="mute">${esc(p)}</div>`).join('')}
         <a class="btn" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a></div>`).join('') || '<p class="mute">Hozircha test yo\'q.</p>';
   };
   $('#find').oninput = draw;
   $$('[data-s]').forEach((x) => (x.onclick = () => { skill = x.dataset.s; draw(); }));
-  $('[data-r]').onclick = () => { real = !real; draw(); };
   draw();
   const html = await materialsBlock('cd-tests');
   if ($('#mat')) $('#mat').innerHTML = html;

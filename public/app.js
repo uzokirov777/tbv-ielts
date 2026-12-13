@@ -30,29 +30,24 @@ async function refreshMe() {
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
-    ? `<b>${esc(me.username)}</b><div class="mute">Bugun AI tekshiruv: ${me.admin ? 'cheksiz' : me.left + ' ta qoldi'}</div><div class="mute">${me.premium ? ic('premium', 13) + ' Premium' : 'Oddiy hisob'}</div><button class="wide">Chiqish</button>`
-    : `<div class="mute">Natijalar saqlanishi uchun kiring</div><a class="btn primary wide" href="#/signin">Kirish</a>`;
-  const out = box.querySelector('button');
+    ? `<span class="who"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}</span>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
+    : `<a class="btn primary" href="#/signin">Kirish</a>`;
+  const out = box.querySelector('button.link');
   if (out) out.onclick = async () => { await api('logout', {}); await refreshMe(); location.hash = '#/'; route(); };
 }
 
 // ---------- Practice ----------
 async function practice() {
   const tests = await api('tests');
-  const types = [...new Set(tests.flatMap((t) => [t.task1_type, t.task2_type]).filter(Boolean))].sort();
   app.innerHTML = `
-  ${skillTabs('writing-questions')}
+  ${tabHero('writing-questions')}
   <div class="tools">
     <input id="q" placeholder="Test nomi bo'yicha qidirish" value="${esc(filters.q)}">
-    <div class="tabs">${['Full test', 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
-    <select id="type"><option value="">Barcha turlar</option>${types.map((t) => `<option ${t === filters.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
-    <select id="sort"><option value="old">Tartib bo'yicha</option><option value="new">Yangilari oldin</option></select>
+    <div class="tabs">${["To'liq test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
+    <span class="mute" id="count"></span>
   </div>
-  ${tabHero('writing-questions', '<p id="count" class="mute"></p>')}
-  <div class="tabs"><button data-real="0">Hammasi</button><button data-real="1">${ic('crown', 15)} Real Exam</button></div>
   <div class="grid" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
   materialsBlock('writing-questions').then((h) => { if ($('#mat')) $('#mat').innerHTML = h; });
-  $('#sort').value = filters.sort;
 
   const draw = () => {
     const part = filters.part;
@@ -63,13 +58,12 @@ async function practice() {
     if (filters.sort === 'new') list = [...list].reverse();
     $('#count').textContent = list.length + ' ta test';
     $$('[data-part]').forEach((b) => b.classList.toggle('on', +b.dataset.part === part));
-    $$('[data-real]').forEach((b) => b.classList.toggle('on', !!+b.dataset.real === filters.real));
     $('#grid').innerHTML = list.map((t) => {
       const show1 = part !== 2 && t.task1, show2 = part !== 1 && t.task2;
       const n = (show1 ? 1 : 0) + (show2 ? 1 : 0);
       return `<div class="card">
-        <div class="card-head"><span class="tile sm">${ic('writing')}</span><span class="badge">${show1 && show2 ? 'Full test' : show1 ? 'Task 1' : 'Task 2'}</span><span class="badge ${t.premium ? 'gold' : 'free'}">${t.premium ? 'Premium' : 'Free'}</span></div><h3>${esc(t.title)}</h3>
-        <div class="mute">Writing · ${n} task · ${show1 && show2 ? 60 : show1 ? 20 : 40} min</div>
+        <div class="card-head"><span class="tile sm">${ic('writing')}</span><span class="badge">${show1 && show2 ? "To'liq test" : show1 ? 'Task 1' : 'Task 2'}</span>${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
+        <div class="meta">${ic('clock', 14)} ${n} ta task · ${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa</div>
         <div>${[show1 && t.task1_type, show2 && t.task2_type].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>
         ${show1 ? `<div class="clamp"><b>Task 1:</b> ${esc(t.task1)}</div>` : ''}
         ${show2 ? `<div class="clamp"><b>Task 2:</b> ${esc(t.task2)}</div>` : ''}
@@ -78,10 +72,7 @@ async function practice() {
     }).join('') || '<p class="mute">Test topilmadi.</p>';
   };
   $('#q').oninput = (e) => { filters.q = e.target.value; draw(); };
-  $('#type').onchange = (e) => { filters.type = e.target.value; draw(); };
-  $('#sort').onchange = (e) => { filters.sort = e.target.value; draw(); };
   $$('[data-part]').forEach((b) => (b.onclick = () => { filters.part = +b.dataset.part; draw(); }));
-  $$('[data-real]').forEach((b) => (b.onclick = () => { filters.real = !!+b.dataset.real; draw(); }));
   draw();
 }
 
@@ -371,9 +362,11 @@ async function route() {
   const [page, a, b] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: '' }[a] ?? (a || 'cd-tests'))
     : { '': 'home', test: 'writing-questions', quiz: 'cd-tests', result: 'progress' }[page || ''] ?? page;
+  const tab = MATERIAL_TABS.includes(nav) || nav === 'materials' ? 'materials' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
+  document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    '': home, signin, progress,
+    '': home, signin, progress, materials: materialsPage,
     idp: examPage,
     practice: async () => (!a || a === 'cd-tests' ? cdTests('') : ['listening', 'reading', 'speaking'].includes(a) ? cdTests(a) : a === 'writing' || a === 'writing-questions' ? practice() : TABS.some((t) => t[0] === a) ? sectionPage(a) : a === 'premium' ? (await refreshMe(), premium(b)) : cdTests('')),
     test: () => (me ? exam(+a, +b || 0) : signin()),
