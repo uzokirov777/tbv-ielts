@@ -108,7 +108,7 @@ async function practice() {
     $('#grid').innerHTML = list.map((t) => {
       const show1 = part !== 2 && t.task1, show2 = part !== 1 && t.task2;
       const n = (show1 ? 1 : 0) + (show2 ? 1 : 0);
-      return `<div class="card">
+      return `<div class="card sk-writing">
         <div class="card-head"><span class="tile sm">${ic('writing')}</span><span class="badge">${show1 && show2 ? "To'liq test" : show1 ? 'Task 1' : 'Task 2'}</span>${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
         <div class="meta">${ic('clock', 14)} ${n} ta task · ${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa</div>
         <div>${[show1 && t.task1_type, show2 && t.task2_type].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>
@@ -299,7 +299,7 @@ async function result(id) {
 }
 
 // Band o'sish grafigi: har bir ko'nikma alohida chiziq, vaqt bo'yicha
-const SKILL_COLORS = { listening: '#0ea5e9', reading: '#10b981', writing: '#f59e0b', speaking: '#8b5cf6' };
+const SKILL_COLORS = { listening: '#4b4f8e', reading: '#2f6e5d', writing: '#d99a2b', speaking: '#c9573a' };
 const SKILL_NAMES = { listening: 'Listening', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' };
 function bandChart(list) {
   const done = list.filter((a) => a.status === 'done' && a.band != null).sort((p, q) => p.created - q.created);
