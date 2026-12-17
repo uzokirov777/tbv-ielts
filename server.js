@@ -424,7 +424,7 @@ async function onUpdate(u) {
     if (cmd === '/natijalarim') {
       if (!me) return needAcc();
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
-      if (!list.length) return reply("Hali test ishlamagansiz. Birinchi testni boshlang! 💪", openBtn('Test ishlash', '#/practice/cd-tests'));
+      if (!list.length) return reply("Hali test ishlamagansiz. Birinchi testni boshlang! 💪", openBtn('Test ishlash', '#/practice/reading'));
       const st = streakOf(me.id);
       const tm = timeOf(me.id);
       return reply(`🔥 Streak: ${st.streak} kun (rekord: ${st.best})\n⏱ Mashq vaqti: bugun ${fmtTime(tm.today)}, bu hafta ${fmtTime(tm.week)}\n\n📈 Oxirgi natijalaringiz:\n\n` + list.map((a) => `• ${JSON.parse(a.snapshot).title} — band ${a.band}`).join('\n'), openBtn("Batafsil ko'rish", '#/progress'));
@@ -432,7 +432,7 @@ async function onUpdate(u) {
     if (cmd === '/reyting') {
       const top = leaderboard(weekStart(), Date.now(), 10), tops = timeBoard(weekStart(), Date.now() + 864e5, 5);
       if (tops.length) return reply("🏆 Haftalik reyting (dushanbadan beri)\n\n📝 Testlar:\n" + (top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n') || '—') + "\n\n⏱ Mashq vaqti:\n" + tops.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
-      if (!top.length) return reply("Bu hafta hali hech kim test ishlamadi — birinchi bo'ling! 🏆", openBtn('Test ishlash', '#/practice/cd-tests'));
+      if (!top.length) return reply("Bu hafta hali hech kim test ishlamadi — birinchi bo'ling! 🏆", openBtn('Test ishlash', '#/practice/reading'));
       return reply("🏆 Haftalik reyting (dushanbadan beri):\n\n" + top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
     }
     if (cmd === '/kunlik') {
@@ -632,7 +632,7 @@ setInterval(() => {
   if (hour === 18) once('remind_sent', () => {
     const rows = q('SELECT id, username FROM users WHERE last_seen < ? AND (reminded IS NULL OR reminded < last_seen)').all(Date.now() - 3 * 864e5);
     for (const r of rows) q('UPDATE users SET reminded=? WHERE id=?').run(Date.now(), r.id);
-    broadcast(rows, "Salom! 👋 3 kundan beri ko'rinmadingiz.\nBugun bitta test ishlab ko'ring — 20 daqiqa yetadi 💪", openBtn('Test ishlash', '#/practice/cd-tests'));
+    broadcast(rows, "Salom! 👋 3 kundan beri ko'rinmadingiz.\nBugun bitta test ishlab ko'ring — 20 daqiqa yetadi 💪", openBtn('Test ishlash', '#/practice/reading'));
   });
   if (hour === 20) once('streak_sent', () => {
     // kecha faol bo'lgan, bugun hali test ishlamaganlar
@@ -640,7 +640,7 @@ setInterval(() => {
     const rows = q('SELECT DISTINCT u.id, u.username FROM attempts a JOIN users u ON u.id=a.user_id WHERE a.created>=? AND a.created<? AND u.id NOT IN (SELECT user_id FROM attempts WHERE created>=?)').all(y0, t0, t0);
     for (const r of rows) {
       const s = streakOf(r.id).streak;
-      if (s >= 1) sendQueue.push([tgIdOf(r.username), `🔥 ${s} kunlik streak'ingiz yo'qolmasin!\nBugun yarim tungacha bitta test yoki mashq ishlang 💪`, openBtn('Test ishlash', '#/practice/cd-tests')]);
+      if (s >= 1) sendQueue.push([tgIdOf(r.username), `🔥 ${s} kunlik streak'ingiz yo'qolmasin!\nBugun yarim tungacha bitta test yoki mashq ishlang 💪`, openBtn('Test ishlash', '#/practice/reading')]);
     }
     pumpQueue();
   });

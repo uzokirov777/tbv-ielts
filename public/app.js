@@ -71,7 +71,8 @@ async function api(url, body) {
 
 async function refreshMe() {
   const r = await api('me');
-  me = r.user; window.BOT = r.bot; window.AI = r.ai; if (r.plans?.length) window.PLANS = r.plans;
+  me = r.user; window.BOT = r.bot; window.AI = r.ai; window.COUNTS = r.counts || {}; if (r.plans?.length) window.PLANS = r.plans;
+  const pl = document.getElementById('premLink'); if (pl) pl.lastChild.textContent = ` Premium · ${priceShort()}`;
   // bo'sh material bo'limlari menyuda "Tez orada" bo'lib turadi (admin uchun emas)
   document.querySelectorAll('aside [data-sec]').forEach((a) => { const soon = !me?.admin && !r.counts?.[a.dataset.sec]; a.classList.toggle('soon', soon); a.title = soon ? "Tez orada qo'shiladi" : ''; });
   document.getElementById('adminLink').hidden = !me?.admin;
@@ -87,14 +88,13 @@ async function refreshMe() {
 async function practice() {
   const tests = await api('tests');
   app.innerHTML = `
-  ${tabHero('writing-questions')}
-  <div class="tools">
-    <input id="q" placeholder="Test nomi bo'yicha qidirish" value="${esc(filters.q)}">
-    <div class="tabs">${["To'liq test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
-    <span class="mute" id="count"></span>
-  </div>
-  <div class="grid" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
-  materialsBlock('writing-questions').then((h) => { if ($('#mat')) $('#mat').innerHTML = h; });
+  ${practiceTabs('writing')}
+  <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test nomi bo'yicha qidirish" value="${esc(filters.q)}"></label>
+    <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
+    <span class="grow"></span><span class="mute" id="count"></span></div>
+  ${pHero('writing', 'Writing', "Real imtihon savollari. Yozing, AI band va izoh beradi", `${tests.length} ta test`)}
+  <div class="grid" id="grid"></div><div id="mat"></div>`;
+  materialsBlock('writing-questions').then((h) => { if ($('#mat') && !(me?.premium && h.includes('class="empty"'))) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + h; });
 
   const draw = () => {
     const part = filters.part;
@@ -109,12 +109,12 @@ async function practice() {
       const show1 = part !== 2 && t.task1, show2 = part !== 1 && t.task2;
       const n = (show1 ? 1 : 0) + (show2 ? 1 : 0);
       return `<div class="card sk-writing">
-        <div class="card-head"><span class="tile sm">${ic('writing')}</span><span class="badge">${show1 && show2 ? "To'liq test" : show1 ? 'Task 1' : 'Task 2'}</span>${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
+        <div class="card-head"><span class="tile sm${!me || t.locked ? ' locked' : ''}">${ic(!me || t.locked ? 'lock' : 'writing', 17)}</span><span class="grow"></span>${t.premium ? '<span class="badge gold">Premium</span>' : '<span class="badge free">Bepul</span>'}<span class="chip">${show1 && show2 ? 'Full test' : show1 ? 'Task 1' : 'Task 2'}</span></div><h3>${esc(t.title)}</h3>
         <div class="meta">${ic('clock', 14)} ${n} ta task · ${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa</div>
         <div>${[show1 && t.task1_type, show2 && t.task2_type].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>
         ${show1 ? `<div class="clamp"><b>Task 1:</b> ${esc(t.task1)}</div>` : ''}
         ${show2 ? `<div class="clamp"><b>Task 2:</b> ${esc(t.task2)}</div>` : ''}
-        <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a>
+        <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`}">${!me ? 'Boshlash uchun kiring' : t.locked ? `${ic('lock', 14)} Premium bilan ochiladi` : 'Boshlash'}</a>
       </div>`;
     }).join('') || empty('writing', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
   };
@@ -254,7 +254,7 @@ async function result(id) {
         <section class="res-head"><div><span class="mute">${esc(a.skill === 'reading' ? 'Reading' : 'Listening')} · ${esc(a.snapshot.title)}</span><div class="band">${Number(a.band)}</div><span class="mute">taxminiy band</span></div>
           <div class="ring" style="--p:${pct}"><b>${R.correct}/${R.total}</b><small>to'g'ri</small></div>
           <div class="res-meta"><span>${ic('clock', 15)} ${mm} daqiqa</span><span>${ic('check', 15)} ${pct}% aniqlik</span>
-            <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="#/practice/cd-tests">Boshqa testlar</a></span></div></section>
+            <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="#/practice/reading">Boshqa testlar</a></span></div></section>
         <div class="panel"><h3 style="margin-top:0">Savol turlari bo'yicha</h3>${Object.entries(types).map(([t, [ok, n]]) => `<div class="trow"><span>${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div>
         <div class="panel"><h3 style="margin-top:0">Javoblar</h3><div class="answers${R.rows.some((r) => r.explain) ? ' wide' : ''}">${R.rows.map((r) => `<div class="ans ${r.ok ? 'ok' : 'bad'}"><b>${r.n}</b><span>${esc(r.given) || '—'}${r.ok ? '' : `<em>To'g'ri: ${esc(r.answer)}</em>`}${r.explain ? `<small class="why">${esc(r.explain)}</small>` : ''}</span></div>`).join('')}</div></div>`;
       return;
@@ -480,7 +480,7 @@ async function payBox() {
     pending: `<div class="paystate wait">${ic('clock', 16)} Chekingiz tekshirilmoqda (${planName(info.mine.plan_days ?? 0)}). Tasdiqlangach, Premium o'zi yoqiladi va botga xabar keladi.</div>`,
     rejected: `<div class="paystate bad">Oldingi chek tasdiqlanmadi: ${esc(info.mine.note || '')}. Qayta yuborishingiz mumkin.</div>`,
   }[info.mine.status];
-  box.innerHTML = `${plans.length > 1 ? `<div class="plans">${plans.map((x) => `<label class="plan${x.d === payPlan ? ' on' : ''}"><input type="radio" name="plan" value="${x.d}"${x.d === payPlan ? ' checked' : ''}><b>${planName(x.d)}</b><span>${som(x.p)} so'm</span>${x.d > 30 && plans.some((y) => y.d === 30) ? `<em>oyiga ${som(Math.round(x.p / (x.d / 30)))}</em>` : ''}</label>`).join('')}</div>` : ''}
+  box.innerHTML = `${plans.length > 1 ? `<div class="plans">${plans.map((x) => `<label class="tarif${x.d === payPlan ? ' on' : ''}"><input type="radio" name="plan" value="${x.d}"${x.d === payPlan ? ' checked' : ''}><b>${planName(x.d)}</b><span>${som(x.p)} so'm</span>${x.d > 30 && plans.some((y) => y.d === 30) ? `<em>oyiga ${som(Math.round(x.p / (x.d / 30)))}</em>` : ''}</label>`).join('')}</div>` : ''}
     <div class="paycard">
       <span class="mute">1. <b id="paysum">${som(cur().p)}</b> so'mni shu kartaga o'tkazing (Payme, Click, Paynet yoki bank ilovasi)</span>
       <div class="cardno"><b id="cardno">${esc(info.card)}</b><button type="button" id="copy">Nusxa olish</button></div>
@@ -491,7 +491,7 @@ async function payBox() {
       ? `<label class="upload"><span class="mute">2. To'lov chekining rasmini yuklang</span><input type="file" id="receipt" accept="image/*,.pdf"></label><button class="btn primary lg" id="sendpay">Chekni yuborish</button>`
       : `<a class="btn primary lg" href="#/signin">2. Chek yuborish uchun kiring</a>`}
     <a class="mute" href="${CONTACT}" target="_blank" rel="noopener">Savol bo'lsa: @murojaat_u</a><div class="err"></div>`;
-  $$('[name=plan]').forEach((r) => (r.onchange = () => { payPlan = +r.value; $$('.plan').forEach((l) => l.classList.toggle('on', l.contains(r))); $('#paysum').textContent = som(cur().p); }));
+  $$('[name=plan]').forEach((r) => (r.onchange = () => { payPlan = +r.value; $$('.tarif').forEach((l) => l.classList.toggle('on', l.contains(r))); $('#paysum').textContent = som(cur().p); }));
   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(info.card.replace(/\s/g, '')); $('#copy').textContent = 'Nusxa olindi'; } catch {} };
   const send = $('#sendpay');
   if (send) send.onclick = async () => {
@@ -630,19 +630,19 @@ async function route() {
   root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
   scrollTo(0, 0);
   const [page, a, b, c] = location.hash.slice(2).split('/');
-  const nav = page === 'practice' ? ({ listening: 'cd-tests', reading: 'cd-tests', speaking: 'cd-tests', writing: 'writing-questions', premium: 'premium' }[a] ?? (a || 'cd-tests'))
-    : { '': 'home', test: c ? 'mock' : 'writing-questions', quiz: b ? 'mock' : 'cd-tests', result: 'progress' }[page || ''] ?? page;
-  const inMat = MATERIAL_TABS.includes(nav) || nav === 'materials';
+  const nav = page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
+    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : 'practice', result: 'progress', materials: 'practice' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
-  const tab = inMat ? 'materials' : meNav ? 'me' : nav === 'writing-questions' ? 'cd-tests' : nav;
+  const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    '': home, signin, progress, materials: materialsPage, leaderboard: leaderboardPage,
+    '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
-    practice: async () => (!a || a === 'cd-tests' ? cdTests('') : ['listening', 'reading', 'speaking'].includes(a) ? cdTests(a) : a === 'writing' || a === 'writing-questions' ? practice() : TABS.some((t) => t[0] === a) ? sectionPage(a) : a === 'premium' ? (await refreshMe(), premium()) : cdTests('')),
+    practice: async () => { const k = { '': 'listening', 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;
+      return ['listening', 'reading', 'speaking'].includes(k) ? skillTests(k) : k === 'writing' ? practice() : k === 'premium' ? (await refreshMe(), premium()) : TABS.some((t) => t[0] === k) ? sectionPage(k) : skillTests('listening'); },
     test: () => (me ? exam(+a, +b || 0, c) : signin()),
     quiz: () => (me ? quiz(+a, b) : signin()),
     result: () => (me ? result(+a) : signin()),

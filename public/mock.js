@@ -109,7 +109,7 @@ async function mistakesPractice(all) {
     if (!x) {
       app.innerHTML = `<div class="panel mk-done"><span class="tile">${ic('check', 28)}</span><h2>Mashq tugadi!</h2>
         <p>${fixedN} / ${list.length} ta savolni to'g'ri topdingiz${fixedN ? " — ular daftardan o'chirildi" : ''}.</p>
-        <div class="cta"><a class="btn primary" href="#/mistakes">Xatolar daftari</a><a class="btn" href="#/practice/cd-tests">Yangi test ishlash</a></div></div>`;
+        <div class="cta"><a class="btn primary" href="#/mistakes">Xatolar daftari</a><a class="btn" href="#/practice/reading">Yangi test ishlash</a></div></div>`;
       return;
     }
     const t = quizCache[x.quiz] ||= await api('quizzes/' + x.quiz).catch(() => null);
@@ -315,8 +315,8 @@ async function dashboard() {
 
   // Bugungi reja
   const tasks = [
-    [h.today.quiz, 'practice', 'Bitta Reading yoki Listening test ishlang', '#/practice/cd-tests'],
-    [h.today.writing, 'writing', "Writing'dan bitta Task yozing", '#/practice/writing-questions'],
+    [h.today.quiz, 'practice', 'Bitta Reading yoki Listening test ishlang', '#/practice/reading'],
+    [h.today.writing, 'writing', "Writing'dan bitta Task yozing", '#/practice/writing'],
   ];
   if (h.mistakes || h.today.fixed) tasks.push([h.today.fixed > 0, 'notebook', `Xatolar daftaridan bitta savolni tuzating${h.mistakes ? ` (${h.mistakes} ta bor)` : ''}`, '#/mistakes/practice']);
   const nDone = tasks.filter((t) => t[0]).length, all = nDone === tasks.length;
