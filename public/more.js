@@ -63,6 +63,7 @@ async function materialsBlock(section) {
   return items.map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || empty('reading', "Hozircha material yo'q", "Yangi materiallar tez orada qo'shiladi.");
 }
 async function sectionPage(k) {
+  if (k === 'collocations') return collocPage();
   app.innerHTML = tabHero(k) + '<div id="mat"></div>';
   const html = await materialsBlock(TAB_SECTION[k] || k);
   if (!$('#mat')) return;
