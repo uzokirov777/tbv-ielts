@@ -136,6 +136,15 @@ function streakCard(onBoard) {
     <div class="sinfo"><b>${s ? `${s} kunlik streak` : 'Streak boshlang'}</b><span class="mute">${msg}${me.best > 1 ? ` · Rekord: ${me.best} kun` : ''}</span><div class="sdots">${dots}</div></div>
     ${me.today ? (onBoard ? '' : `<a class="btn" href="#/leaderboard">${ic('trophy', 16)} Reyting</a>`) : `<a class="btn primary" href="#/practice/cd-tests">Test ishlash</a>`}</div>`;
 }
+const fmtT = (s) => { s = s || 0; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} soat ${m} daq` : `${m} daq`; };
+function timeCard() {
+  if (!me?.time) return '';
+  const t = me.time, mx = Math.max(...t.days, 600);
+  const bars = t.days.map((v, i) => { const d = new Date(Date.now() - (6 - i) * 864e5); return `<span class="tb${i === 6 ? ' now' : ''}" title="${fmtT(v)}"><i style="height:${Math.max(4, (v / mx) * 100)}%"></i><em>${DOW[d.getDay()]}</em></span>`; }).join('');
+  return `<div class="timecard"><div class="tc-num">${ic('clock', 22)}<div><b>${fmtT(t.today)}</b><span class="mute">bugun mashq qildingiz</span></div></div>
+    <div class="tc-bars">${bars}</div>
+    <div class="tc-sum"><div><b>${fmtT(t.week)}</b><span class="mute">bu hafta</span></div><div><b>${fmtT(t.total)}</b><span class="mute">jami</span></div></div></div>`;
+}
 async function myStats() {
   const box = $('#mystats');
   if (!box || !me) return;
@@ -146,20 +155,29 @@ async function myStats() {
   box.innerHTML = streakCard() + (list.length ? `<h2 class="sec">Sizning natijalaringiz</h2><div class="stats">
     <div><b>${list.length}</b><span>ishlangan test</span></div><div><b>${last.band}</b><span>oxirgi band · ${esc(last.title)}</span></div><div><b>${best}</b><span>eng yaxshi band</span></div></div>` : '');
 }
+let lbMode = 'tests';
 async function leaderboardPage() {
   const [r] = await Promise.all([api('leaderboard'), me && refreshMe()]);
   const left = Math.max(0, r.ends - Date.now()), dd = Math.floor(left / 864e5), hh = Math.floor((left % 864e5) / 36e5);
-  const row = (x) => `<div class="lb-row${x.me ? ' me' : ''}"><span class="rk r${x.rank}">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span>
-    <span class="nm">${esc(x.name)}${x.me ? ' <span class="badge">Siz</span>' : ''}</span><span class="vals"><b>${x.n}</b> test${x.avg ? ` · <b>${x.avg}</b> o'rtacha` : ''}</span></div>`;
-  const mineOut = r.me && r.me.rank > 10 ? `<div class="lb-sep">…</div>${row(r.me)}` : '';
-  app.innerHTML = `${me ? meTabs('leaderboard') : `<h1>Haftalik reyting</h1>`}
-    <p class="mute">Har dushanba yangilanadi. Eng ko'p test ishlaganlar yuqorida, teng bo'lsa — o'rtacha band. G'oliblar @topic_based_vocabulary kanalida e'lon qilinadi.</p>
-    <div class="panel lb"><div class="row"><h3 style="margin:0">Bu hafta</h3><span class="mute small">${ic('clock', 14)} Tugashiga ${dd} kun ${hh} soat · ${r.total} ishtirokchi</span></div>
-      ${r.top.length ? r.top.map(row).join('') + mineOut : `<p class="mute">Bu hafta hali hech kim test ishlamadi. Birinchi bo'ling!</p>`}
-      ${me && !r.me ? `<p class="mute small">Siz hali bu hafta reytingda yo'qsiz — bitta test ishlasangiz ro'yxatga tushasiz.</p>` : ''}
+  const medal = (x) => `<span class="rk r${x.rank}">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span><span class="nm">${esc(x.name)}${x.me ? ' <span class="badge">Siz</span>' : ''}</span>`;
+  const row = (x) => `<div class="lb-row${x.me ? ' me' : ''}">${medal(x)}<span class="vals"><b>${x.n}</b> test${x.avg ? ` · <b>${x.avg}</b> o'rtacha` : ''}</span></div>`;
+  const trow = (x) => `<div class="lb-row${x.me ? ' me' : ''}">${medal(x)}<span class="vals">${ic('clock', 13)} <b>${fmtT(x.sec)}</b></span></div>`;
+  const draw = () => {
+    const T = lbMode === 'time', d = T ? r.time : r, rw = T ? trow : row;
+    const mineOut = d.me && d.me.rank > 10 ? `<div class="lb-sep">…</div>${rw(d.me)}` : '';
+    app.innerHTML = `${me ? meTabs('leaderboard') : `<h1>Haftalik reyting</h1>`}
+    <div class="tabs lb-mode">${[['tests', 'practice', 'Eng ko\'p test'], ['time', 'clock', 'Eng ko\'p vaqt']].map(([k, i, n]) => `<button data-m="${k}" class="${lbMode === k ? 'on' : ''}">${ic(i, 15)} ${n}</button>`).join('')}</div>
+    <p class="mute">${T ? "Saytda faol mashq qilgan vaqtingiz hisoblanadi: test, writing, collocations, materiallar. Sahifa shunchaki ochiq tursa, vaqt yozilmaydi." : "Eng ko'p test ishlaganlar yuqorida, teng bo'lsa — o'rtacha band."} Har dushanba yangilanadi, g'oliblar @topic_based_vocabulary kanalida e'lon qilinadi.</p>
+    ${T && me ? timeCard() : ''}
+    <div class="panel lb"><div class="row"><h3 style="margin:0">Bu hafta</h3><span class="mute small">${ic('clock', 14)} Tugashiga ${dd} kun ${hh} soat · ${d.total} ishtirokchi</span></div>
+      ${d.top.length ? d.top.map(rw).join('') + mineOut : `<p class="mute">${T ? "Bu hafta hali hech kim mashq qilmadi." : "Bu hafta hali hech kim test ishlamadi."} Birinchi bo'ling!</p>`}
+      ${me && !d.me ? `<p class="mute small">${T ? "Kamida 1 daqiqa mashq qilsangiz ro'yxatga tushasiz." : "Bitta test ishlasangiz ro'yxatga tushasiz."}</p>` : ''}
       ${!me ? `<p class="mute small"><a href="#/signin">Kiring</a> va reytingda qatnashing.</p>` : ''}
-      <a class="btn primary wide" href="#/practice/cd-tests" style="margin-top:12px">Test ishlash ${ic('arrow', 16)}</a></div>
-    ${r.last.length ? `<div class="panel"><h3>O'tgan hafta g'oliblari</h3>${r.last.map(row).join('')}</div>` : ''}`;
+      <a class="btn primary wide" href="#/practice/cd-tests" style="margin-top:12px">Mashq qilish ${ic('arrow', 16)}</a></div>
+    ${d.last.length ? `<div class="panel"><h3>O'tgan hafta g'oliblari</h3>${d.last.map(rw).join('')}</div>` : ''}`;
+    $$('[data-m]').forEach((b) => (b.onclick = () => { lbMode = b.dataset.m; draw(); }));
+  };
+  draw();
 }
 
 async function cdTests(skill) {

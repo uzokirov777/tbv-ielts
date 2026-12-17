@@ -333,7 +333,7 @@ async function progress() {
   list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
   const chart = bandChart(list);
-  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
+  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
     <b>${a.status === 'done' ? 'Band ' + Number(a.band) : label[a.status] || ''}</b></a>`).join('') || '<p class="mute">Hali test ishlamagansiz.</p>');
   typeAnalysis($('#tanalysis'), list);
@@ -609,3 +609,24 @@ async function start() {
   await refreshMe(); await route();
 }
 start().catch(fail);
+
+// --- faol mashq vaqtini hisoblash: sahifa ochiq va oxirgi 2 daqiqada harakat bo'lsa (test/mock oynasida esa doim)
+(() => {
+  let acc = 0, lastAct = Date.now();
+  const act = () => { lastAct = Date.now(); };
+  ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach((e) => addEventListener(e, act, { passive: true, capture: true }));
+  const examPage = () => /^#\/(quiz|test|mock)\//.test(location.hash) || !!document.querySelector('audio:not([paused]), video:not([paused])') && [...document.querySelectorAll('audio,video')].some((m) => !m.paused);
+  setInterval(() => {
+    if (!me || document.hidden) return;
+    if (Date.now() - lastAct < 120000 || examPage()) acc++;
+  }, 1000);
+  const flush = (keep) => {
+    if (!me || acc < 5) return;
+    const sec = Math.min(acc, 60); acc -= sec;
+    fetch('/api/ping', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sec }), keepalive: !!keep, credentials: 'same-origin' })
+      .then((r) => r.json()).then((r) => { if (r.ok && me?.time) { me.time.today += r.added; me.time.week += r.added; } }).catch(() => {});
+  };
+  setInterval(() => flush(), 30000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(true); });
+  addEventListener('pagehide', () => flush(true));
+})();

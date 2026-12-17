@@ -53,6 +53,7 @@ CREATE TABLE IF NOT EXISTS mocks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, li
 CREATE TABLE IF NOT EXISTS mock_runs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mock_id INTEGER NOT NULL, l INTEGER, r INTEGER, w INTEGER, created INTEGER);`);
 db.exec(`CREATE TABLE IF NOT EXISTS colloc(id INTEGER PRIMARY KEY, topic TEXT, phrase TEXT NOT NULL, uz TEXT, examples TEXT, gap TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS colloc_prog(user_id INTEGER, cid INTEGER, box INTEGER DEFAULT 0, due INTEGER DEFAULT 0, PRIMARY KEY(user_id, cid));`);
+db.exec('CREATE TABLE IF NOT EXISTS study(user_id INTEGER NOT NULL, day TEXT NOT NULL, sec INTEGER DEFAULT 0, PRIMARY KEY(user_id, day))');
 db.exec('CREATE TABLE IF NOT EXISTS ref_pending(tg_id INTEGER PRIMARY KEY, ref_by INTEGER, created INTEGER)');
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const BOT_USERNAME = (process.env.BOT_USERNAME || '').replace(/^@/, '');
@@ -408,10 +409,12 @@ async function onUpdate(u) {
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
       if (!list.length) return reply("Hali test ishlamagansiz. Birinchi testni boshlang! 💪", openBtn('Test ishlash', '#/practice/cd-tests'));
       const st = streakOf(me.id);
-      return reply(`🔥 Streak: ${st.streak} kun (rekord: ${st.best})\n\n📈 Oxirgi natijalaringiz:\n\n` + list.map((a) => `• ${JSON.parse(a.snapshot).title} — band ${a.band}`).join('\n'), openBtn("Batafsil ko'rish", '#/progress'));
+      const tm = timeOf(me.id);
+      return reply(`🔥 Streak: ${st.streak} kun (rekord: ${st.best})\n⏱ Mashq vaqti: bugun ${fmtTime(tm.today)}, bu hafta ${fmtTime(tm.week)}\n\n📈 Oxirgi natijalaringiz:\n\n` + list.map((a) => `• ${JSON.parse(a.snapshot).title} — band ${a.band}`).join('\n'), openBtn("Batafsil ko'rish", '#/progress'));
     }
     if (cmd === '/reyting') {
-      const top = leaderboard(weekStart(), Date.now(), 10);
+      const top = leaderboard(weekStart(), Date.now(), 10), tops = timeBoard(weekStart(), Date.now() + 864e5, 5);
+      if (tops.length) return reply("🏆 Haftalik reyting (dushanbadan beri)\n\n📝 Testlar:\n" + (top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n') || '—') + "\n\n⏱ Mashq vaqti:\n" + tops.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
       if (!top.length) return reply("Bu hafta hali hech kim test ishlamadi — birinchi bo'ling! 🏆", openBtn('Test ishlash', '#/practice/cd-tests'));
       return reply("🏆 Haftalik reyting (dushanbadan beri):\n\n" + top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
     }
@@ -508,12 +511,35 @@ function leaderboard(from, to, limit = 10) {
     FROM attempts a JOIN users u ON u.id=a.user_id WHERE a.created>=? AND a.created<? AND u.is_admin=0
     GROUP BY u.id ORDER BY n DESC, avg DESC, best DESC LIMIT ?`).all(from, to, limit);
 }
+// --- saytda o'tkazilgan faol vaqt (soniya, Toshkent kunlari)
+const lastPing = new Map();
+function addStudy(uid, sec) {
+  const now = Date.now(), prev = lastPing.get(uid) || 0;
+  // bir so'rovda 60 soniyadan ko'p emas va oldingi so'rovdan beri o'tgan vaqtdan ko'p emas (aldashning oldini olish)
+  const ok = Math.max(0, Math.min(Math.round(sec) || 0, 60, prev ? Math.ceil((now - prev) / 1000) + 2 : 60));
+  lastPing.set(uid, now);
+  if (ok) q('INSERT INTO study(user_id, day, sec) VALUES(?,?,?) ON CONFLICT(user_id, day) DO UPDATE SET sec=sec+excluded.sec').run(uid, tday(now), ok);
+  return ok;
+}
+function timeOf(uid) {
+  const now = Date.now(), rows = new Map(q('SELECT day, sec FROM study WHERE user_id=? AND day>=?').all(uid, tday(now - 13 * 864e5)).map((r) => [r.day, r.sec]));
+  const days = []; for (let i = 6; i >= 0; i--) days.push(rows.get(tday(now - i * 864e5)) || 0);
+  const ws = tday(weekStart()); let week = 0; for (const [d, v] of rows) if (d >= ws) week += v;
+  const total = q('SELECT COALESCE(SUM(sec),0) s FROM study WHERE user_id=?').get(uid).s;
+  return { today: days[6], week, days, total };
+}
+function timeBoard(from, to, limit = 10) {
+  return q(`SELECT u.id, COALESCE(u.tg_name, u.username) name, SUM(s.sec) sec FROM study s JOIN users u ON u.id=s.user_id
+    WHERE s.day>=? AND s.day<? AND u.is_admin=0 GROUP BY u.id HAVING sec>=60 ORDER BY sec DESC LIMIT ?`).all(tday(from), tday(to), limit);
+}
+const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} soat ${m} daq` : `${m} daq`; };
 const shortName = (n) => String(n || '').replace(/^tg_\d+$/, 'Foydalanuvchi').slice(0, 28);
 async function postWeeklyWinners(current) {
   const to = current ? Date.now() : weekStart(), from = current ? weekStart() : to - 7 * 864e5, top = leaderboard(from, to, 5);
-  if (!top.length) return { ok: false, count: 0 };
+  const tops = timeBoard(from, current ? to + 864e5 : to, 3);
+  if (!top.length && !tops.length) return { ok: false, count: 0 };
   const medal = ['🥇', '🥈', '🥉', '4.', '5.'];
-  const text = `🏆 ${current ? 'Haftalik reyting (hozircha)' : "Hafta g'oliblari"} — TBV platformasi\n\n${top.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha band ${r.avg}` : ''}`).join('\n')}\n\nTabriklaymiz! 👏 Bu hafta siz ham ro'yxatga kiring 💪`;
+  const text = `🏆 ${current ? 'Haftalik reyting (hozircha)' : "Hafta g'oliblari"} — TBV platformasi\n\n${top.length ? `📝 Eng ko'p test:\n${top.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha band ${r.avg}` : ''}`).join('\n')}` : ''}${tops.length ? `\n\n⏱ Eng ko'p mashq vaqti:\n${tops.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n')}` : ''}\n\nTabriklaymiz! 👏 Bu hafta siz ham ro'yxatga kiring 💪`;
   const site = process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
   const chanMarkup = BOT_USERNAME ? { inline_keyboard: [[{ text: '📚 Test ishlash', url: `https://t.me/${BOT_USERNAME}?start=go` }]] } : undefined;
   const ok = CHANNEL && await botSend(CHANNEL, text, null, chanMarkup);
@@ -632,7 +658,7 @@ async function api(req, res, url) {
     case 'GET /api/me':
       return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY,
         counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...(q('SELECT COUNT(*) n FROM colloc').get().n ? { collocations: q('SELECT COUNT(*) n FROM colloc').get().n } : {}) },
-        user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, ...streakOf(user.id) } : null });
+        user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, ...streakOf(user.id), time: timeOf(user.id) } : null });
     case 'POST /api/register': {
       rateLimit(req);
       const b = await readJson(req);
@@ -1160,12 +1186,20 @@ async function api(req, res, url) {
       admin(); await readJson(req);
       q('DELETE FROM mocks WHERE id=?').run(id);
       return send(res, 200, { ok: true });
+    case 'POST /api/ping': {
+      if (!user) return send(res, 200, { ok: false });
+      const b = await readJson(req);
+      return send(res, 200, { ok: true, added: addStudy(user.id, Number(b.sec)) });
+    }
     case 'GET /api/leaderboard': {
       const from = weekStart(), all = leaderboard(from, Date.now(), 1000);
+      const tall = timeBoard(from, Date.now() + 864e5, 1000), tmine = user ? tall.findIndex((r) => r.id === user.id) : -1;
+      const tpub = (r, i) => ({ rank: i + 1, name: shortName(r.name), sec: r.sec, me: !!user && r.id === user.id });
+      const time = { top: tall.slice(0, 10).map(tpub), me: tmine >= 0 ? tpub(tall[tmine], tmine) : null, total: tall.length, last: timeBoard(from - 7 * 864e5, from, 3).map(tpub) };
       const mine = user ? all.findIndex((r) => r.id === user.id) : -1;
       const pub = (r, i) => ({ rank: i + 1, name: shortName(r.name), n: r.n, avg: r.avg, best: r.best, me: !!user && r.id === user.id });
       const lastTop = leaderboard(from - 7 * 864e5, from, 3).map(pub);
-      return send(res, 200, { top: all.slice(0, 10).map(pub), me: mine >= 0 ? pub(all[mine], mine) : null, total: all.length, ends: from + 7 * 864e5, last: lastTop });
+      return send(res, 200, { top: all.slice(0, 10).map(pub), me: mine >= 0 ? pub(all[mine], mine) : null, total: all.length, ends: from + 7 * 864e5, last: lastTop, time });
     }
     case 'GET /api/stats':
       return send(res, 200, {
