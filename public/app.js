@@ -211,7 +211,8 @@ async function exam(id, part, arg) {
     const left = limit - elapsed(), a = Math.abs(left);
     const el = $('.timer');
     el.textContent = (left < 0 ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0');
-    el.classList.toggle('over', left < 0);
+    el.classList.toggle('over', left < 60);
+    el.classList.toggle('warn', left >= 60 && left <= 300);
   };
   store.set(key, draft);
   const timer = setInterval(tick, 1000);
@@ -299,7 +300,7 @@ async function result(id) {
 }
 
 // Band o'sish grafigi: har bir ko'nikma alohida chiziq, vaqt bo'yicha
-const SKILL_COLORS = { listening: '#4b4f8e', reading: '#2f6e5d', writing: '#d99a2b', speaking: '#c9573a' };
+const SKILL_COLORS = { listening: '#552583', reading: '#2f8a6e', writing: '#e9a50f', speaking: '#c9573a' };
 const SKILL_NAMES = { listening: 'Listening', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' };
 function bandChart(list) {
   const done = list.filter((a) => a.status === 'done' && a.band != null).sort((p, q) => p.created - q.created);

@@ -302,7 +302,7 @@ async function adminMocks(box) {
 // ---------- Bosh sahifa paneli: bugungi reja, maqsad, yangi qo'shilganlar ----------
 const BANDS = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5];
 const daysTo = (d) => Math.ceil((Date.parse(d + 'T00:00:00+05:00') - Date.now()) / 864e5);
-const SKILL_COLOR = { listening: '#4b4f8e', reading: '#2f6e5d', writing: '#d99a2b', speaking: '#c9573a' };
+const SKILL_COLOR = { listening: '#552583', reading: '#2f8a6e', writing: '#e9a50f', speaking: '#c9573a' };
 const tabOfSection = (sec) => Object.entries(TAB_SECTION).find(([, v]) => v === sec)?.[0] || sec;
 
 async function dashboard() {

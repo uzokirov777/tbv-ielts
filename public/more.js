@@ -162,7 +162,9 @@ async function leaderboardPage() {
 }
 
 async function cdTests(skill) {
-  const list = await api('quizzes');
+  const [list, mine] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : []]);
+  const best = new Map();
+  mine.filter((a) => a.status === 'done' && a.band != null).forEach((a) => best.set(a.title, Math.max(best.get(a.title) ?? 0, a.band)));
   app.innerHTML = `${skillTabs('cd-tests')}${tabHero('cd-tests')}
     <div class="quick"><a href="#/mock"><span class="tile sm">${ic('target', 18)}</span><span><b>Mock exam</b><small class="mute">Listening → Reading → Writing, umumiy band</small></span>${ic('arrow', 16)}</a>
       <a href="#/mistakes"><span class="tile sm">${ic('notebook', 18)}</span><span><b>Xatolar daftari</b><small class="mute">Xato qilgan savollaringizni qayta ishlang</small></span>${ic('arrow', 16)}</a></div>
@@ -172,7 +174,7 @@ async function cdTests(skill) {
   const draw = () => {
     $$('[data-s]').forEach((x) => x.classList.toggle('on', x.dataset.s === skill));
     $('#grid').innerHTML = list.filter((t) => (!skill || t.skill === skill) && t.title.toLowerCase().includes($('#find').value.toLowerCase()))
-      .map((t) => `<div class="card sk-${t.skill}"><div class="card-head"><span class="tile sm">${ic(t.skill)}</span><span class="badge">${t.count} savol</span>${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
+      .map((t) => `<div class="card sk-${t.skill}"><div class="card-head"><span class="tile sm">${ic(t.skill)}</span><span class="badge">${t.count} savol</span>${best.has(t.title) ? `<span class="badge done">${ic('check', 12)} Band ${best.get(t.title)}</span>` : ''}${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
         <div class="meta">${t.skill[0].toUpperCase() + t.skill.slice(1)} · ${t.parts.length} qism</div>${t.parts.map((p) => `<div class="mute">${esc(p)}</div>`).join('')}
         <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a></div>`).join('') || empty('practice', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
   };
@@ -245,7 +247,7 @@ async function quiz(id, arg) {
   $$('[data-p]').forEach((b) => (b.onclick = () => show(+b.dataset.p)));
   show(0);
   const start = Date.now(), limit = (listening ? 32 : 20 * t.parts.length) * 60;
-  const tick = () => { const left = Math.max(limit - Math.round((Date.now() - start) / 1000), 0); $('.timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); $('.timer').classList.toggle('over', !left); };
+  const tick = () => { const left = Math.max(limit - Math.round((Date.now() - start) / 1000), 0); $('.timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); $('.timer').classList.toggle('over', left <= 60); $('.timer').classList.toggle('warn', left > 60 && left <= 300); };
   const timer = setInterval(tick, 1000); tick();
   const stopMarks = highlighter($('#form'));
   const key = `quiz:${me.username}:${id}`;
@@ -267,6 +269,7 @@ async function quiz(id, arg) {
   const drawFlags = () => { $$('[data-flag]').forEach((b) => { const on = flags.has(+b.dataset.flag); b.classList.toggle('on', on); $('#q' + b.dataset.flag).classList.toggle('flagged', on); }); $$('[data-q]').forEach((b) => b.classList.toggle('flag', flags.has(+b.dataset.q))); };
   $$('[data-flag]').forEach((b) => (b.onclick = () => { const i = +b.dataset.flag; flags.has(i) ? flags.delete(i) : flags.add(i); store.set(fkey, [...flags]); drawFlags(); TG?.HapticFeedback?.selectionChanged(); }));
   drawFlags();
+  form.addEventListener('focusin', (e) => { const q = e.target.closest('.q'); if (!q) return; const i = q.id.slice(1); $$('[data-q]').forEach((b) => b.classList.toggle('cur', b.dataset.q === i)); });
   $$('[data-q]').forEach((b) => (b.onclick = () => { view('qs'); show(qPart[+b.dataset.q]); $('#q' + b.dataset.q).scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
   refresh();
   const offTools = bindExamTools(), offMain = tgMain('Topshirish', () => $('#submit').click());
