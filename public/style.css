@@ -620,3 +620,47 @@ h1,h2,.greet h1{color:#3d3752}
 .price-tag b{color:#f3c97f}
 .card.sk-listening::before{background:#8a8dc2}.card.sk-reading::before{background:#7fb09c}.card.sk-writing::before{background:#f0c67c}.card.sk-speaking::before{background:#e89d84}
 .card::before{background:linear-gradient(90deg,#8a8dc2,#b08fb4)}
+/* ===== Binafsha + oltin (purple & gold) ===== */
+:root{--bg:#faf7f0;--card:#fffefb;--soft:#f4eefb;--line:#ebe3f3;--text:#24123d;--mute:#6f6382;--accent:#552583;--accent2:#7a3fb0;--blue:#552583;--gold:#b8860b;--plum:#3a1764;--shadow:0 1px 2px rgba(58,23,100,.04),0 8px 24px rgba(58,23,100,.07)}
+aside{background:linear-gradient(180deg,#4a1f7a,#2f1252)}
+aside nav a{color:rgba(255,248,230,.74)}
+aside nav a:hover{background:rgba(253,185,39,.08);color:#fff}
+aside nav a.on{background:rgba(253,185,39,.16);color:#fdb927;box-shadow:inset 3px 0 0 #fdb927}
+aside .navlabel{color:rgba(253,185,39,.55)}
+aside .logo img{box-shadow:0 0 0 2px #fdb927}
+aside nav a.nav-premium{background:#fdb927;color:#2f1252}
+aside nav a.nav-premium:hover{background:#ffc94d}
+.primary,.btn.primary,aside .btn.primary{background:#fdb927;color:#2f1252;box-shadow:0 4px 14px rgba(253,185,39,.35)}
+.primary:hover,.btn.primary:hover{background:#ffc94d}
+.welcome{background:radial-gradient(circle at 85% 15%,#7a3fb0,#552583 45%,#3a1764)}
+.welcome .btn.primary{background:#fdb927;color:#2f1252}
+.welcome::after{color:rgba(253,185,39,.7)}
+.banner,.pbanner{background:linear-gradient(135deg,#3a1764,#552583 60%,#7a3fb0)}
+.price{background:radial-gradient(circle at 50% 0%,#7a3fb0,#3a1764 72%)}
+.price-tag b{color:#fdb927}.price-tag{border-color:rgba(253,185,39,.5)}
+.pbanner .btn,.price .gold-btn{background:#fdb927;color:#2f1252}
+.tile{background:linear-gradient(135deg,#552583,#7a3fb0)}
+.feat:nth-child(odd) .tile{background:#f1e8fb;color:#552583}.feat:nth-child(even) .tile{background:#fff3d6;color:#a8740a}
+.sections>*:nth-child(odd) .tile{background:linear-gradient(135deg,#552583,#7a3fb0)}
+.sections>*:nth-child(even) .tile{background:linear-gradient(135deg,#e9a50f,#fdb927)}
+.pmini{background:linear-gradient(120deg,#fff4d6,#ffe9b0);border-color:#f7d47c;color:#6b4700}
+.card::before{background:linear-gradient(90deg,#552583,#fdb927)}
+h1,h2,.greet h1{color:#3a1764}
+.welcome h1,.price h1{color:#fff}
+.gnums b{color:#552583}
+.gbar i{background:linear-gradient(90deg,#fdb927,#7a3fb0)}
+.pring{background:conic-gradient(#552583 calc(var(--p)*1%),var(--soft) 0)}
+.task.ok .chk{background:#552583;border-color:#552583}
+.plan.all{background:linear-gradient(135deg,#f4eefb,var(--card) 60%);border-color:#dccdf0}
+.wd.on{background:#fdb927;border-color:#fdb927}.pstreak .fire{color:#b8860b}
+.badge.fire{background:#fff3d6;color:#8a6200;border-color:#f7d47c}
+::selection{background:#fdb927;color:#2f1252}
+:root[data-theme=dark]{--bg:#140b1f;--card:#1d1129;--soft:#2a1a3b;--line:#372449;--text:#f6efff;--mute:#b3a3c6;--accent:#c9a2f2;--accent2:#e2c3ff;--plum:#0f0718}
+:root[data-theme=dark] aside{background:linear-gradient(180deg,#24103d,#12081f)}
+:root[data-theme=dark] h1,:root[data-theme=dark] h2,:root[data-theme=dark] .greet h1{color:var(--text)}
+:root[data-theme=dark] .primary,:root[data-theme=dark] .btn.primary{background:#fdb927;color:#24103d}
+:root[data-theme=dark] .welcome{background:radial-gradient(circle at 85% 15%,#4a1f7a,#2a1048 60%)}
+:root[data-theme=dark] .gnums b{color:#fdb927}
+:root[data-theme=dark] .feat .tile{background:var(--soft)!important;color:#fdb927!important}
+:root[data-theme=dark] .plan.all{background:var(--card);border-color:var(--line)}
+:root[data-theme=dark] .banner,:root[data-theme=dark] .pbanner,:root[data-theme=dark] .tile{background:linear-gradient(135deg,#3a1764,#552583 60%,#7a3fb0);color:#fff}

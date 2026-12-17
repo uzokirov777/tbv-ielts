@@ -214,14 +214,14 @@ async function certificate(v) {
   try { await Promise.all(['800 40px "Plus Jakarta Sans"', '600 20px "Plus Jakarta Sans"'].map((f) => document.fonts.load(f))); } catch {}
   const c = cv.getContext('2d'), W = 1080, H = 1350, F = '"Plus Jakarta Sans", system-ui, sans-serif';
   const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
-  let g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2a2340'); g.addColorStop(0.55, '#4b4f8e'); g.addColorStop(1, '#7b4f7d');
+  let g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2f1252'); g.addColorStop(0.55, '#552583'); g.addColorStop(1, '#7a3fb0');
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   c.globalAlpha = 0.08; c.fillStyle = '#fff';
   [[960, 140, 260], [80, 1240, 300], [1000, 1150, 120]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); });
   c.globalAlpha = 1;
   // logo
   const logo = await new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = '/logo.png'; });
-  c.save(); c.beginPath(); c.arc(128, 128, 50, 0, 7); c.closePath(); c.fillStyle = '#eeb04c'; c.fill(); if (logo) { c.clip(); c.drawImage(logo, 78, 78, 100, 100); } c.restore();
+  c.save(); c.beginPath(); c.arc(128, 128, 50, 0, 7); c.closePath(); c.fillStyle = '#fdb927'; c.fill(); if (logo) { c.clip(); c.drawImage(logo, 78, 78, 100, 100); } c.restore();
   c.beginPath(); c.arc(128, 128, 50, 0, 7); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.stroke();
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   c.font = `800 34px ${F}`; c.fillText('Topic Based Vocabulary', 200, 122);
@@ -238,7 +238,7 @@ async function certificate(v) {
   c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fillStyle = 'rgba(255,255,255,.12)'; c.fill();
   c.lineWidth = 18; c.lineCap = 'round';
   c.beginPath(); c.arc(cx, cy, R - 9, 0, 7); c.strokeStyle = 'rgba(255,255,255,.18)'; c.stroke();
-  c.beginPath(); c.arc(cx, cy, R - 9, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * v.overall) / 9); c.strokeStyle = '#eeb04c'; c.stroke();
+  c.beginPath(); c.arc(cx, cy, R - 9, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * v.overall) / 9); c.strokeStyle = '#fdb927'; c.stroke();
   c.fillStyle = '#fff'; c.font = `800 128px ${F}`; c.textBaseline = 'middle'; c.fillText(String(v.overall), cx, cy - 8);
   c.font = `700 26px ${F}`; c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText('OVERALL BAND', cx, cy + 80); c.textBaseline = 'alphabetic';
   // bo'limlar
@@ -246,7 +246,7 @@ async function certificate(v) {
   st.forEach((s, i) => {
     const x = (W - total) / 2 + i * (bw + gap), y = 860;
     rr(x, y, bw, 170, 28); c.fillStyle = 'rgba(255,255,255,.95)'; c.fill();
-    c.fillStyle = '#4b4f8e'; c.font = `800 72px ${F}`; c.fillText(s.band != null ? String(s.band) : '—', x + bw / 2, y + 95);
+    c.fillStyle = '#552583'; c.font = `800 72px ${F}`; c.fillText(s.band != null ? String(s.band) : '—', x + bw / 2, y + 95);
     c.fillStyle = '#475569'; c.font = `700 26px ${F}`; c.fillText(SKILL_UZ[s.skill], x + bw / 2, y + 140);
   });
   c.fillStyle = 'rgba(255,255,255,.85)'; c.font = `600 28px ${F}`;
