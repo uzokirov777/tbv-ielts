@@ -466,3 +466,11 @@ aside nav{gap:1px}
 .rc .dot{width:10px;height:10px;border-radius:50%;flex:none}
 @media(max-width:900px){.dash2,.recent{grid-template-columns:1fr}}
 .task{color:var(--text)}.task svg{color:var(--accent)}.task.ok svg{color:var(--mute)}
+/* soddalashtirish */
+.greet{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 16px}.greet h1{margin:0;font-size:28px}
+.pstreak{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px}
+.pstreak .fire{font-weight:700;color:#ea580c}
+.wds{display:flex;gap:4px}.wd{width:10px;height:10px;border-radius:50%;background:var(--soft);border:1px solid var(--line)}
+.wd.on{background:#f97316;border-color:#f97316}.wd.now{outline:2px solid #fdba74;outline-offset:1px}
+aside nav a.soon{opacity:.45}
+aside nav a.soon::after{content:'';margin-left:auto;width:6px;height:6px;border-radius:50%;background:var(--line);flex:none}

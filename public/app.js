@@ -72,6 +72,8 @@ async function api(url, body) {
 async function refreshMe() {
   const r = await api('me');
   me = r.user; window.BOT = r.bot; window.AI = r.ai;
+  // bo'sh material bo'limlari menyuda "Tez orada" bo'lib turadi (admin uchun emas)
+  document.querySelectorAll('aside [data-sec]').forEach((a) => { const soon = !me?.admin && !r.counts?.[a.dataset.sec]; a.classList.toggle('soon', soon); a.title = soon ? "Tez orada qo'shiladi" : ''; });
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
@@ -575,7 +577,7 @@ async function route() {
   const inMat = MATERIAL_TABS.includes(nav) || nav === 'materials';
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = inMat ? 'materials' : meNav ? 'me' : nav === 'writing-questions' ? 'cd-tests' : nav;
-  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
+  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {

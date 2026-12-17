@@ -102,21 +102,11 @@ const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div cla
 
 async function home() {
   const idp = `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
-  if (me?.premium) {
-    // Premium a'zo: sotuv bloki yo'q, darhol bo'limlarga
-    app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span>
-        <h1>Xush kelibsiz, ${esc(me.username)}!</h1><p>Barcha materiallar siz uchun ochiq. Qayerdan davom etamiz?</p>
-        <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing yozish</a></div></section>
-      <div id="resume"></div><div id="dash"></div><div id="mystats"></div><div id="feats"></div><div id="refbox"></div><div id="recent"></div>${idp}`;
-    resumeBlock(); dashboard(); myStats(); referralBlock($('#refbox'));
-    return;
-  }
   if (me) {
-    // Kirgan, lekin Premium emas: avval shaxsiy panel, taklif pastda ixcham
-    app.innerHTML = `<section class="welcome"><h1>Salom, ${esc(me.username)}!</h1><p>Bugun nima bilan shug'ullanamiz?</p>
-        <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/mock">${ic('target', 16)} Mock exam</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing</a></div></section>
-      <div id="resume"></div><div id="dash"></div><div id="mystats"></div><div id="feats"></div>${premiumMini()}<div id="refbox"></div><div id="recent"></div>${idp}`;
-    resumeBlock(); dashboard(); myStats(); referralBlock($('#refbox'));
+    // Kirgan o'quvchi: qisqa salom, keyin reja va maqsad
+    const greet = `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="badge gold">${ic('premium', 12)} Premium</span>` : ''}</div>`;
+    app.innerHTML = `${greet}<div id="dash"></div><div id="resume"></div><div id="feats"></div>${me.premium ? '' : premiumMini()}<div id="refbox"></div><div id="recent"></div>${idp}`;
+    dashboard(); resumeBlock(); referralBlock($('#refbox'));
     return;
   }
   // Kirmagan mehmon: birinchi ekranda taklif

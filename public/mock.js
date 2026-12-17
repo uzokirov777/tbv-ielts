@@ -320,7 +320,11 @@ async function dashboard() {
   ];
   if (h.mistakes || h.today.fixed) tasks.push([h.today.fixed > 0, 'notebook', `Xatolar daftaridan bitta savolni tuzating${h.mistakes ? ` (${h.mistakes} ta bor)` : ''}`, '#/mistakes/practice']);
   const nDone = tasks.filter((t) => t[0]).length, all = nDone === tasks.length;
-  const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><h3>${all ? '🎉 Bugungi reja bajarildi!' : 'Bugungi reja'}</h3><span class="pring" style="--p:${(nDone / tasks.length) * 100}"><b>${nDone}/${tasks.length}</b></span></div>
+  const DOWS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
+  const week = (me.week || []).map((on, i) => `<span class="wd${on ? ' on' : ''}${i === 6 ? ' now' : ''}" title="${DOWS[new Date(Date.now() - (6 - i) * 864e5).getDay()]}"></span>`).join('');
+  const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><div><h3>${all ? '🎉 Bugungi reja bajarildi!' : 'Bugungi reja'}</h3>
+      <div class="pstreak"><span class="fire">🔥 ${me.streak || 0} kun</span><span class="wds">${week}</span>${me.best > 1 ? `<small class="mute">rekord ${me.best}</small>` : ''}</div></div>
+      <span class="pring" style="--p:${(nDone / tasks.length) * 100}"><b>${nDone}/${tasks.length}</b></span></div>
     ${tasks.map(([ok, i, t, href]) => `<a class="task${ok ? ' ok' : ''}" href="${href}"><span class="chk">${ok ? ic('check', 14) : ''}</span>${ic(i, 16)}<span>${t}</span>${ok ? '' : ic('arrow', 14)}</a>`).join('')}
     <p class="mute small" style="margin:8px 0 0">${all ? "Ertaga yangi reja chiqadi. Streak'ingiz davom etmoqda 🔥" : "Reja har kuni yangilanadi. Bitta test ham streak'ni saqlaydi."}</p></div>`;
 
