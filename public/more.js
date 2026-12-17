@@ -96,6 +96,7 @@ const FEATURES = [
   ['idp', "IELTS ro'yxatdan o'tish", "IDP imtihon sanalari va British Council — bir joyda", '#/idp'],
   ['send', 'Telegram bot', "Natijalar, eslatmalar va kunlik ibora — @tb_vbot", 'https://t.me/tb_vbot'],
 ];
+const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>TBV Premium · 49 000 so'm</b><small>Barcha materiallar · bir marta to'lov, doimiy foydalanish</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>`;
 const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) => (h.includes('writing') && !window.AI ? [i, 'Writing mashqi', "Real exam savollari, taymer va so'z hisoblagich. AI tekshiruv tez orada", h] : [i, t, d, h])).map(([i, t, d, h]) =>
   `<a class="feat" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
 
@@ -114,13 +115,14 @@ async function home() {
     // Kirgan, lekin Premium emas: avval shaxsiy panel, taklif pastda ixcham
     app.innerHTML = `<section class="welcome"><h1>Salom, ${esc(me.username)}!</h1><p>Bugun nima bilan shug'ullanamiz?</p>
         <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/mock">${ic('target', 16)} Mock exam</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing</a></div></section>
-      <div id="resume"></div><div id="mystats"></div>${featuresGrid()}${premiumBanner()}<div id="refbox"></div><h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
+      <div id="resume"></div><div id="mystats"></div>${featuresGrid()}${premiumMini()}<div id="refbox"></div><h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
     resumeBlock(); myStats(); referralBlock($('#refbox'));
     return;
   }
   // Kirmagan mehmon: birinchi ekranda taklif
-  app.innerHTML = `${offerHTML()}${featuresGrid()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
-  payBox();
+  app.innerHTML = `<section class="welcome"><h1>IELTS'ga tayyorlanish platformasi</h1><p>Haqiqiy CD formatidagi testlar, AI Writing tekshiruvi, Mock exam va Topic Based Vocabulary materiallari — bir joyda.</p>
+      <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/cd-tests">${ic('practice', 16)} Testlarni ko'rish</a></div></section>
+    ${featuresGrid()}${premiumMini()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
 }
 async function referralBlock(box) {
   if (!box || !me || !window.BOT) return;

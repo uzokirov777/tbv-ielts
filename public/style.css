@@ -431,3 +431,9 @@ html.tg-main #submit{display:none}
 .feat b{font-size:15px;margin-top:4px}.feat small{color:var(--mute);font-size:13px;line-height:1.45}
 @media(max-width:1100px){.feats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:480px){.feat{padding:12px}.feat small{font-size:12px}}
+.pmini{display:flex;align-items:center;gap:12px;margin:16px 0 4px;padding:14px 18px;border-radius:16px;background:linear-gradient(120deg,#fff7e0,#fff1c9);border:1px solid #f5dc9d;color:#7a5208;text-decoration:none;transition:.15s}
+.pmini:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(245,180,40,.2)}
+.pmini>span:nth-child(2){flex:1;min-width:0}.pmini b{display:block;font-size:15px}.pmini small{display:block;opacity:.8}
+.pmini .go{display:flex;align-items:center;gap:4px;font-weight:700;white-space:nowrap}
+:root[data-theme=dark] .pmini{background:#2a2108;border-color:#4a3a10;color:#facc15}
+@media(max-width:480px){.pmini .go{display:none}}
