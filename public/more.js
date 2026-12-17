@@ -107,16 +107,16 @@ async function home() {
     app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span>
         <h1>Xush kelibsiz, ${esc(me.username)}!</h1><p>Barcha materiallar siz uchun ochiq. Qayerdan davom etamiz?</p>
         <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing yozish</a></div></section>
-      <div id="resume"></div><div id="mystats"></div><div id="refbox"></div>${featuresGrid()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
-    resumeBlock(); myStats(); referralBlock($('#refbox'));
+      <div id="resume"></div><div id="dash"></div><div id="mystats"></div><div id="feats"></div><div id="refbox"></div><div id="recent"></div>${idp}`;
+    resumeBlock(); dashboard(); myStats(); referralBlock($('#refbox'));
     return;
   }
   if (me) {
     // Kirgan, lekin Premium emas: avval shaxsiy panel, taklif pastda ixcham
     app.innerHTML = `<section class="welcome"><h1>Salom, ${esc(me.username)}!</h1><p>Bugun nima bilan shug'ullanamiz?</p>
         <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/mock">${ic('target', 16)} Mock exam</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing</a></div></section>
-      <div id="resume"></div><div id="mystats"></div>${featuresGrid()}${premiumMini()}<div id="refbox"></div><h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
-    resumeBlock(); myStats(); referralBlock($('#refbox'));
+      <div id="resume"></div><div id="dash"></div><div id="mystats"></div><div id="feats"></div>${premiumMini()}<div id="refbox"></div><div id="recent"></div>${idp}`;
+    resumeBlock(); dashboard(); myStats(); referralBlock($('#refbox'));
     return;
   }
   // Kirmagan mehmon: birinchi ekranda taklif

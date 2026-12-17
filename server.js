@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS partners(user_id INTEGER PRIMARY KEY REFERENCES users
 `);
 try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); } catch {}
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
-for (const col of ['last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
+for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
 db.exec(`CREATE TABLE IF NOT EXISTS fixed(user_id INTEGER, quiz_id INTEGER, idx INTEGER, created INTEGER, PRIMARY KEY(user_id, quiz_id, idx));
 CREATE TABLE IF NOT EXISTS mocks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, listening_id INTEGER, reading_id INTEGER, writing_id INTEGER, premium INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS mock_runs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mock_id INTEGER NOT NULL, l INTEGER, r INTEGER, w INTEGER, created INTEGER);`);
@@ -203,7 +203,7 @@ function readJson(req) {
 const cookie = (req) => (req.headers.cookie || '').match(/(?:^|; )sid=([a-f0-9]+)/)?.[1];
 function currentUser(req) {
   const t = cookie(req);
-  const u = t ? q('SELECT u.id,u.username,u.tg_name,u.is_admin,u.premium_until FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(t, Date.now()) : undefined;
+  const u = t ? q('SELECT u.id,u.username,u.tg_name,u.is_admin,u.premium_until,u.goal,u.exam_date FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(t, Date.now()) : undefined;
   if (u) q('UPDATE users SET last_seen=? WHERE id=? AND (last_seen IS NULL OR last_seen<?)').run(Date.now(), u.id, Date.now() - 3600000);
   return u;
 }
@@ -587,7 +587,7 @@ async function api(req, res, url) {
 
   switch (route) {
     case 'GET /api/me':
-      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), ...streakOf(user.id) } : null });
+      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, ...streakOf(user.id) } : null });
     case 'POST /api/register': {
       rateLimit(req);
       const b = await readJson(req);
@@ -958,6 +958,33 @@ async function api(req, res, url) {
       admin(); await readJson(req);
       q('DELETE FROM exam_dates WHERE id=?').run(id);
       return send(res, 200, { ok: true });
+    case 'POST /api/profile': {
+      need();
+      const b = await readJson(req);
+      const goal = b.goal == null || b.goal === '' ? null : Number(b.goal);
+      if (goal != null && !(goal >= 4 && goal <= 9 && goal * 2 === Math.round(goal * 2))) fail(400, "Band 4.0 dan 9.0 gacha bo'lsin");
+      const exam = b.exam ? String(b.exam).slice(0, 10) : null;
+      if (exam && !/^\d{4}-\d{2}-\d{2}$/.test(exam)) fail(400, "Sana noto'g'ri");
+      q('UPDATE users SET goal=?, exam_date=? WHERE id=?').run(goal, exam, user.id);
+      return send(res, 200, { ok: true });
+    }
+    case 'GET /api/home': {
+      need();
+      const t0 = Date.parse(tday(Date.now())) - TZ;
+      const done = (sql) => !!q(sql).get(user.id, t0);
+      const today = {
+        quiz: done("SELECT 1 FROM attempts WHERE user_id=? AND created>=? AND skill IN ('reading','listening')"),
+        writing: done("SELECT 1 FROM attempts WHERE user_id=? AND created>=? AND skill='writing'"),
+        fixed: q('SELECT COUNT(*) n FROM fixed WHERE user_id=? AND created>=?').get(user.id, t0).n,
+      };
+      const prem = isPremium(user);
+      const recent = [
+        ...q('SELECT id, skill, title, premium, created FROM quizzes WHERE hidden=0').all().map((x) => ({ kind: 'quiz', id: x.id, title: x.title, skill: x.skill, created: x.created || 0, locked: !!x.premium && !prem })),
+        ...q('SELECT id, title, premium, created FROM tests WHERE hidden=0').all().map((x) => ({ kind: 'test', id: x.id, title: x.title, skill: 'writing', created: x.created || 0, locked: !!x.premium && !prem })),
+        ...q('SELECT id, section, title, created FROM materials').all().map((x) => ({ kind: 'material', id: x.id, title: x.title, section: x.section, created: x.created || 0, locked: !prem && !OPEN.includes(x.section) })),
+      ].sort((a, b) => b.created - a.created).slice(0, 6);
+      return send(res, 200, { today, mistakes: mistakesOf(user.id).length, recent });
+    }
     case 'GET /api/mistakes':
       need();
       return send(res, 200, mistakesOf(user.id));

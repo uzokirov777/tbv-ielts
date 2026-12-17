@@ -298,3 +298,66 @@ async function adminMocks(box) {
   };
   $$('[data-mdel]').forEach((b) => (b.onclick = async () => { if ((await ask("Mock o'chirilsinmi? O'quvchilarning natijalari saqlanib qoladi."))) { await api(`admin/mocks/${b.dataset.mdel}/delete`, {}); adminMocks(box); } }));
 }
+
+// ---------- Bosh sahifa paneli: bugungi reja, maqsad, yangi qo'shilganlar ----------
+const BANDS = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5];
+const daysTo = (d) => Math.ceil((Date.parse(d + 'T00:00:00+05:00') - Date.now()) / 864e5);
+const SKILL_COLOR = { listening: '#0ea5e9', reading: '#10b981', writing: '#f59e0b', speaking: '#8b5cf6' };
+const tabOfSection = (sec) => Object.entries(TAB_SECTION).find(([, v]) => v === sec)?.[0] || sec;
+
+async function dashboard() {
+  const box = $('#dash');
+  if (!box || !me) return;
+  const [h, attempts] = await Promise.all([api('home'), api('attempts')]);
+  if (!box.isConnected) return;
+  const done = attempts.filter((a) => a.status === 'done' && a.band != null);
+  const current = done.length ? ieltsRoundC(done.slice(0, 5).reduce((n, a) => n + a.band, 0) / Math.min(done.length, 5)) : null;
+
+  // Bugungi reja
+  const tasks = [
+    [h.today.quiz, 'practice', 'Bitta Reading yoki Listening test ishlang', '#/practice/cd-tests'],
+    [h.today.writing, 'writing', "Writing'dan bitta Task yozing", '#/practice/writing-questions'],
+  ];
+  if (h.mistakes || h.today.fixed) tasks.push([h.today.fixed > 0, 'notebook', `Xatolar daftaridan bitta savolni tuzating${h.mistakes ? ` (${h.mistakes} ta bor)` : ''}`, '#/mistakes/practice']);
+  const nDone = tasks.filter((t) => t[0]).length, all = nDone === tasks.length;
+  const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><h3>${all ? '🎉 Bugungi reja bajarildi!' : 'Bugungi reja'}</h3><span class="pring" style="--p:${(nDone / tasks.length) * 100}"><b>${nDone}/${tasks.length}</b></span></div>
+    ${tasks.map(([ok, i, t, href]) => `<a class="task${ok ? ' ok' : ''}" href="${href}"><span class="chk">${ok ? ic('check', 14) : ''}</span>${ic(i, 16)}<span>${t}</span>${ok ? '' : ic('arrow', 14)}</a>`).join('')}
+    <p class="mute small" style="margin:8px 0 0">${all ? "Ertaga yangi reja chiqadi. Streak'ingiz davom etmoqda 🔥" : "Reja har kuni yangilanadi. Bitta test ham streak'ni saqlaydi."}</p></div>`;
+
+  // Maqsad va imtihon sanasi
+  let goal;
+  if (me.goal) {
+    const left = me.exam ? daysTo(me.exam) : null, pct = current ? Math.min(100, Math.round((current / me.goal) * 100)) : 0;
+    goal = `<div class="panel goal"><div class="row"><h3>Maqsadim</h3><button class="link small" id="editGoal">O'zgartirish</button></div>
+      <div class="gnums"><div><b>${me.goal.toFixed(1)}</b><small>maqsad band</small></div><div><b>${current != null ? current.toFixed(1) : '—'}</b><small>hozirgi daraja</small></div>
+        <div><b>${left == null ? '—' : left > 0 ? left : left === 0 ? 'Bugun' : '✓'}</b><small>${left == null ? 'imtihon sanasi yo\'q' : left > 0 ? 'kun qoldi' : left === 0 ? 'imtihon kuni!' : 'imtihon o\'tdi'}</small></div></div>
+      <div class="gbar"><i style="width:${pct}%"></i></div>
+      <p class="mute small" style="margin:8px 0 0">${current == null ? "Hozirgi darajani bilish uchun bitta test ishlang." : current >= me.goal ? "Maqsadga yetdingiz! Natijani mustahkamlang yoki maqsadni oshiring 💪" : `Maqsadgacha ${(me.goal - current).toFixed(1)} band. Xatolar daftari va zaif savol turlariga e'tibor bering.`}
+      ${!me.exam || left < 0 ? ` <a href="#/idp">IELTS imtihon sanalarini ko'rish →</a>` : ''}</p></div>`;
+  } else {
+    goal = `<form class="panel goal" id="goalForm"><h3>Maqsadingizni belgilang</h3><p class="mute small">Platforma sizga mos reja va sanoq ko'rsatadi.</p>
+      <label>Maqsad band</label><div class="bandpick">${BANDS.map((b) => `<label><input type="radio" name="goal" value="${b}"${b === 6.5 ? ' checked' : ''}><span>${b.toFixed(1)}</span></label>`).join('')}</div>
+      <label>Imtihon sanasi <span class="mute">(ixtiyoriy)</span></label><input type="date" name="exam" min="${new Date().toISOString().slice(0, 10)}">
+      <button class="primary wide">Saqlash</button><div class="err"></div></form>`;
+  }
+
+  // Yangi qo'shilganlar
+  const link = (r) => r.locked ? '#/practice/premium' : r.kind === 'quiz' ? '#/quiz/' + r.id : r.kind === 'test' ? '#/test/' + r.id : '#/practice/' + tabOfSection(r.section);
+  const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}">
+      <span class="dot" style="background:${SKILL_COLOR[r.skill] || 'var(--accent)'}"></span><span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || r.skill}${r.created ? ' · ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
+      ${r.locked ? `<span class="badge gold">${ic('premium', 11)} Premium</span>` : ic('arrow', 15)}</a>`).join('')}</div>` : '';
+
+  box.innerHTML = `<div class="dash2">${plan}${goal}</div>`;
+  const feats = $('#feats'); if (feats && done.length < 3) feats.innerHTML = featuresGrid();
+  const rbox = $('#recent'); if (rbox) rbox.innerHTML = recent;
+
+  const gf = $('#goalForm');
+  if (gf) gf.onsubmit = async (e) => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(gf));
+    try { await api('profile', d); await refreshMe(); dashboard(); } catch (x) { gf.querySelector('.err').textContent = x.message; }
+  };
+  const eg = $('#editGoal');
+  if (eg) eg.onclick = async () => { me.goal = null; await dashboard(); const f = $('#goalForm'); if (f) { const cur = await api('me'); f.querySelector(`[value="${cur.user.goal}"]`)?.click(); if (cur.user.exam) f.exam.value = cur.user.exam; } };
+}
+const ieltsRoundC = (x) => Math.round(x * 2) / 2;
