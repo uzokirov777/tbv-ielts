@@ -708,3 +708,9 @@ h1,h2,.greet h1{color:#3a1764}
 .chart .gl{stroke:#efe6f7}
 :root[data-theme=dark] .chart .gl{stroke:var(--line)}
 input[type=radio],input[type=checkbox],progress{accent-color:#552583}:root[data-theme=dark] input[type=radio],:root[data-theme=dark] input[type=checkbox]{accent-color:#fdb927}
+aside nav a{white-space:nowrap}
+aside nav a.soon{opacity:1;color:rgba(255,248,230,.58)}
+aside nav a.soon svg{opacity:.7}
+aside nav a.soon::after{width:auto;height:auto;background:none;content:'tez orada';font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:rgba(253,185,39,.75);border:1px solid rgba(253,185,39,.35);border-radius:6px;padding:1px 5px}
+aside .navlabel{color:rgba(253,185,39,.8)}
+aside nav a.soon::after{content:'';width:6px;height:6px;padding:0;border:0;border-radius:50%;background:rgba(253,185,39,.7)}
