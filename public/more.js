@@ -41,7 +41,14 @@ const TAB_DESC = { 'cd-tests': '400+ CDI formatidagi test: haqiqiy imtihon forma
   books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Real imtihon savollari. Yozing, AI tekshiradi va izoh beradi", shadowing: 'Shadowing marafoni: talaffuz va intonatsiya · 30 kun',
   articles: '42-Day Article Challenge: New Scientist maqolalari, har kuni 1 ta', 'stop-repeat-write': 'Listening Challenge: Stop – Repeat – Write · 27 kun', bonus: "Qo'shimcha materiallar" };
 const empty = (icon, title, text) => `<div class="empty"><span class="tile sm">${ic(icon, 18)}</span><b>${title}</b><span>${text}</span></div>`;
-const PRICE = '49 000';
+// Tariflar serverdan keladi (/api/me → plans): [{d: kun (0 = doimiy), p: so'm}]
+window.PLANS = [{ d: 0, p: 49000 }];
+const som = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
+const planName = (d) => !d ? 'Doimiy' : d % 30 === 0 ? `${d / 30} oy` : `${d} kun`;
+const priceLine = () => PLANS.length === 1 ? `${planName(PLANS[0].d)} — ${som(PLANS[0].p)} so'm` : `${som(Math.min(...PLANS.map((x) => x.p)))} so'mdan`;
+const planSub = () => PLANS.every((x) => !x.d) ? "Bir marta to'lov · doimiy foydalanish" : `${PLANS.map((x) => planName(x.d)).join(' / ')} obuna · barcha materiallar`;
+const daysLeft = (until) => Math.max(0, Math.ceil((until - Date.now()) / 864e5));
+const untilText = (until) => until > 4e12 ? 'doimiy' : new Date(until).toLocaleDateString('uz-UZ') + ' gacha';
 const CONTACT = 'https://t.me/murojaat_u';
 const REVIEWS = 'https://t.me/topic_based_vocabulary/2488';
 const PERKS = [
@@ -53,7 +60,7 @@ const PERKS = [
   ['free-articles', '42-Day Article Challenge', 'New Scientist maqolalari · har kuni 1 ta'],
   ['speaking', 'Shadowing marafoni', 'Talaffuz va intonatsiya · 30 kun'],
 ];
-const premiumBanner = () => `<a class="pbanner" href="#/practice/premium"><span><span class="badge gold">${ic('premium', 12)} PREMIUM</span><b>Barcha materiallar: ${PRICE} so'm</b><small>Bir marta to'lov · doimiy foydalanish</small></span><span class="btn">Batafsil ${ic('arrow', 16)}</span></a>`;
+const premiumBanner = () => `<a class="pbanner" href="#/practice/premium"><span><span class="badge gold">${ic('premium', 12)} PREMIUM</span><b>Barcha materiallar: ${priceLine()}</b><small>${planSub()}</small></span><span class="btn">Batafsil ${ic('arrow', 16)}</span></a>`;
 const skillTabs = () => '';
 const tabHero = (k, extra = '') => { const t = TABS.find((x) => x[0] === k); return `<div class="hero hero-sm"><span class="tile">${ic(t[2], 26)}</span><div><h1>${SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1]}</h1><p>${TAB_DESC[k]}</p>${extra}</div></div>`; };
 async function materialsBlock(section) {
@@ -97,7 +104,7 @@ const FEATURES = [
   ['idp', "IELTS ro'yxatdan o'tish", "IDP imtihon sanalari va British Council — bir joyda", '#/idp'],
   ['send', 'Telegram bot', "Natijalar, eslatmalar va kunlik ibora — @tb_vbot", 'https://t.me/tb_vbot'],
 ];
-const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>TBV Premium · 49 000 so'm</b><small>Barcha materiallar · bir marta to'lov, doimiy foydalanish</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>`;
+const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>TBV Premium · ${priceLine()}</b><small>${planSub()}</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>`;
 const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) => (h.includes('writing') && !window.AI ? [i, 'Writing mashqi', "Real exam savollari, taymer va so'z hisoblagich. AI tekshiruv tez orada", h] : [i, t, d, h])).map(([i, t, d, h]) =>
   `<a class="feat" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
 
@@ -106,7 +113,9 @@ async function home() {
   if (me) {
     // Kirgan o'quvchi: qisqa salom, keyin reja va maqsad
     const greet = `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="badge gold">${ic('premium', 12)} Premium</span>` : ''}</div>`;
-    app.innerHTML = `${greet}<div id="dash"></div><div id="resume"></div><div id="feats"></div>${me.premium ? '' : premiumMini()}<div id="refbox"></div><div id="recent"></div>${idp}`;
+    const dl = me.premium && !me.admin && me.until < 4e12 ? daysLeft(me.until) : 99;
+    const expBox = dl <= 7 ? `<a class="expwarn" href="#/practice/premium">${ic('clock', 18)}<span><b>Premium ${dl ? `${dl} kundan keyin tugaydi` : 'bugun tugaydi'}</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} · uzaytirsangiz, yangi muddat ustiga qo'shiladi</small></span><span class="go">Uzaytirish ${ic('arrow', 15)}</span></a>` : '';
+    app.innerHTML = `${greet}${expBox}<div id="dash"></div><div id="resume"></div><div id="feats"></div>${me.premium ? '' : premiumMini()}<div id="refbox"></div><div id="recent"></div>${idp}`;
     dashboard(); resumeBlock(); referralBlock($('#refbox'));
     return;
   }

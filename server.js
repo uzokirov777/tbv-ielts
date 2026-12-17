@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS partners(user_id INTEGER PRIMARY KEY REFERENCES users
 `);
 try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); } catch {}
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
+db.exec('CREATE TABLE IF NOT EXISTS prem_notes(user_id INTEGER, until INTEGER, kind INTEGER, PRIMARY KEY(user_id, until, kind))');
 for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
 db.exec(`CREATE TABLE IF NOT EXISTS fixed(user_id INTEGER, quiz_id INTEGER, idx INTEGER, created INTEGER, PRIMARY KEY(user_id, quiz_id, idx));
 CREATE TABLE IF NOT EXISTS mocks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, listening_id INTEGER, reading_id INTEGER, writing_id INTEGER, premium INTEGER DEFAULT 0, created INTEGER);
@@ -73,8 +74,24 @@ function tgUser(tg) {
 }
 db.exec(`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, file TEXT NOT NULL, status TEXT DEFAULT 'pending', note TEXT, created INTEGER, decided INTEGER);`);
+for (const col of ['plan_days INTEGER', 'amount INTEGER']) { try { db.exec('ALTER TABLE payments ADD COLUMN ' + col); } catch {} }
 const getSetting = (k) => q('SELECT value FROM settings WHERE key=?').get(k)?.value || '';
 const PRICE_SUM = 49000;
+const FOREVER = 4102444800000; // "doimiy" = 2100 yilgacha
+// Tariflar: [{d: kunlar (0 = doimiy), p: narx so'mda}] — admin To'lovlar bo'limida o'zgartiradi
+function plans() {
+  try { const v = JSON.parse(getSetting('plans')); if (Array.isArray(v) && v.length) return v; } catch {}
+  return [{ d: 0, p: PRICE_SUM }]; // admin tarif belgilamaguncha: hozirgi doimiy taklif
+}
+const planName = (d) => !d ? 'Doimiy' : d % 30 === 0 ? `${d / 30} oylik` : `${d} kunlik`;
+const fmtDate = (ms) => { const d = new Date(ms + 5 * 3600000); return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`; };
+// Premiumni uzaytirish: amaldagi muddat tugamagan bo'lsa, ustiga qo'shiladi
+function extendPremium(uid, days) {
+  const u = q('SELECT premium_until FROM users WHERE id=?').get(uid);
+  const until = !days ? FOREVER : Math.max(u?.premium_until || 0, Date.now()) + days * 864e5;
+  q('UPDATE users SET premium_until=? WHERE id=?').run(Math.min(until, FOREVER), uid);
+  return Math.min(until, FOREVER);
+}
 // Telegram bot orqali xabar (xatolar saytni to'xtatmaydi)
 async function botSend(chatId, text, photoFile, markup) {
   if (!BOT_TOKEN || !chatId) return;
@@ -98,8 +115,8 @@ function decidePayment(id, approve, note) {
   if (p.status !== 'pending') return "Bu to'lov allaqachon ko'rib chiqilgan";
   if (approve) {
     q("UPDATE payments SET status='approved', decided=? WHERE id=?").run(Date.now(), id);
-    q('UPDATE users SET premium_until=? WHERE id=?').run(4102444800000, p.user_id);
-    botSend(tgIdOf(p.username), "✅ To'lovingiz tasdiqlandi! TBV Premium doimiy yoqildi. Barcha materiallar siz uchun ochiq.", null, openBtn('Platformani ochish', '#/'));
+    const until = extendPremium(p.user_id, p.plan_days ?? 0);
+    botSend(tgIdOf(p.username), `✅ To'lovingiz tasdiqlandi! TBV Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
   } else {
     note = note || "Chek tasdiqlanmadi";
     q("UPDATE payments SET status='rejected', note=?, decided=? WHERE id=?").run(note, Date.now(), id);
@@ -403,7 +420,7 @@ async function onUpdate(u) {
     const me = q('SELECT * FROM users WHERE username=?').get('tg_' + m.from.id);
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
     const needAcc = () => reply("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
-    if (cmd === '/premium') return reply(`⭐ TBV Premium — ${PRICE_SUM.toLocaleString('ru-RU')} so'm, bir marta to'lov, doimiy foydalanish.\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
+    if (cmd === '/premium') return reply(`⭐ TBV Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
     if (cmd === '/natijalarim') {
       if (!me) return needAcc();
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
@@ -627,6 +644,15 @@ setInterval(() => {
     }
     pumpQueue();
   });
+  // Premium muddati: 3 kun qolganda va tugagan kuni eslatma (har muddat uchun bir marta)
+  if (hour >= 11 && hour < 21) {
+    const now = Date.now(), note = (r, kind) => q('INSERT OR IGNORE INTO prem_notes VALUES(?,?,?)').run(r.id, r.premium_until, kind).changes;
+    for (const r of q('SELECT id, username, premium_until FROM users WHERE is_admin=0 AND premium_until>? AND premium_until<?').all(now, now + 3 * 864e5))
+      if (note(r, 3)) sendQueue.push([tgIdOf(r.username), `⏳ TBV Premium muddatingiz ${fmtDate(r.premium_until)} kuni tugaydi.\nUzaytirsangiz, yangi muddat hozirgisining ustiga qo'shiladi — bir kun ham yo'qolmaydi.`, openBtn('Uzaytirish', '#/practice/premium')]);
+    for (const r of q('SELECT id, username, premium_until FROM users WHERE is_admin=0 AND premium_until>0 AND premium_until<=? AND premium_until>?').all(now, now - 7 * 864e5))
+      if (note(r, 0)) sendQueue.push([tgIdOf(r.username), `🔒 TBV Premium muddatingiz tugadi. Premium materiallar yopildi, natijalaringiz va streak saqlanib qoladi.\nDavom ettirish uchun obunani yangilang 👇`, openBtn('Premiumni yangilash', '#/practice/premium')]);
+    pumpQueue();
+  }
   const dow = new Date(Date.now() + TZ).getUTCDay();
   if (dow === 1 && hour === 10) once('weekly_sent', () => { postWeeklyWinners(); });
 }, 60000).unref();
@@ -656,7 +682,7 @@ async function api(req, res, url) {
 
   switch (route) {
     case 'GET /api/me':
-      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY,
+      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, plans: plans(),
         counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...(q('SELECT COUNT(*) n FROM colloc').get().n ? { collocations: q('SELECT COUNT(*) n FROM colloc').get().n } : {}) },
         user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, ...streakOf(user.id), time: timeOf(user.id) } : null });
     case 'POST /api/register': {
@@ -804,11 +830,12 @@ async function api(req, res, url) {
       return send(res, 200, { ok: true });
     }
     case 'GET /api/pay-info':
-      return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: PRICE_SUM,
-        mine: user ? q('SELECT id,status,note,created FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 1').get(user.id) || null : null });
+      return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: plans()[0].p, plans: plans(),
+        mine: user ? q('SELECT id,status,note,created,plan_days,amount FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 1').get(user.id) || null : null });
     case 'POST /api/payments': {
       need();
-      if (isPremium(user)) fail(400, 'Sizda Premium allaqachon bor');
+      if (user.is_admin || user.premium_until >= FOREVER) fail(400, 'Sizda doimiy Premium bor');
+      const plan = plans().find((x) => x.d === Number(url.searchParams.get('plan'))) || fail(400, 'Tarifni tanlang');
       if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(user.id)) fail(400, 'Chekingiz tekshirilmoqda, biroz kuting');
       if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
       const ext = { png: '.png', jpg: '.jpg', jpeg: '.jpg', webp: '.webp', pdf: '.pdf' }[String(url.searchParams.get('ext')).toLowerCase()];
@@ -821,16 +848,16 @@ async function api(req, res, url) {
           for await (const chunk of source) { if ((size += chunk.length) > 8e6) fail(413, 'Fayl 8 MB dan katta'); yield chunk; }
         }, fs.createWriteStream(full));
       } catch (e) { fs.rmSync(full, { force: true }); throw e; }
-      const pid = Number(q('INSERT INTO payments(user_id,file,created) VALUES(?,?,?)').run(user.id, file, Date.now()).lastInsertRowid);
+      const pid = Number(q('INSERT INTO payments(user_id,file,created,plan_days,amount) VALUES(?,?,?,?,?)').run(user.id, file, Date.now(), plan.d, plan.p).lastInsertRowid);
       const who = user.tg_name || user.username;
       for (const a of q("SELECT username FROM users WHERE is_admin=1").all())
-        botSend(tgIdOf(a.username), `💳 Yangi to'lov cheki #${pid}\nFoydalanuvchi: ${who}\nSumma: ${PRICE_SUM.toLocaleString('ru-RU')} so'm`, ext === '.pdf' ? null : full,
+        botSend(tgIdOf(a.username), `💳 Yangi to'lov cheki #${pid}\nFoydalanuvchi: ${who}\nTarif: ${planName(plan.d)}\nSumma: ${plan.p.toLocaleString('ru-RU')} so'm${user.premium_until > Date.now() ? `\n(Uzaytirish: hozirgi Premium ${fmtDate(user.premium_until)} gacha)` : ''}`, ext === '.pdf' ? null : full,
           { inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: 'pay:ok:' + pid }, { text: '❌ Rad etish', callback_data: 'pay:no:' + pid }]] });
       return send(res, 200, { ok: true });
     }
     case 'GET /api/admin/payments':
       admin();
-      return send(res, 200, q("SELECT p.id,p.status,p.note,p.created,p.file, COALESCE(u.tg_name,u.username) AS who, u.premium_until FROM payments p JOIN users u ON u.id=p.user_id ORDER BY p.status='pending' DESC, p.id DESC LIMIT 200").all());
+      return send(res, 200, q("SELECT p.id,p.status,p.note,p.created,p.file,p.plan_days,p.amount,p.user_id, COALESCE(u.tg_name,u.username) AS who, u.premium_until FROM payments p JOIN users u ON u.id=p.user_id ORDER BY p.status='pending' DESC, p.id DESC LIMIT 200").all());
     case 'GET /api/admin/receipt/:id': {
       admin();
       const p = q('SELECT file FROM payments WHERE id=?').get(id) || fail(404, 'Chek topilmadi');
@@ -851,7 +878,13 @@ async function api(req, res, url) {
     case 'POST /api/admin/settings': {
       admin();
       const b = await readJson(req);
-      for (const k of ['card', 'holder']) q('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k, str(b[k], 60));
+      for (const k of ['card', 'holder']) if (k in b) q('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k, str(b[k], 60));
+      if (Array.isArray(b.plans)) {
+        const ps = b.plans.map((x) => ({ d: Math.round(Number(x.d)), p: Math.round(Number(x.p)) })).filter((x) => x.d >= 0 && x.d <= 3650 && x.p >= 1000 && x.p <= 1e8);
+        if (!ps.length) fail(400, 'Kamida bitta tarif kerak (narx 1 000 so\'mdan)');
+        if (new Set(ps.map((x) => x.d)).size !== ps.length) fail(400, 'Bir xil muddatli ikkita tarif bo\'lmasin');
+        q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('plans', JSON.stringify(ps.sort((a, b) => (a.d || 1e9) - (b.d || 1e9))));
+      }
       return send(res, 200, { ok: true });
     }
     case 'POST /api/admin/weekly': {
@@ -882,19 +915,38 @@ async function api(req, res, url) {
         newUsers: q('SELECT COUNT(*) n FROM users WHERE is_admin=0 AND created>?').get(day).n,
         attempts: q('SELECT COUNT(*) n FROM attempts WHERE created>?').get(day).n,
         pending: q("SELECT COUNT(*) n FROM payments WHERE status='pending'").get().n,
+        expiring: q('SELECT COUNT(*) n FROM users WHERE is_admin=0 AND premium_until>? AND premium_until<?').get(Date.now(), Date.now() + 7 * 864e5).n,
       });
     }
     case 'GET /api/admin/users':
       admin();
-      return send(res, 200, q("SELECT id, COALESCE(tg_name, username) AS username, premium_until, (SELECT COUNT(*) FROM users r WHERE r.ref_by=users.id) AS refs FROM users WHERE is_admin=0 ORDER BY id DESC").all());
+      return send(res, 200, q(`SELECT id, COALESCE(tg_name, username) AS username, username AS login, premium_until, created, last_seen,
+        (SELECT COUNT(*) FROM users r WHERE r.ref_by=users.id) AS refs,
+        (SELECT COUNT(*) FROM attempts a WHERE a.user_id=users.id) AS tests,
+        (SELECT COALESCE(SUM(sec),0) FROM study s WHERE s.user_id=users.id) AS sec,
+        (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.user_id=users.id AND p.status='approved') AS paid
+        FROM users WHERE is_admin=0 ORDER BY id DESC`).all());
+    case 'GET /api/admin/users/:id': {
+      admin();
+      const u = q('SELECT id, COALESCE(tg_name, username) AS username, premium_until, created, last_seen, goal, exam_date FROM users WHERE id=?').get(id) || fail(404, 'Foydalanuvchi topilmadi');
+      return send(res, 200, { ...u, payments: q('SELECT id, status, plan_days, amount, created, decided, note FROM payments WHERE user_id=? ORDER BY id DESC').all(id),
+        attempts: q("SELECT snapshot, band, status, created FROM attempts WHERE user_id=? ORDER BY id DESC LIMIT 8").all(id).map((a) => ({ title: (() => { try { return JSON.parse(a.snapshot).title; } catch { return ''; } })(), band: a.band, status: a.status, created: a.created })),
+        time: timeOf(id) });
+    }
     case 'POST /api/admin/users/:id/premium': {
       admin();
-      const days = Number((await readJson(req)).days);
-      if (![0, 30, 90, 365, -1].includes(days)) fail(400, "Noto'g'ri muddat");
-      const u = q('SELECT premium_until FROM users WHERE id=?').get(id) || fail(404, 'Foydalanuvchi topilmadi');
-      const until = days === -1 ? 4102444800000 : days ? Math.max(u.premium_until, Date.now()) + days * 864e5 : 0; // -1 = doimiy (2100 yilgacha)
-      q('UPDATE users SET premium_until=? WHERE id=?').run(until, id);
-      return send(res, 200, { ok: true });
+      const b = await readJson(req), days = Number(b.days);
+      const u = q('SELECT premium_until, username FROM users WHERE id=?').get(id) || fail(404, 'Foydalanuvchi topilmadi');
+      let until;
+      if (b.until) { // aniq sana: YYYY-MM-DD (Toshkent vaqti bilan kun oxirigacha)
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(b.until)) fail(400, "Sana noto'g'ri");
+        until = Date.parse(b.until + 'T23:59:59+05:00');
+        q('UPDATE users SET premium_until=? WHERE id=?').run(until, id);
+      } else if (days === 0) { until = 0; q('UPDATE users SET premium_until=0 WHERE id=?').run(id); }
+      else if ([30, 90, 180, 365, -1].includes(days)) until = extendPremium(id, days === -1 ? 0 : days);
+      else fail(400, "Noto'g'ri muddat");
+      if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ TBV Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
+      return send(res, 200, { ok: true, until });
     }
     case 'GET /api/quizzes':
       return send(res, 200, q('SELECT * FROM quizzes WHERE hidden=0 ORDER BY id').all().map((t) => {

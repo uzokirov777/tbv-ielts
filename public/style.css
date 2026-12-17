@@ -760,3 +760,30 @@ aside nav a.soon::after{content:'';width:6px;height:6px;padding:0;border:0;borde
 .lb-mode{margin:6px 0 10px}
 @media(max-width:700px){.timecard{grid-template-columns:1fr;gap:12px}.tc-bars{justify-content:space-between}.tc-sum{justify-content:space-between}}
 [data-theme=dark] .timecard{background:#24173a;border-color:#3a2a55}[data-theme=dark] .tc-num b,[data-theme=dark] .tc-sum b{color:#f3ecff}[data-theme=dark] .ptime{background:#3a2a55;color:#e5d6ff}
+/* obuna: tariflar, ogohlantirish, a'zolar hisobi */
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px}
+.plan{display:flex;flex-direction:column;gap:2px;border:1.5px solid #e4d9f0;border-radius:14px;padding:12px 14px;cursor:pointer;background:#fffdf8;position:relative}
+.plan input{position:absolute;opacity:0;pointer-events:none}
+.plan b{font-size:15px;color:#2f1252}.plan span{font-size:14px;color:#552583;font-weight:600}.plan em{font-style:normal;font-size:11.5px;color:#8a7f99}
+.plan.on{border-color:#552583;background:#f4ecfb;box-shadow:0 0 0 3px #fdb92744}
+.plan-l{margin-top:4px}
+.expwarn{display:flex;align-items:center;gap:12px;background:#fff6dc;border:1px solid #f3d98a;color:#6b4a00;border-radius:14px;padding:12px 16px;margin:0 0 14px;text-decoration:none}
+.expwarn span{flex:1;display:flex;flex-direction:column}.expwarn small{opacity:.8}.expwarn .go{flex:0;white-space:nowrap;font-weight:700;color:#552583;flex-direction:row;align-items:center;gap:4px}
+.expwarn.off{background:#fbeeee;border-color:#f0c7c7;color:#7a2b2b}
+.renew{margin:14px 0}
+.planset{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:10px}
+.planset label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}
+.ufilters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}.ufilters input{max-width:280px}
+.ufilters .tabs button small{opacity:.65;margin-left:3px}
+.urow{padding:12px 16px}.uhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.uhead>span:first-child{flex:1;min-width:220px}
+.ustats{display:flex;gap:14px;font-size:13px;color:#6b5f7d}.ustats b{color:#2f1252}
+.ugrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:1px solid #eee6f5;margin-top:12px;padding-top:12px}
+.ugrid h4{margin:0 0 8px}.ugrid h4:not(:first-child){margin-top:14px}
+.ubtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.ubtns button{padding:6px 10px;font-size:13px}
+.dangerb{color:#b3261e!important;border-color:#f0c7c7!important}
+.udate{display:flex;gap:6px;margin-bottom:8px}.udate input{max-width:170px}
+.badge.warn{background:#fff1cc;color:#8a5a00}
+@media(max-width:700px){.ugrid{grid-template-columns:1fr}.ustats{width:100%}}
+[data-theme=dark] .plan{background:#24173a;border-color:#3a2a55}[data-theme=dark] .plan b{color:#f3ecff}[data-theme=dark] .plan span{color:#e5d6ff}[data-theme=dark] .plan.on{background:#33224f;border-color:#fdb927}
+[data-theme=dark] .ustats b{color:#f3ecff}
+.ugrid label.small{display:flex;align-items:center;gap:8px;font-weight:500}.ugrid label.small input{width:auto;margin:0}
