@@ -11,10 +11,10 @@ aside{width:248px;flex:none;background:var(--card);border-right:1px solid var(--
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;padding:4px 8px 16px}
 .logo b{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:12px;box-shadow:0 6px 16px rgba(11,132,198,.35)}
 aside nav{display:flex;flex-direction:column;gap:2px;overflow-y:auto}
-aside nav a{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;font-weight:600;font-size:14px;color:var(--mute);transition:background .15s,color .15s}
+aside nav a{display:flex;align-items:center;gap:12px;padding:7px 12px;border-radius:12px;font-weight:600;font-size:14px;color:var(--mute);transition:background .15s,color .15s}
 aside nav a:hover{background:var(--soft);color:var(--text)}
 aside nav a.on{background:var(--soft);color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
-.navlabel{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);opacity:.75;padding:14px 12px 4px}
+.navlabel{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);opacity:.75;padding:10px 12px 3px}
 .foot{margin-top:auto;display:flex;gap:8px;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
 .account{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 .account .btn{width:100%}
@@ -437,3 +437,4 @@ html.tg-main #submit{display:none}
 .pmini .go{display:flex;align-items:center;gap:4px;font-weight:700;white-space:nowrap}
 :root[data-theme=dark] .pmini{background:#2a2108;border-color:#4a3a10;color:#facc15}
 @media(max-width:480px){.pmini .go{display:none}}
+aside nav{gap:1px}

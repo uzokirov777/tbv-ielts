@@ -575,9 +575,7 @@ async function route() {
   const inMat = MATERIAL_TABS.includes(nav) || nav === 'materials';
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = inMat ? 'materials' : meNav ? 'me' : nav === 'writing-questions' ? 'cd-tests' : nav;
-  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'me') || (inMat && x.dataset.nav === 'materials' && nav === 'materials')));
-  document.getElementById('subnav')?.classList.toggle('open', inMat);
-  document.querySelector('.has-sub')?.classList.toggle('open', inMat);
+  document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
