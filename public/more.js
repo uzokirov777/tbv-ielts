@@ -85,6 +85,20 @@ function materialsPage() {
   app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('reading', 24)}</span><div><h1>Materiallar</h1><p>TBV Premium materiallari</p></div></div>${sectionCards(MATERIAL_TABS)}`;
 }
 
+// Bosh sahifa: platformadagi ishlab turgan imkoniyatlar
+const FEATURES = [
+  ['practice', 'CD IELTS testlar', "Haqiqiy kompyuter formatida Reading va Listening: taymer, highlight, savol navigatori", '#/practice/cd-tests'],
+  ['writing', 'Writing + AI tekshiruv', "Real exam savollari. AI 4 mezon bo'yicha band va izoh beradi", '#/practice/writing-questions'],
+  ['target', 'Mock exam', "Listening → Reading → Writing ketma-ket, umumiy band va natija rasmi", '#/mock'],
+  ['notebook', 'Xatolar daftari', "Xato qilgan savollar avtomatik yig'iladi — qayta ishlab, o'chirasiz", '#/mistakes'],
+  ['progress', 'Shaxsiy tahlil', "Band o'sish grafigi va savol turlari bo'yicha kuchli/zaif tomonlar", '#/progress'],
+  ['trophy', 'Streak va reyting', "Har kunlik mashq seriyasi va haftalik g'oliblar ro'yxati", '#/leaderboard'],
+  ['idp', "IELTS ro'yxatdan o'tish", "IDP imtihon sanalari va British Council — bir joyda", '#/idp'],
+  ['send', 'Telegram bot', "Natijalar, eslatmalar va kunlik ibora — @tb_vbot", 'https://t.me/tb_vbot'],
+];
+const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) => (h.includes('writing') && !window.AI ? [i, 'Writing mashqi', "Real exam savollari, taymer va so'z hisoblagich. AI tekshiruv tez orada", h] : [i, t, d, h])).map(([i, t, d, h]) =>
+  `<a class="feat" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
+
 async function home() {
   const idp = `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
   if (me?.premium) {
@@ -92,7 +106,7 @@ async function home() {
     app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span>
         <h1>Xush kelibsiz, ${esc(me.username)}!</h1><p>Barcha materiallar siz uchun ochiq. Qayerdan davom etamiz?</p>
         <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing yozish</a></div></section>
-      <div id="resume"></div><div id="mystats"></div><div id="refbox"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+      <div id="resume"></div><div id="mystats"></div><div id="refbox"></div>${featuresGrid()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
     resumeBlock(); myStats(); referralBlock($('#refbox'));
     return;
   }
@@ -100,12 +114,12 @@ async function home() {
     // Kirgan, lekin Premium emas: avval shaxsiy panel, taklif pastda ixcham
     app.innerHTML = `<section class="welcome"><h1>Salom, ${esc(me.username)}!</h1><p>Bugun nima bilan shug'ullanamiz?</p>
         <div class="cta"><a class="btn primary lg" href="#/practice/cd-tests">Test ishlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/mock">${ic('target', 16)} Mock exam</a><a class="btn lg" href="#/practice/writing-questions">${ic('writing', 16)} Writing</a></div></section>
-      <div id="resume"></div><div id="mystats"></div>${premiumBanner()}<div id="refbox"></div><h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+      <div id="resume"></div><div id="mystats"></div>${featuresGrid()}${premiumBanner()}<div id="refbox"></div><h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
     resumeBlock(); myStats(); referralBlock($('#refbox'));
     return;
   }
   // Kirmagan mehmon: birinchi ekranda taklif
-  app.innerHTML = `${offerHTML()}<h2 class="sec">Bo'limlar</h2>${sectionCards()}${idp}`;
+  app.innerHTML = `${offerHTML()}${featuresGrid()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
   payBox();
 }
 async function referralBlock(box) {

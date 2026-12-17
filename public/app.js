@@ -71,7 +71,7 @@ async function api(url, body) {
 
 async function refreshMe() {
   const r = await api('me');
-  me = r.user; window.BOT = r.bot;
+  me = r.user; window.BOT = r.bot; window.AI = r.ai;
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
