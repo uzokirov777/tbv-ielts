@@ -538,3 +538,36 @@ a.link,.link{color:var(--accent)}
 .sections>*:nth-child(5n+4) .tile{background:linear-gradient(135deg,#c9573a,#e07a5c)}
 .sections>*:nth-child(5n+5) .tile{background:linear-gradient(135deg,#7b4f7d,#a06aa1)}
 button.d.on:hover{background:var(--sun);border-color:var(--sun);color:#2a2333}
+/* ===== D · Kechki choy: to'q binafsha menyu, xantal tugmalar (professional) ===== */
+:root{--plum:#2e2740;--plum2:#3a3150}
+aside{background:var(--plum);border-right:0;color:#f3ece3}
+aside .logo{color:#fffdf8}
+aside .logo img{box-shadow:0 0 0 2px rgba(238,176,76,.55)}
+aside nav a{color:rgba(243,236,227,.68)}
+aside nav a:hover{background:rgba(255,255,255,.06);color:#fffdf8}
+aside nav a.on{background:rgba(238,176,76,.14);color:#f4c56a;box-shadow:inset 3px 0 0 #eeb04c}
+aside .navlabel{color:rgba(243,236,227,.38)}
+aside nav a.soon{opacity:.38}
+aside nav a.soon::after{background:rgba(255,255,255,.25)}
+aside .nav-bottom{border-top-color:rgba(255,255,255,.1)}
+aside nav a.nav-premium{background:#eeb04c;color:var(--plum);border:0;font-weight:700}
+aside nav a.nav-premium:hover{background:#f4c56a;color:var(--plum)}
+aside .foot{border-top-color:rgba(255,255,255,.1)}
+aside .account,aside .account b{color:#fffdf8}
+aside .account .link{color:rgba(243,236,227,.7)}
+aside #theme{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);color:#f3ece3}
+aside .btn.primary{background:#eeb04c;color:var(--plum)}
+.primary,.btn.primary{background:#eeb04c;color:var(--plum);border-color:transparent;box-shadow:0 4px 14px rgba(238,176,76,.35)}
+.primary:hover,.btn.primary:hover{background:#f4c56a}
+.welcome{background:var(--plum);color:#fffdf8}
+.welcome p{color:rgba(243,236,227,.75)}
+.welcome::after{color:rgba(238,176,76,.55)}
+.welcome .btn.primary{background:#eeb04c;color:var(--plum)}
+.welcome .btn:not(.primary){background:rgba(255,255,255,.08);color:#fffdf8;border-color:rgba(255,255,255,.18)}
+.banner{background:linear-gradient(135deg,var(--plum),#4b4f8e)}
+.price{background:radial-gradient(circle at 50% 0%,#4a4268,var(--plum) 70%)}
+.pbanner{background:linear-gradient(135deg,var(--plum),#4b4f8e)}
+@media(max-width:820px){aside{background:var(--plum)}}
+:root[data-theme=dark]{--plum:#120f17}
+:root[data-theme=dark] .primary,:root[data-theme=dark] .btn.primary{background:#e0a440;color:#1a1520}
+:root[data-theme=dark] .welcome{background:#2a2333}
