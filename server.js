@@ -86,7 +86,7 @@ function plans() {
   try { const v = JSON.parse(getSetting('plans')); if (Array.isArray(v) && v.length) return v; } catch {}
   return [{ d: 0, p: PRICE_SUM }]; // admin tarif belgilamaguncha: hozirgi doimiy taklif
 }
-const planName = (d) => !d ? 'Doimiy' : d % 30 === 0 ? `${d / 30} oylik` : `${d} kunlik`;
+const planName = (d) => !d ? 'Doimiy' : d === 365 ? '12 oylik' : d % 30 === 0 ? `${d / 30} oylik` : `${d} kunlik`;
 const fmtDate = (ms) => { const d = new Date(ms + 5 * 3600000); return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`; };
 // Premiumni uzaytirish: amaldagi muddat tugamagan bo'lsa, ustiga qo'shiladi
 function extendPremium(uid, days) {

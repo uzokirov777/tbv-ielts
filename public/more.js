@@ -48,7 +48,7 @@ const empty = (icon, title, text) => `<div class="empty"><span class="tile sm">$
 // Tariflar serverdan keladi (/api/me → plans): [{d: kun (0 = doimiy), p: so'm}]
 window.PLANS = [{ d: 0, p: 49000 }];
 const som = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
-const planName = (d) => !d ? 'Doimiy' : d % 30 === 0 ? `${d / 30} oy` : `${d} kun`;
+const planName = (d) => !d ? 'Doimiy' : d === 365 ? '12 oy' : d % 30 === 0 ? `${d / 30} oy` : `${d} kun`;
 const priceShort = () => PLANS.length === 1 ? `${som(PLANS[0].p)} so'm` : `${som(Math.min(...PLANS.map((x) => x.p)))} so'mdan`;
 const priceLine = () => PLANS.length === 1 ? `${planName(PLANS[0].d)} — ${som(PLANS[0].p)} so'm` : `${som(Math.min(...PLANS.map((x) => x.p)))} so'mdan`;
 const planSub = () => PLANS.every((x) => !x.d) ? "Bir marta to'lov · doimiy foydalanish" : `${PLANS.map((x) => planName(x.d)).join(' / ')} obuna · barcha materiallar`;
