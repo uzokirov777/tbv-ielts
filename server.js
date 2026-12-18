@@ -532,6 +532,7 @@ function leaderboard(from, to, limit = 10) {
 // --- saytda o'tkazilgan faol vaqt (soniya, Toshkent kunlari)
 const lastPing = new Map();
 let statsCache = null;
+const importTokens = new Map();
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
   // bir so'rovda 60 soniyadan ko'p emas va oldingi so'rovdan beri o'tgan vaqtdan ko'p emas (aldashning oldini olish)
@@ -1278,6 +1279,25 @@ async function api(req, res, url) {
       q('DELETE FROM testimonials WHERE id=?').run(id);
       return send(res, 200, { ok: true });
     }
+    case 'POST /api/admin/import-token': { // Telegram Web'dan sertifikat rasmlarini import qilish uchun 15 daqiqalik kalit
+      admin(); await readJson(req);
+      const t = crypto.randomBytes(18).toString('hex'); importTokens.set(t, Date.now() + 15 * 60000);
+      return send(res, 200, { token: t });
+    }
+    case 'POST /api/import/timg': { // faqat kalit bilan; natija nomi bo'yicha rasmni biriktiradi
+      const tok = url.searchParams.get('t') || '', exp = importTokens.get(tok);
+      if (!exp || exp < Date.now()) fail(403, "Kalit noto'g'ri yoki muddati o'tgan");
+      const t = q("SELECT id, image FROM testimonials WHERE kind='result' AND name=?").get(str(url.searchParams.get('name'), 80)) || fail(404, 'Natija topilmadi');
+      const chunks = []; let size = 0;
+      for await (const c of req) { if ((size += c.length) > 6e6) fail(413, 'Rasm 6 MB dan katta'); chunks.push(c); }
+      const buf = Buffer.concat(chunks);
+      const ext = buf[0] === 0xff && buf[1] === 0xd8 ? 'jpg' : buf.subarray(0, 4).toString('hex') === '89504e47' ? 'png' : fail(400, 'Faqat JPG yoki PNG');
+      const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
+      fs.writeFileSync(path.join(UPLOADS, file), buf);
+      if (t.image) fs.rmSync(path.join(UPLOADS, t.image), { force: true });
+      q('UPDATE testimonials SET image=? WHERE id=?').run(file, t.id);
+      return send(res, 200, { ok: true });
+    }
     case 'POST /api/admin/timg': { // sertifikat rasmi (JPG/PNG/WEBP, 6 MB gacha)
       admin();
       if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
@@ -1351,6 +1371,10 @@ http.createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
   try {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/api/import/timg') { // faqat Telegram Web'dan, kalit bilan
+      res.setHeader('Access-Control-Allow-Origin', 'https://web.telegram.org'); res.setHeader('Access-Control-Allow-Methods', 'POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    }
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     const au = AUDIO.exec(url.pathname);
     if (au) { if (!currentUser(req)) fail(401, 'Avval tizimga kiring'); return sendFile(req, res, path.join(FILES, au[1]), au[1]); }
