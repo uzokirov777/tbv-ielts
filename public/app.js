@@ -545,7 +545,7 @@ async function adminResults() {
     <h2 class="sec">Qo'shilganlar (${list.length})</h2>
     <div class="ares-list">${list.map((t) => `<div class="panel row">${t.image ? `<img class="athumb" src="/uploads/${esc(t.image)}" alt="">` : `<span class="av">${esc(initials(t.name))}</span>`}
       <span class="grow"><b>${esc(t.name)}</b> ${t.kind === 'result' ? `<span class="badge gold">Band ${fmtB(t.overall)}</span>` : '<span class="badge">Fikr</span>'}<br><span class="mute small">${esc((t.quote || '').slice(0, 110))}</span></span>
-      <button data-tdel="${t.id}">O'chirish</button></div>`).join('') || '<p class="mute">Hali hech narsa qo\'shilmagan.</p>'}</div>`;
+      ${t.kind === 'result' ? `<label class="btn timg">${t.image ? 'Rasmni almashtirish' : 'Rasm qo\'yish'}<input type="file" accept="image/jpeg,image/png,image/webp" data-timg="${t.id}" hidden></label>` : ''}<button data-tdel="${t.id}">O'chirish</button></div>`).join('') || '<p class="mute">Hali hech narsa qo\'shilmagan.</p>'}</div>`;
   const fail = (f, m) => { f.querySelector('.err').textContent = m; };
   $('#resForm').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)), btn = f.querySelector('button'); fail(f, ''); btn.disabled = true;
@@ -561,6 +561,11 @@ async function adminResults() {
     e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)); fail(f, '');
     try { await api('admin/testimonials', { kind: 'review', name: d.name, quote: d.quote }); adminResults(); } catch (x) { fail(f, x.message); }
   };
+  $$('[data-timg]').forEach((inp) => (inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; inp.closest('label').firstChild.textContent = 'Yuklanmoqda…';
+    try { const r = await fetch('/api/admin/timg', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }); const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      await api(`admin/testimonials/${inp.dataset.timg}/image`, { image: j.file }); adminResults(); } catch (x) { alert(x.message); adminResults(); }
+  }));
   $$('[data-tdel]').forEach((b) => (b.onclick = async () => { if (await ask("O'chirilsinmi?")) { await api(`admin/testimonials/${b.dataset.tdel}/delete`, {}); adminResults(); } }));
 }
 

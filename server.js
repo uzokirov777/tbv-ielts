@@ -1263,6 +1263,14 @@ async function api(req, res, url) {
       q('INSERT INTO testimonials(kind,name,overall,bands,quote,image,created) VALUES(?,?,?,?,?,?,?)').run(kind, name, overall, Object.keys(bands).length ? JSON.stringify(bands) : null, quote || null, image, Date.now());
       return send(res, 200, { ok: true });
     }
+    case 'POST /api/admin/testimonials/:id/image': {
+      admin();
+      const b = await readJson(req), t = q('SELECT image FROM testimonials WHERE id=?').get(id) || fail(404, 'Topilmadi');
+      const image = /^[a-f0-9]{24}\.(png|jpg|webp)$/.test(b.image || '') && fs.existsSync(path.join(UPLOADS, b.image)) ? b.image : fail(400, 'Rasm topilmadi');
+      if (t.image) fs.rmSync(path.join(UPLOADS, t.image), { force: true });
+      q('UPDATE testimonials SET image=? WHERE id=?').run(image, id);
+      return send(res, 200, { ok: true });
+    }
     case 'POST /api/admin/testimonials/:id/delete': {
       admin(); await readJson(req);
       const t = q('SELECT image FROM testimonials WHERE id=?').get(id);
