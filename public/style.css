@@ -1019,7 +1019,7 @@ aside nav a.soon::after{content:'';width:6px;height:6px;padding:0;border:0;borde
 .banner2{margin-top:12px}.regcard h3{margin:0 0 6px}
 
 /* Typing trener */
-.ty{max-width:820px;--tyf:18px;--tylh:1.75}.ty[data-size="s"]{--tyf:15px}.ty[data-size="l"]{--tyf:22px}
+.ty{max-width:900px;--tyf:18px;--tylh:1.8;--tylines:8}.ty[data-size="s"]{--tyf:15px}.ty[data-size="l"]{--tyf:22px}
 .ty-modes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 12px}
 .ty-modes button{border:1px solid var(--line,#e6e1f0);background:var(--card,#fff);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;cursor:pointer;color:inherit}
 .ty-modes button.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -1027,7 +1027,8 @@ aside nav a.soon::after{content:'';width:6px;height:6px;padding:0;border:0;borde
 .ty-size button{padding:3px 10px;border:0;background:none;border-radius:999px;font-weight:700;cursor:pointer;color:var(--mute)}
 .ty-size button.on{background:var(--accent);color:#fff}
 .ty-live{display:flex;gap:12px;align-items:baseline;margin-bottom:6px;min-height:34px}.ty-live b{font-size:24px;color:var(--accent)}.ty-live span{color:var(--mute);font-size:14px}
-.ty-box{background:var(--card,#fff);border:1px solid var(--line,#e6e1f0);border-radius:16px;padding:16px 22px;height:calc(var(--tyf)*var(--tylh)*3 + 34px);overflow:hidden;cursor:text;position:relative;outline:none;transition:border-color .15s,box-shadow .15s}
+.ty-box{background:var(--card,#fff);border:1px solid var(--line,#e6e1f0);border-radius:16px;padding:18px 24px;cursor:text;position:relative;outline:none;transition:border-color .15s,box-shadow .15s}
+.ty-view{position:relative;height:calc(var(--tyf)*var(--tylh)*var(--tylines));overflow:hidden}
 .ty-box.focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(85,37,131,.12)}
 .ty-box.blur .ty-text{filter:blur(3px);opacity:.55}.ty-box.blur::after{content:"Yozish uchun bosing";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent);font-size:16px}
 .ty-text{font:500 var(--tyf)/var(--tylh) ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute);overflow-wrap:break-word;transition:filter .15s}
@@ -1040,4 +1041,4 @@ kbd{border:1px solid var(--line,#ddd);border-radius:5px;padding:0 6px;font-size:
 .tychart{display:flex;align-items:flex-end;gap:6px;height:110px;padding:18px 12px 8px;background:var(--card,#fff);border:1px solid var(--line,#e6e1f0);border-radius:14px}
 .tychart span{flex:0 1 36px;background:linear-gradient(var(--accent2,#e9a50f),var(--accent));border-radius:6px 6px 2px 2px;position:relative;min-width:8px}
 .tychart i{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:11px;font-style:normal;color:var(--mute)}
-@media(max-width:640px){.ty-res{grid-template-columns:repeat(2,1fr)}.ty{--tyf:16px}.ty[data-size="l"]{--tyf:19px}}
+@media(max-width:640px){.ty-res{grid-template-columns:repeat(2,1fr)}.ty{--tyf:16px;--tylines:7}.ty[data-size="l"]{--tyf:19px}}
