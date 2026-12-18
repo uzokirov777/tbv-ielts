@@ -56,18 +56,19 @@ async function typingPage() {
   if (!me) return signin();
   let mode = store.get('ty:mode');
   if (!TY_MODES[mode]) mode = 't60';
+  let size = store.get('ty:size'); if (!['s', 'm', 'l'].includes(size)) size = 'm';
   let hist = { best: {}, recent: [], total: 0 };
   try { hist = await api('typing'); } catch {}
   const touch = matchMedia('(pointer:coarse)').matches;
   app.innerHTML = `${practiceTabs('writing')}
     <div class="phero"><span class="tile">${ic('writing', 28)}</span><div><h1>Typing trener</h1><p>Kompyuterdagi IELTS Writing uchun tez va xatosiz yozishni mashq qiling</p></div></div>
     ${touch ? `<div class="panel mute">Bu mashq klaviatura uchun mo'ljallangan. Kompyuterda urinib ko'ring.</div>` : ''}
-    <div class="ty">
-      <div class="ty-modes">${Object.entries(TY_MODES).map(([k, v]) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${v[0]}</button>`).join('')}<span class="grow"></span><span class="mute" id="tybest"></span></div>
+    <div class="ty" id="tyroot" data-size="${size}">
+      <div class="ty-modes">${Object.entries(TY_MODES).map(([k, v]) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${v[0]}</button>`).join('')}<span class="grow"></span><span class="mute" id="tybest"></span><div class="ty-size" title="Harf o'lchami">${[['s', 'A'], ['m', 'A'], ['l', 'A']].map(([k, l], i) => `<button data-sz="${k}" class="${k === size ? 'on' : ''}" style="font-size:${12 + i * 3}px">${l}</button>`).join('')}</div></div>
       <div class="ty-live"><b id="tytime">—</b><span id="tywpm"></span></div>
       <div class="ty-box" id="tybox" tabindex="0"><div class="ty-text" id="tytext"></div></div>
       <textarea id="tyin" class="ty-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Yozing"></textarea>
-      <p class="mute small" id="tyhint">Yozishni boshlash uchun matnni bosing va yozing. <kbd>Esc</kbd> — qaytadan.</p>
+      <p class="mute small" id="tyhint">Matnni bosing va yozishni boshlang, vaqt birinchi harfdan boshlanadi. <kbd>Esc</kbd> — qaytadan.</p>
       <div id="tyres"></div>
       <div id="tyhist"></div>
     </div>`;
@@ -82,7 +83,7 @@ async function typingPage() {
     clearInterval(timer); T = tyText(mode); prev = 0; started = 0; total = 0; wrong = 0; done = false; ta.value = ''; ta.disabled = false;
     textEl.innerHTML = [...T].map((c) => `<span>${c === ' ' ? ' ' : esc(c)}</span>`).join(''); spans = [...textEl.children]; spans[0].className = 'cur';
     textEl.parentNode.scrollTop = 0; $('#tyres').innerHTML = ''; $('#tytime').textContent = TY_MODES[mode][1] === 'time' ? TY_MODES[mode][2] + ' s' : '0 s'; $('#tywpm').textContent = '';
-    $('#tyhint').hidden = false; paintBest(); paintHist(); ta.focus();
+    $('#tyhint').hidden = false; paintBest(); paintHist(); ta.focus(); setFocus(document.activeElement === ta);
   };
   const stats = (sec) => {
     const v = ta.value; let ok = 0; for (let i = 0; i < v.length; i++) if (v[i] === T[i]) ok++;
@@ -117,11 +118,14 @@ async function typingPage() {
     const lo = Math.min(prev, v.length) - 1, hi = Math.max(prev, v.length);
     for (let i = Math.max(0, lo); i <= Math.min(hi, T.length - 1); i++) spans[i].className = i < v.length ? (v[i] === T[i] ? 'ok' : 'bad') : i === v.length ? 'cur' : '';
     prev = v.length;
-    const cur = spans[Math.min(v.length, spans.length - 1)]; if (cur) box.scrollTop = Math.max(0, cur.offsetTop - 62);
+    const cur = spans[Math.min(v.length, spans.length - 1)]; if (cur) box.scrollTop = Math.max(0, cur.offsetTop - 16 - cur.offsetHeight);
     if (TY_MODES[mode][1] === 'words' && v.length >= T.length) finish();
   });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); reset(); } else if (e.key === 'Enter') e.preventDefault(); });
   box.addEventListener('click', () => ta.focus());
+  const setFocus = (f) => { box.classList.toggle('focus', f); box.classList.toggle('blur', !f && !done); };
+  ta.addEventListener('focus', () => setFocus(true)); ta.addEventListener('blur', () => setFocus(false));
+  $$('.ty-size [data-sz]').forEach((b) => (b.onclick = () => { size = b.dataset.sz; store.set('ty:size', size); $('#tyroot').dataset.size = size; $$('.ty-size [data-sz]').forEach((x) => x.classList.toggle('on', x === b)); ta.focus(); const cur = spans[Math.min(ta.value.length, spans.length - 1)]; if (cur) box.scrollTop = Math.max(0, cur.offsetTop - 16 - cur.offsetHeight); }));
   addEventListener('keydown', function esc2(e) { if (!document.getElementById('tyin')) return removeEventListener('keydown', esc2); if (e.key === 'Escape') { e.preventDefault(); reset(); } });
   $$('.ty-modes [data-m]').forEach((b) => (b.onclick = () => { mode = b.dataset.m; store.set('ty:mode', mode); $$('.ty-modes [data-m]').forEach((x) => x.classList.toggle('on', x === b)); reset(); }));
   cleanup = () => clearInterval(timer);
