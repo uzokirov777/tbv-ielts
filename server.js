@@ -126,6 +126,9 @@ function decidePayment(id, approve, note) {
   return null;
 }
 const openBtn = (text, hash) => (process.env.SITE_URL || process.env.RAILWAY_PUBLIC_DOMAIN) ? { inline_keyboard: [[{ text, web_app: { url: (process.env.SITE_URL || 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN) + '/' + hash } }]] } : undefined;
+const SITE_BASE = () => process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
+const menuKb = () => { if (!SITE_BASE()) return undefined; const b = (t, h) => ({ text: t, web_app: { url: SITE_BASE() + '/' + h } });
+  return { inline_keyboard: [[b('🎧 Listening', '#/practice/listening'), b('📖 Reading', '#/practice/reading')], [b('✍️ Writing', '#/practice/writing'), b('🎤 Speaking', '#/practice/speaking')], [b('🎓 TKT exam', '#/tkt')], [b('📚 Full mock — 👑 Premium', '#/mock')], [b("💳 Premium to'lov qilish", '#/practice/premium')]] }; };
 // --- taklif (referral)
 const REF_GOAL = Number(process.env.REF_GOAL || 5);
 // Taklif aksiyasi ("5 ta do'st = bepul Premium") vaqtincha o'chiq. Qayta yoqish: Railway'da REF_REWARD=1
@@ -414,13 +417,14 @@ async function onUpdate(u) {
     if (ref && Number(ref) && !q('SELECT 1 FROM users WHERE username=?').get('tg_' + m.from.id) && q('SELECT 1 FROM users WHERE id=?').get(Number(ref)) && 'tg_' + m.from.id !== q('SELECT username FROM users WHERE id=?').get(Number(ref)).username)
       q('INSERT OR IGNORE INTO ref_pending VALUES(?,?,?)').run(m.from.id, Number(ref), Date.now());
     return botCall('sendMessage', { chat_id: m.chat.id, text: "Topic Based Vocabulary IELTS platformasiga xush kelibsiz! 🎓\n\n📚 CD IELTS testlar, AI Writing tekshiruvi va Premium materiallar.\nQuyidagi tugma orqali oching 👇\n\n/kunlik — har kuni 1 ta foydali ibora\n/taklif — do'stlarni taklif qilib Premium oling",
-      reply_markup: openBtn('📚 Platformani ochish', '#/') });
+      reply_markup: menuKb() || openBtn('📚 Platformani ochish', '#/') });
   }
   if (m?.text) {
     const cmd = m.text.trim().split(/[\s@]/)[0].toLowerCase();
     const me = q('SELECT * FROM users WHERE username=?').get('tg_' + m.from.id);
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
     const needAcc = () => reply("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
+    if (cmd === '/menu') return reply('📚 Bo\'limni tanlang 👇', menuKb() || openBtn('📚 Platformani ochish', '#/'));
     if (cmd === '/premium') return reply(`⭐ TBV Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
     if (cmd === '/natijalarim') {
       if (!me) return needAcc();
@@ -482,7 +486,8 @@ async function pollBot() {
 pollBot();
 if (BOT_TOKEN) botCall('setMyCommands', { commands: [
   { command: 'start', description: 'Platformani ochish' },
-  { command: 'premium', description: "Premium haqida (49 000 so'm)" },
+  { command: 'menu', description: "Bo'limlar menyusi" },
+  { command: 'premium', description: "Premium haqida va to'lov" },
   { command: 'natijalarim', description: 'Oxirgi natijalarim' },
   { command: 'reyting', description: 'Haftalik reyting 🏆' },
   { command: 'kunlik', description: 'Kunlik iborani yoqish/o\'chirish' },
