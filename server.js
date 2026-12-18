@@ -530,6 +530,7 @@ function leaderboard(from, to, limit = 10) {
 }
 // --- saytda o'tkazilgan faol vaqt (soniya, Toshkent kunlari)
 const lastPing = new Map();
+let statsCache = null;
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
   // bir so'rovda 60 soniyadan ko'p emas va oldingi so'rovdan beri o'tgan vaqtdan ko'p emas (aldashning oldini olish)
@@ -1242,6 +1243,15 @@ async function api(req, res, url) {
       if (!user) return send(res, 200, { ok: false });
       const b = await readJson(req);
       return send(res, 200, { ok: true, added: addStudy(user.id, Number(b.sec)) });
+    }
+    case 'GET /api/stats': { // kirish sahifasi uchun ochiq raqamlar (1 daqiqa keshlanadi)
+      if (!statsCache || Date.now() - statsCache.at > 60000) {
+        const by = Object.fromEntries(q('SELECT skill, COUNT(*) n FROM quizzes WHERE hidden=0 GROUP BY skill').all().map((r) => [r.skill, r.n]));
+        statsCache = { at: Date.now(), data: { ...by, writing: q('SELECT COUNT(*) n FROM tests WHERE hidden=0').get().n,
+          users: q('SELECT COUNT(*) n FROM users WHERE is_admin=0').get().n, attempts: q('SELECT COUNT(*) n FROM attempts').get().n,
+          materials: q('SELECT COUNT(*) n FROM materials').get().n, hours: Math.round(q('SELECT COALESCE(SUM(sec),0) s FROM study').get().s / 3600), collocations: q('SELECT COUNT(*) n FROM colloc').get().n } };
+      }
+      return send(res, 200, statsCache.data);
     }
     case 'GET /api/leaderboard': {
       const from = weekStart(), all = leaderboard(from, Date.now(), 1000);

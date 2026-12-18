@@ -215,10 +215,101 @@ async function home() {
     dashboard(); resumeBlock(); referralBlock($('#refbox'));
     return;
   }
-  // Kirmagan mehmon: birinchi ekranda taklif
-  app.innerHTML = `<section class="welcome"><h1>IELTS'ga tayyorlanish platformasi</h1><p>Haqiqiy CD formatidagi testlar, AI Writing tekshiruvi, Mock exam va Topic Based Vocabulary materiallari — bir joyda.</p>
-      <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/reading">${ic('practice', 16)} Testlarni ko'rish</a></div></section>
-    ${featuresGrid()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
+  // Kirmagan mehmon: tanishtiruv (landing) sahifasi
+  return landing(idp);
+}
+const FAQ = [
+  ['Platforma bepulmi?', "Ha, ro'yxatdan o'tish va bir qator testlar bepul. Barcha testlar va TBV materiallari Premium a'zolar uchun ochiq."],
+  ['Testlar haqiqiy imtihonga o\'xshaydimi?', "Reading va Listening kompyuterdagi IELTS (CD IELTS) formatida: taymer, matnni belgilash (highlight), izoh, savollar navigatori, shrift kattaligi va kontrast."],
+  ['Natija qanday hisoblanadi?', "Reading va Listening uchun to'g'ri javoblar soni IELTS band jadvali bo'yicha taxminiy bandga aylantiriladi. Har savol bo'yicha to'g'ri javob va izoh ko'rsatiladi."],
+  ['Writing qanday tekshiriladi?', "Inshongizni AI 4 ta rasmiy mezon bo'yicha (Task, Coherence, Vocabulary, Grammar) baholaydi, band va aniq tavsiyalar beradi. Bu taxminiy baho, rasmiy natija emas."],
+  ['Telefonda ishlaydimi?', "Ha. Sayt telefonga moslashgan, Telegram ichida ham ochiladi: @tb_vbot botidagi tugma orqali."],
+  ['Qanday ro\'yxatdan o\'taman?', "Telegram orqali bir tugma bilan yoki login-parol bilan. Natijalaringiz, streak va xatolar daftari saqlanib boradi."],
+  ['TKT testlari ham bormi?', "Ha, o'qituvchilar uchun Cambridge TKT (Module 1, 2, 3) bo'yicha alohida bo'lim bor."],
+];
+const plus = (n) => (n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
+async function landing(idp) {
+  const st = await api('stats').catch(() => ({}));
+  const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
+  const stats = [[st.users || 0, "o'quvchi"], [st.attempts || 0, 'ishlangan test'], [st.hours || 0, 'soat mashq'], [L + R + W + S + T + (st.materials || 0), 'test va material']].filter(([n]) => n >= 5);
+  const skills = [
+    ['listening', 'Listening', ['4 qism', '40 savol', '30 daqiqa'], L ? `${plus(L)} ta test` : 'Tez orada', '#/practice/listening'],
+    ['reading', 'Reading', ['3 passage', '40 savol', '60 daqiqa'], R ? `${plus(R)} ta test` : 'Tez orada', '#/practice/reading'],
+    ['writing', 'Writing', ['2 task', '60 daqiqa', 'AI band'], W ? `${plus(W)} ta test` : 'Tez orada', '#/practice/writing'],
+    ['speaking', 'Speaking', ['3 qism', 'AI baho'], S ? `${plus(S)} ta test` : 'Tez orada', '#/practice/speaking'],
+  ];
+  const extra = [['tkt', 'TKT exam', "O'qituvchilar uchun: Module 1, 2, 3", T ? `${plus(T)} ta test` : 'Tez orada', '#/tkt'], ['words', 'Collocations', "Iboralar: kartochka, test, AI tekshiruv", C ? `${plus(C)} ta ibora` : 'Tez orada', '#/practice/collocations']];
+  const TOOLS = [['words', 'Collocations trener', "Iboralarni kartochka va mashq bilan yodlang"], ['free-articles', 'Article Challenge', "Har kuni bitta haqiqiy maqola"], ['speaking', 'Shadowing', "Talaffuz va intonatsiya marafoni"], ['listening', 'Stop-Repeat-Write', "Listening'ni so'zma-so'z kuchaytiring"],
+    ['target', 'Mock exam', "L → R → W ketma-ket, umumiy band"], ['notebook', 'Xatolar daftari', "Xato savollar o'zi yig'iladi"], ['trophy', 'Streak va reyting', "Har kunlik seriya va haftalik g'oliblar"], ['send', 'Telegram bot', "Natija va eslatmalar: @tb_vbot"]];
+  const plan = [['Listening', 6.0, 7.0, '#552583'], ['Reading', 5.5, 7.0, '#2f8a6e'], ['Writing', 5.5, 6.5, '#e9a50f'], ['Speaking', 6.0, 7.0, '#c9573a']];
+  const types = [['True/False/Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
+  app.innerHTML = `
+  <section class="land-hero">
+    <div class="lh-text">
+      <span class="lh-eyebrow">${ic('premium', 13)} IELTS · TKT · Telegram Mini App</span>
+      <h1>Orzuingizdagi <em>IELTS balini</em> oling</h1>
+      <p>Kompyuterdagi IELTS kabi testlar, AI Writing tekshiruvi, Mock exam va Topic Based Vocabulary materiallari: hammasi bir joyda, o'zbek tilida.</p>
+      <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/signin">${ic('target', 16)} Shaxsiy reja</a></div>
+      <div class="lh-trust"><span>${ic('check', 14)} Telegram orqali 1 tugmada kirish</span><span>${ic('check', 14)} Bepul testlar bor</span><span>${ic('check', 14)} Telefonda ham qulay</span></div>
+    </div>
+    <div class="lh-shot" aria-hidden="true">
+      <div class="ms-top"><b>Reading · Passage 1</b><span class="ms-tools"><i>A−</i><i>A+</i></span><span class="ms-timer">54:12</span><span class="ms-btn">Topshirish</span></div>
+      <div class="ms-body">
+        <div class="ms-pass"><b>The history of glass</b><p>Glass has been made for over <mark>4,000 years</mark>, yet its basic recipe has changed surprisingly little…</p><i></i><i></i><i class="s"></i><i></i><i class="s"></i></div>
+        <div class="ms-qs"><small>Questions 1–5 · TRUE / FALSE / NOT GIVEN</small>
+          <div class="ms-q"><b>1</b> Glass was first produced in Egypt.</div><div class="ms-opt on">TRUE</div><div class="ms-opt">FALSE</div><div class="ms-opt">NOT GIVEN</div>
+          <div class="ms-q"><b>2</b> The recipe has changed a lot.</div></div>
+      </div>
+      <div class="ms-nav">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `<i class="${n < 2 ? 'd' : n === 2 ? 'c' : ''}">${n}</i>`).join('')}</div>
+      <div class="lh-badge">${ic('check', 14)} Band 7.5</div>
+    </div>
+  </section>
+  ${stats.length ? `<div class="land-stats"><span class="live"><i></i> TBV platformasida hozir</span>${stats.map(([n, t]) => `<div><b>${plus(n)}</b><span>${t}</span></div>`).join('')}</div>` : ''}
+  ${idp}
+
+  <h2 class="sec land-h">Hammasi bir joyda</h2><p class="land-sub">IELTS'ning har bir bo'limiga bitta platformada tayyorlaning.</p>
+  <div class="land-skills">${skills.map(([i, n, spec, cnt, h], k) => `<a class="lskill lt-${i}" href="${h}"><span class="lsk-num">${k + 1}</span><span class="tile">${ic(i, 22)}</span><b>${n}</b>
+    <div class="lsk-spec">${spec.map((x) => `<span>${x}</span>`).join('')}</div><span class="lsk-cnt">${cnt}</span><span class="lsk-go">Ko'rish ${ic('arrow', 14)}</span></a>`).join('')}</div>
+  <div class="land-extra">${extra.map(([i, n, d, cnt, h]) => `<a class="lextra lt-${i}" href="${h}"><span class="tile">${ic(i, 20)}</span><span><b>${n}</b><small>${d}</small></span><span class="lsk-cnt">${cnt}</span></a>`).join('')}</div>
+
+  <section class="land-plan">
+    <div class="lpl-text"><span class="lh-eyebrow dark">${ic('target', 13)} BEPUL SHAXSIY REJA</span><h2>Maqsad bandingizni belgilang, reja o'zi tuziladi</h2>
+      <p>Maqsad va imtihon sanasini kiritasiz. Platforma har kuni qaysi test va mashqni bajarishni ko'rsatadi, natijalaringizga qarab hozirgi darajangizni hisoblaydi.</p>
+      <a class="btn primary lg" href="#/signin">Rejamni tuzish ${ic('arrow', 16)}</a></div>
+    <div class="lpl-card"><small class="demo">Namuna</small>
+      ${plan.map(([n, a, b, c]) => `<div class="lpl-row"><span>${n}</span><span class="lpl-bar"><i style="left:${(a - 4) * 20}%;width:${(b - a) * 20}%;background:${c}"></i></span><b>${a.toFixed(1)} → ${b.toFixed(1)}</b></div>`).join('')}
+      <div class="lpl-week">${['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((d, i) => `<span class="${i < 3 ? 'done' : i === 3 ? 'now' : ''}">${d}</span>`).join('')}</div>
+      <div class="lpl-est"><span>Imtihon kuni taxmini</span><b>7.0 – 7.5</b></div></div>
+  </section>
+
+  <section class="land-real">
+    <div><span class="lh-eyebrow dark">${ic('practice', 13)} TEST OYNASI</span><h2>Haqiqiy imtihon bilan bir xil</h2><p>Test oynasi kompyuterdagi IELTS kabi ishlaydi. Shu muhitda mashq qilsangiz, imtihonda vaqtingiz interfeysni o'rganishga ketmaydi.</p>
+      <a class="btn lg" href="#/practice/reading" style="margin-top:16px">Bepul testni ochish ${ic('arrow', 16)}</a></div>
+    <ul>${[['clock', 'Taymer', "Vaqt oz qolganda ogohlantiradi"], ['writing', 'Highlight va izoh', "Matnni belgilab, yoniga izoh yozing"], ['flag', 'Savolni belgilash', "Keyin qaytish uchun bayroqcha qo'ying"], ['practice', 'Savollar navigatori', "Qaysi savol javobsiz qolgani ko'rinib turadi"], ['contrast', 'Shrift va kontrast', "Ko'zingizga qulay o'lcham tanlang"], ['check', 'Darhol natija', "Band, to'g'ri javoblar va izohlar"]]
+      .map(([i, t, d]) => `<li><span class="tile sm">${ic(i, 17)}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul>
+  </section>
+
+  <section class="land-weak">
+    <div class="lw-text"><span class="lh-eyebrow dark">${ic('progress', 13)} KUCHLI VA ZAIF TOMONLAR</span><h2>Ball qayerda yo'qolayotganini ko'ring</h2>
+      <p>Har bir testdan keyin savollar turi bo'yicha aniqligingiz hisoblanadi. Qaysi turga ko'proq mashq kerakligini platforma o'zi ko'rsatadi, xato savollar esa xatolar daftariga tushadi.</p></div>
+    <div class="lw-card"><small class="demo">Namuna</small>
+      ${types.map(([n, p]) => `<div class="lw-row"><span>${n}</span><span class="lw-bar"><i style="width:${p}%;background:${p >= 70 ? '#2f8a6e' : p >= 55 ? '#e9a50f' : '#c9573a'}"></i></span><b>${p}%</b></div>`).join('')}
+      <div class="lw-tags"><span class="bad">Ko'proq mashq kerak: <b>Matching features · 45%</b></span><span class="good">Eng kuchli: <b>True/False/Not Given · 78%</b></span></div></div>
+  </section>
+
+  <h2 class="sec land-h">Faqat IELTS emas</h2><p class="land-sub">Topic Based Vocabulary vositalari bilan umumiy ingliz tilingizni ham kuchaytiring.</p>
+  <div class="feats">${TOOLS.map(([i, t, d]) => `<div class="feat"><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+
+  <section class="land-prem">
+    <div class="lp-head"><span class="badge gold">${ic('premium', 12)} PREMIUM</span><h2>Premium bilan hammasi ochiq</h2><p>Barcha testlar va Topic Based Vocabulary'ning mualliflik materiallari.</p><a class="btn lg" href="#/practice/premium">Batafsil ${ic('arrow', 16)}</a></div>
+    <div class="lp-list">${PERKS.map(([i, t, d]) => `<div><span class="tile sm">${ic(i, 16)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
+  </section>
+
+  <h2 class="sec land-h">Ko'p beriladigan savollar</h2>
+  <div class="land-faq">${FAQ.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${q}${ic('arrow', 16)}</summary><p>${a}</p></details>`).join('')}</div>
+
+  <section class="land-final"><h2>Bugun birinchi testni ishlab ko'ring</h2><p>Ro'yxatdan o'tish bepul. Bir necha daqiqada darajangizni bilib olasiz.</p>
+    <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="https://t.me/tb_vbot" target="_blank" rel="noopener">${ic('send', 16)} Telegram'da ochish</a></div></section>`;
 }
 async function referralBlock(box) {
   if (!box || !me || !window.BOT) return;
