@@ -204,8 +204,11 @@ const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('prem
 const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) => (h.includes('writing') && !window.AI ? [i, 'Writing mashqi', "Real exam savollari, taymer va so'z hisoblagich. AI tekshiruv tez orada", h] : [i, t, d, h])).map(([i, t, d, h]) =>
   `<a class="feat" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
 
+const idpBanner = () => `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
+// Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
+const aboutPage = () => landing(idpBanner());
 async function home() {
-  const idp = `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
+  const idp = idpBanner();
   if (me) {
     // Kirgan o'quvchi: qisqa salom, keyin reja va maqsad
     const greet = `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="badge gold">${ic('premium', 12)} Premium</span>` : ''}</div>`;
