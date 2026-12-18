@@ -17,15 +17,15 @@ async function collocPage() {
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
     const fresh = items.filter((x) => !x.seen).length, learned = items.filter((x) => x.box >= 3).length;
     app.innerHTML = `${tabHero('collocations')}
-      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Collocations trener tayyor: iboralar qo'shilishi bilan kartochkalar, mashqlar va AI tekshiruv shu yerda ochiladi.") : `
+      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Collocations trener tayyor: iboralar qo'shilishi bilan kartochkalar va mashqlar shu yerda ochiladi.") : `
       <div class="cstats"><div><b>${items.length}</b><span>ibora</span></div><div><b>${learned}</b><span>o'rganilgan</span></div><div><b>${due}</b><span>bugun takrorlash</span></div><div><b>${fresh}</b><span>yangi</span></div></div>
       ${d.topics.length > 1 ? `<div class="tabs ctopics">${[['', `Hammasi (${d.items.length})`], ...d.topics.map((t) => [t.name, `${t.name} (${t.n})`])].map(([k, n]) => `<button data-t="${esc(k)}" class="${k === topic ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
       <div class="cmodes">
         <button class="cmode" data-m="cards"><span class="tile sm">${ic('words', 18)}</span><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora → tarjima, misollar bilan'}</small></button>
         <button class="cmode" data-m="quiz"><span class="tile sm">${ic('practice', 18)}</span><b>Bo'sh joyni to'ldirish</b><small>10 ta savol, IELTS uslubidagi gaplar</small></button>
-        <button class="cmode" data-m="write"><span class="tile sm">${ic('writing', 18)}</span><b>O'z gapingizni tuzing</b><small>${d.ai ? 'AI tekshiradi va tuzatadi' : 'AI tekshiruv tez orada'}</small></button>
+        ${d.ai ? `<button class="cmode" data-m="write"><span class="tile sm">${ic('writing', 18)}</span><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></button>` : ''}
       </div>
-      ${d.locked ? `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Barcha mavzular, cheksiz mashq va kuniga 60 ta AI tekshiruv</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>` : ''}
+      ${d.locked ? `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Barcha mavzular va cheksiz mashq</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>` : ''}
       <div class="tools" style="margin-top:18px"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
       <div class="clist">${items.map((x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b>${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
         ${x.examples.length ? `<ul>${x.examples.map((e) => `<li>${hl(e, x.phrase)}</li>`).join('')}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>`}`;

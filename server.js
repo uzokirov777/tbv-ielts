@@ -14,7 +14,8 @@ if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 const PORT = Number(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const UPLOADS = path.join(DATA, 'uploads');
-const API_KEY = process.env.ANTHROPIC_API_KEY || '';
+// AI tekshiruv sukut bo'yicha O'CHIQ: o'quvchilar uni ko'rmaydi, kalit ham kerak emas. Yoqish: AI_ENABLED=1 va ANTHROPIC_API_KEY
+const API_KEY = process.env.AI_ENABLED === '1' ? (process.env.ANTHROPIC_API_KEY || '') : '';
 const API_URL = process.env.ANTHROPIC_API_URL || 'https://api.anthropic.com/v1/messages';
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 3);
@@ -477,7 +478,7 @@ async function onUpdate(u) {
     const ref = /^\/start ref_(\d+)$/.exec(m.text.trim())?.[1];
     if (ref && Number(ref) && !q('SELECT 1 FROM users WHERE username=?').get('tg_' + m.from.id) && q('SELECT 1 FROM users WHERE id=?').get(Number(ref)) && 'tg_' + m.from.id !== q('SELECT username FROM users WHERE id=?').get(Number(ref)).username)
       q('INSERT OR IGNORE INTO ref_pending VALUES(?,?,?)').run(m.from.id, Number(ref), Date.now());
-    return botCall('sendMessage', { chat_id: m.chat.id, text: "Topic Based Vocabulary IELTS platformasiga xush kelibsiz! 🎓\n\n📚 CD IELTS testlar, AI Writing tekshiruvi va Premium materiallar.\nQuyidagi tugma orqali oching 👇\n\n/kunlik — har kuni 1 ta foydali ibora\n/taklif — do'stlarni taklif qilib Premium oling",
+    return botCall('sendMessage', { chat_id: m.chat.id, text: "Topic Based Vocabulary IELTS platformasiga xush kelibsiz! 🎓\n\n📚 CD IELTS testlar, TKT, Collocations va Premium materiallar.\nQuyidagi tugma orqali oching 👇\n\n/kunlik — har kuni 1 ta foydali ibora\n/taklif — do'stlarni taklif qilib Premium oling",
       reply_markup: menuKb() || openBtn('📚 Platformani ochish', '#/') });
   }
   if (m && (m.photo || m.document) && m.chat?.type === 'private') return payReceipt(m);

@@ -92,7 +92,7 @@ async function practice() {
   <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test nomi bo'yicha qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
     <span class="grow"></span><span class="mute" id="count"></span></div>
-  ${pHero('writing', 'Writing', "Real imtihon savollari. Yozing, AI band va izoh beradi", `${tests.length} ta test`)}
+  ${pHero('writing', 'Writing', "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing", `${tests.length} ta test`)}
   <div class="grid" id="grid"></div><div id="mat"></div>`;
   if (me?.premium) materialsBlock('writing-questions').then((h) => { if ($('#mat') && !h.includes('class="empty"')) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + h; });
 
@@ -233,10 +233,10 @@ async function exam(id, part, arg) {
 
 // ---------- Natija ----------
 const STATUS = {
-  pending: 'AI javobingizni tekshiryapti. Bu odatda bir necha daqiqagacha vaqt oladi...',
+  pending: 'Javobingiz tekshirilmoqda. Bu odatda bir necha daqiqagacha vaqt oladi...',
   error: "Tekshirishda xatolik bo'ldi. Javobingiz saqlangan.",
-  limit: 'Bugungi AI tekshiruv limiti tugadi. Javobingiz saqlangan, ertaga tekshirtirishingiz mumkin.',
-  nokey: 'AI tekshiruv hali yoqilmagan. Javobingiz saqlangan.',
+  limit: 'Javobingiz saqlangan.',
+  nokey: '✅ Javobingiz saqlandi.',
 };
 async function result(id) {
   let timer, alive = true;
@@ -267,7 +267,7 @@ async function result(id) {
           <div class="scores">${['fluency', 'lexis', 'grammar'].map((k) => `<div><b>${esc(r.criteria[k])}</b><span class="mute">${k}</span></div>`).join('')}</div>
           ${list('Yaxshi tomonlari', r.strengths)}${list('Nimani yaxshilash kerak', r.improvements)}
           ${(r.corrections || []).map((c) => `<div class="fix"><s>${esc(c.original)}</s><br><b>${esc(c.better)}</b><div class="mute">${esc(c.why)}</div></div>`).join('')}</div>`
-          : `<div class="panel">${STATUS[a.status] || ''}${a.status !== 'pending' ? ' <button id="retry">Tekshirish</button>' : ''}</div>`}
+          : `<div class="panel">${STATUS[a.status] || ''}${a.status === 'error' ? ' <button id="retry">Qayta urinish</button>' : ''}</div>`}
         ${a.snapshot.questions.map((x, i) => `<div class="panel"><b>${esc(x)}</b><p class="pre">${esc(said[i]) || '—'}</p></div>`).join('')}`;
       const again = $('#retry');
       if (again) again.onclick = async () => { await api(`attempts/${id}/grade`, {}); load(); };

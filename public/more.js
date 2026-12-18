@@ -42,7 +42,7 @@ const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['collocations', 'Coll
   ['writing-questions', 'Real Exam Writing', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
 const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kaliti
 const TAB_DESC = { 'cd-tests': '400+ CDI formatidagi test: haqiqiy imtihon formatida mashq', collocations: "Eng kerakli iboralar tayyor o'zbekcha tarjimasi bilan",
-  books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Real imtihon savollari. Yozing, AI tekshiradi va izoh beradi", shadowing: 'Shadowing marafoni: talaffuz va intonatsiya · 30 kun',
+  books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing", shadowing: 'Shadowing marafoni: talaffuz va intonatsiya · 30 kun',
   articles: '42-Day Article Challenge: New Scientist maqolalari, har kuni 1 ta', 'stop-repeat-write': 'Listening Challenge: Stop – Repeat – Write · 27 kun', bonus: "Qo'shimcha materiallar" };
 const empty = (icon, title, text) => `<div class="empty"><span class="tile sm">${ic(icon, 18)}</span><b>${title}</b><span>${text}</span></div>`;
 // Tariflar serverdan keladi (/api/me → plans): [{d: kun (0 = doimiy), p: so'm}]
@@ -88,8 +88,8 @@ async function sectionPage(k) {
     $('#mfind').oninput = (e) => items.forEach((p) => (p.hidden = !p.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
   }
 }
-const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'AI band'], speaking: ['3 part', 'Savol-javob', 'AI band'] };
-const DESC = { listening: 'Haqiqiy audio testlar, darhol natija', reading: 'Imtihon formatidagi matnlar va band', writing: 'AI tekshiradi va izoh beradi', speaking: 'Savollarga javob bering, AI baholaydi' };
+const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'Taymer'], speaking: ['3 part', 'Savol-javob', 'Real savollar'] };
+const DESC = { listening: 'Haqiqiy audio testlar, darhol natija', reading: 'Imtihon formatidagi matnlar va band', writing: 'Real imtihon savollari, taymer va so\'z hisoblagich', speaking: 'Imtihon savollari, Part 1–3' };
 const skillHero = (k, extra = '') => `<div class="hero hero-sm"><span class="tile">${ic(k, 26)}</span><div><h1>${SKILLS.find((x) => x[0] === k)[2]}</h1><p>${DESC[k]}</p>${extra}</div></div>`;
 
 const MATERIAL_TABS = ['collocations', 'books', 'shadowing', 'articles', 'stop-repeat-write', 'bonus'];
@@ -192,7 +192,7 @@ function materialsPage() {
 // Bosh sahifa: platformadagi ishlab turgan imkoniyatlar
 const FEATURES = [
   ['practice', 'CD IELTS testlar', "Haqiqiy kompyuter formatida Reading va Listening: taymer, highlight, savol navigatori", '#/practice/reading'],
-  ['writing', 'Writing + AI tekshiruv', "Real exam savollari. AI 4 mezon bo'yicha band va izoh beradi", '#/practice/writing'],
+  ['writing', 'Writing mashqi', "Real exam savollari, taymer va so'z hisoblagich", '#/practice/writing'],
   ['target', 'Mock exam', "Listening → Reading → Writing ketma-ket, umumiy band va natija rasmi", '#/mock'],
   ['notebook', 'Xatolar daftari', "Xato qilgan savollar avtomatik yig'iladi — qayta ishlab, o'chirasiz", '#/mistakes'],
   ['progress', 'Shaxsiy tahlil', "Band o'sish grafigi va savol turlari bo'yicha kuchli/zaif tomonlar", '#/progress'],
@@ -201,7 +201,7 @@ const FEATURES = [
   ['send', 'Telegram bot', "Natijalar, eslatmalar va kunlik ibora — @tb_vbot", 'https://t.me/tb_vbot'],
 ];
 const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>TBV Premium · ${priceLine()}</b><small>${planSub()}</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>`;
-const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) => (h.includes('writing') && !window.AI ? [i, 'Writing mashqi', "Real exam savollari, taymer va so'z hisoblagich. AI tekshiruv tez orada", h] : [i, t, d, h])).map(([i, t, d, h]) =>
+const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) =>
   `<a class="feat" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
 
 const idpBanner = () => `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
@@ -225,7 +225,7 @@ const FAQ = [
   ['Platforma bepulmi?', "Ha, ro'yxatdan o'tish va bir qator testlar bepul. Barcha testlar va TBV materiallari Premium a'zolar uchun ochiq."],
   ['Testlar haqiqiy imtihonga o\'xshaydimi?', "Reading va Listening kompyuterdagi IELTS (CD IELTS) formatida: taymer, matnni belgilash (highlight), izoh, savollar navigatori, shrift kattaligi va kontrast."],
   ['Natija qanday hisoblanadi?', "Reading va Listening uchun to'g'ri javoblar soni IELTS band jadvali bo'yicha taxminiy bandga aylantiriladi. Har savol bo'yicha to'g'ri javob va izoh ko'rsatiladi."],
-  ['Writing qanday tekshiriladi?', "Inshongizni AI 4 ta rasmiy mezon bo'yicha (Task, Coherence, Vocabulary, Grammar) baholaydi, band va aniq tavsiyalar beradi. Bu taxminiy baho, rasmiy natija emas."],
+  ['Writing mashqi qanday ishlaydi?', "Real imtihon savoliga taymer bilan javob yozasiz, so'zlar soni sanab boriladi va javobingiz saqlanadi. Keyin uni qayta ochib ko'rishingiz mumkin. Rasmiy baho faqat IELTS imtihonida beriladi."],
   ['Telefonda ishlaydimi?', "Ha. Sayt telefonga moslashgan, Telegram ichida ham ochiladi: @tb_vbot botidagi tugma orqali."],
   ['Qanday ro\'yxatdan o\'taman?', "Telegram orqali bir tugma bilan yoki login-parol bilan. Natijalaringiz, streak va xatolar daftari saqlanib boradi."],
   ['TKT testlari ham bormi?', "Ha, o'qituvchilar uchun Cambridge TKT (Module 1, 2, 3) bo'yicha alohida bo'lim bor."],
@@ -239,10 +239,10 @@ async function landing(idp) {
   const skills = [
     ['listening', 'Listening', ['4 qism', '40 savol', '30 daqiqa'], L ? `${plus(L)} ta test` : 'Tez orada', '#/practice/listening'],
     ['reading', 'Reading', ['3 passage', '40 savol', '60 daqiqa'], R ? `${plus(R)} ta test` : 'Tez orada', '#/practice/reading'],
-    ['writing', 'Writing', ['2 task', '60 daqiqa', 'AI band'], W ? `${plus(W)} ta test` : 'Tez orada', '#/practice/writing'],
-    ['speaking', 'Speaking', ['3 qism', 'AI baho'], S ? `${plus(S)} ta test` : 'Tez orada', '#/practice/speaking'],
+    ['writing', 'Writing', ['2 task', '60 daqiqa', 'Taymer'], W ? `${plus(W)} ta test` : 'Tez orada', '#/practice/writing'],
+    ['speaking', 'Speaking', ['3 qism', 'Real savollar'], S ? `${plus(S)} ta test` : 'Tez orada', '#/practice/speaking'],
   ];
-  const extra = [['tkt', 'TKT exam', "O'qituvchilar uchun: Module 1, 2, 3", T ? `${plus(T)} ta test` : 'Tez orada', '#/tkt'], ['words', 'Collocations', "Iboralar: kartochka, test, AI tekshiruv", C ? `${plus(C)} ta ibora` : 'Tez orada', '#/practice/collocations']];
+  const extra = [['tkt', 'TKT exam', "O'qituvchilar uchun: Module 1, 2, 3", T ? `${plus(T)} ta test` : 'Tez orada', '#/tkt'], ['words', 'Collocations', "Iboralar: kartochka va test", C ? `${plus(C)} ta ibora` : 'Tez orada', '#/practice/collocations']];
   const TOOLS = [['words', 'Collocations trener', "Iboralarni kartochka va mashq bilan yodlang"], ['free-articles', 'Article Challenge', "Har kuni bitta haqiqiy maqola"], ['speaking', 'Shadowing', "Talaffuz va intonatsiya marafoni"], ['listening', 'Stop-Repeat-Write', "Listening'ni so'zma-so'z kuchaytiring"],
     ['target', 'Mock exam', "L → R → W ketma-ket, umumiy band"], ['notebook', 'Xatolar daftari', "Xato savollar o'zi yig'iladi"], ['trophy', 'Streak va reyting', "Har kunlik seriya va haftalik g'oliblar"], ['send', 'Telegram bot', "Natija va eslatmalar: @tb_vbot"]];
   const plan = [['Listening', 6.0, 7.0, '#552583'], ['Reading', 5.5, 7.0, '#2f8a6e'], ['Writing', 5.5, 6.5, '#e9a50f'], ['Speaking', 6.0, 7.0, '#c9573a']];
@@ -252,7 +252,7 @@ async function landing(idp) {
     <div class="lh-text">
       <span class="lh-eyebrow">${ic('premium', 13)} IELTS · TKT · Telegram Mini App</span>
       <h1>Orzuingizdagi <em>IELTS balini</em> oling</h1>
-      <p>Kompyuterdagi IELTS kabi testlar, AI Writing tekshiruvi, Mock exam va Topic Based Vocabulary materiallari: hammasi bir joyda, o'zbek tilida.</p>
+      <p>Kompyuterdagi IELTS kabi testlar, TKT exam, Collocations, Mock exam va Topic Based Vocabulary materiallari: hammasi bir joyda, o'zbek tilida.</p>
       <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/signin">${ic('target', 16)} Shaxsiy reja</a></div>
       <div class="lh-trust"><span>${ic('check', 14)} Telegram orqali 1 tugmada kirish</span><span>${ic('check', 14)} Bepul testlar bor</span><span>${ic('check', 14)} Telefonda ham qulay</span></div>
     </div>
@@ -641,7 +641,7 @@ function plan() {
     const skills = ['listening', 'reading', 'writing', 'speaking'];
     const weak = [...skills].sort((a, b) => d[a] - d[b]);
     const order = [weak[0], weak[1], weak[2], weak[0], weak[3], weak[1]];
-    const task = { listening: '1 ta Listening test + xatolar tahlili', reading: '1 ta Reading test + yangi so\'zlarni lug\'atga', writing: '1 ta Writing task + AI izohlarini tuzatish', speaking: 'Speaking Part 1–3 + Speaking Club' };
+    const task = { listening: '1 ta Listening test + xatolar tahlili', reading: '1 ta Reading test + yangi so\'zlarni lug\'atga', writing: '1 ta Writing task yozish', speaking: 'Speaking Part 1–3 + Speaking Club' };
     const days = d.date ? Math.ceil((new Date(d.date) - Date.now()) / 864e5) : null;
     $('#out').innerHTML = `<div class="panel">${days > 0 ? `<b>Imtihongacha ${days} kun.</b> ` : ''}Eng zaif tomoningiz: <b>${weak[0]}</b>.
       ${['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'].map((n, i) => `<div class="fix"><b>${n}</b><br>${task[order[i]]} · 15 daqiqa lug'at</div>`).join('')}<div class="fix"><b>Yakshanba</b><br>Dam olish yoki to'liq mock</div></div>`;
