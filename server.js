@@ -128,7 +128,7 @@ function decidePayment(id, approve, note) {
 const openBtn = (text, hash) => (process.env.SITE_URL || process.env.RAILWAY_PUBLIC_DOMAIN) ? { inline_keyboard: [[{ text, web_app: { url: (process.env.SITE_URL || 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN) + '/' + hash } }]] } : undefined;
 const SITE_BASE = () => process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
 const menuKb = () => { if (!SITE_BASE()) return undefined; const b = (t, h) => ({ text: t, web_app: { url: SITE_BASE() + '/' + h } });
-  return { inline_keyboard: [[b('🎧 Listening', '#/practice/listening'), b('📖 Reading', '#/practice/reading')], [b('✍️ Writing', '#/practice/writing'), b('🎤 Speaking', '#/practice/speaking')], [b('🎓 TKT exam', '#/tkt')], [b('📚 Full mock — 👑 Premium', '#/mock')], [b("💳 Premium to'lov qilish", '#/practice/premium')]] }; };
+  return { keyboard: [[b('🎧 Listening', '#/practice/listening'), b('📖 Reading', '#/practice/reading')], [b('✍️ Writing', '#/practice/writing'), b('🎤 Speaking', '#/practice/speaking')], [b('🎓 TKT exam', '#/tkt')], [b('📚 Full mock — 👑 Premium', '#/mock')], [b("💳 Premium to'lov qilish", '#/practice/premium')]], resize_keyboard: true, is_persistent: true }; };
 // --- taklif (referral)
 const REF_GOAL = Number(process.env.REF_GOAL || 5);
 // Taklif aksiyasi ("5 ta do'st = bepul Premium") vaqtincha o'chiq. Qayta yoqish: Railway'da REF_REWARD=1
