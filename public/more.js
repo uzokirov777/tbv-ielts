@@ -2,6 +2,7 @@
 const SKILLS = [['listening', '🎧', 'Listening'], ['reading', '📖', 'Reading'], ['writing', '✍️', 'Writing'], ['speaking', '🗣', 'Speaking'],
   ['free-articles', '📰', 'Articles'], ['podcasts', '🎙', 'Podcast'], ['words', '🔤', 'Academic words'], ['lessons', '🎓', 'Lessons'], ['premium', '⭐', 'Premium']];
 const ICONS = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
   home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   practice: '<path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/>',
   plan: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',

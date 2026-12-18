@@ -78,7 +78,7 @@ async function refreshMe() {
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
-    ? `<span class="who"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">🔥 ${me.streak}</span>` : ''}</span>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
+    ? `<a class="who" href="#/profile" title="Profilim" style="text-decoration:none;color:inherit"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">🔥 ${me.streak}</span>` : ''}</a>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
     : `<a class="btn primary" href="#/signin">Kirish</a>`;
   const out = box.querySelector('button.link');
   if (out) out.onclick = async () => { await api('logout', {}); await refreshMe(); location.hash = '#/'; route(); };
@@ -679,14 +679,14 @@ async function route() {
   scrollTo(0, 0);
   const [page, a, b, c] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
-    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice' }[page || ''] ?? page;
+    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    tkt: tktPage, typing: typingPage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: tktPage, typing: typingPage, profile: profilePage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => { const k = { '': 'listening', 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;

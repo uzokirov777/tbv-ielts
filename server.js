@@ -909,6 +909,14 @@ async function api(req, res, url) {
       q('DELETE FROM materials WHERE id=?').run(id);
       return send(res, 200, { ok: true });
     }
+    case 'GET /api/profile': {
+      need();
+      const row = q('SELECT username, tg_name, created, premium_until, goal, exam_date FROM users WHERE id=?').get(user.id);
+      const cnt = (t) => { try { return q(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`).get(user.id).n; } catch { return 0; } };
+      return send(res, 200, { name: row.tg_name || row.username, tg: /^tg_/.test(row.username), created: row.created, until: row.premium_until, admin: !!user.is_admin, goal: row.goal ?? null, exam: row.exam_date ?? null,
+        payments: q('SELECT id,status,created,plan_days,amount FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(user.id),
+        writings: cnt('attempts'), mocks: cnt('mock_runs'), ...streakOf(user.id), time: timeOf(user.id) });
+    }
     case 'GET /api/pay-info':
       return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: plans()[0].p, plans: plans(),
         mine: user ? q('SELECT id,status,note,created,plan_days,amount FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 1').get(user.id) || null : null });
@@ -1452,7 +1460,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/logo.png': 'logo.png' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 http.createServer(async (req, res) => {
