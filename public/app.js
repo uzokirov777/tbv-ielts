@@ -246,15 +246,16 @@ async function result(id) {
     if (!alive) return;
     const names = { task: 'Task response', coherence: 'Coherence', lexis: 'Vocabulary', grammar: 'Grammar' };
     const list = (title, items) => (items?.length ? `<h4>${title}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
-    if (a.skill === 'reading' || a.skill === 'listening') {
+    if (a.skill === 'reading' || a.skill === 'listening' || a.skill === 'tkt') {
+      const tkt = a.skill === 'tkt';
       const R = a.result, types = {};
       R.rows.forEach((r) => { types[r.type] ||= [0, 0]; types[r.type][0] += r.ok; types[r.type][1]++; });
       const mm = Math.floor((a.seconds || 0) / 60), pct = Math.round((R.correct / R.total) * 100);
       app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
-        <section class="res-head"><div><span class="mute">${esc(a.skill === 'reading' ? 'Reading' : 'Listening')} · ${esc(a.snapshot.title)}</span><div class="band">${Number(a.band)}</div><span class="mute">taxminiy band</span></div>
+        <section class="res-head"><div><span class="mute">${esc(tkt ? 'TKT' : a.skill === 'reading' ? 'Reading' : 'Listening')} · ${esc(a.snapshot.title)}</span><div class="band">${tkt ? pct + '%' : Number(a.band)}</div><span class="mute">${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
           <div class="ring" style="--p:${pct}"><b>${R.correct}/${R.total}</b><small>to'g'ri</small></div>
           <div class="res-meta"><span>${ic('clock', 15)} ${mm} daqiqa</span><span>${ic('check', 15)} ${pct}% aniqlik</span>
-            <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="#/practice/reading">Boshqa testlar</a></span></div></section>
+            <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="${tkt ? '#/tkt' : '#/practice/' + a.skill}">Boshqa testlar</a></span></div></section>
         <div class="panel"><h3 style="margin-top:0">Savol turlari bo'yicha</h3>${Object.entries(types).map(([t, [ok, n]]) => `<div class="trow"><span>${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div>
         <div class="panel"><h3 style="margin-top:0">Javoblar</h3><div class="answers${R.rows.some((r) => r.explain) ? ' wide' : ''}">${R.rows.map((r) => `<div class="ans ${r.ok ? 'ok' : 'bad'}"><b>${r.n}</b><span>${esc(r.given) || '—'}${r.ok ? '' : `<em>To'g'ri: ${esc(r.answer)}</em>`}${r.explain ? `<small class="why">${esc(r.explain)}</small>` : ''}</span></div>`).join('')}</div></div>`;
       return;
@@ -335,7 +336,7 @@ async function progress() {
   const chart = bandChart(list);
   app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
-    <b>${a.status === 'done' ? 'Band ' + Number(a.band) : label[a.status] || ''}</b></a>`).join('') || '<p class="mute">Hali test ishlamagansiz.</p>');
+    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || '<p class="mute">Hali test ishlamagansiz.</p>');
   typeAnalysis($('#tanalysis'), list);
 }
 
@@ -631,14 +632,14 @@ async function route() {
   scrollTo(0, 0);
   const [page, a, b, c] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
-    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : 'practice', result: 'progress', materials: 'practice' }[page || ''] ?? page;
+    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: tktPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => { const k = { '': 'listening', 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;

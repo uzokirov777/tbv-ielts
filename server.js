@@ -570,7 +570,7 @@ async function postWeeklyWinners(current) {
 const quizItems = (data) => data.parts.flatMap((p, pi) => p.items.filter((i) => !i.note).map((i) => ({ ...i, pi })));
 function mistakesOf(uid) {
   const latest = new Map();
-  for (const a of q("SELECT id, test_id, skill, result, created FROM attempts WHERE user_id=? AND skill IN ('reading','listening') AND status='done' AND result IS NOT NULL ORDER BY id").all(uid))
+  for (const a of q("SELECT id, test_id, skill, result, created FROM attempts WHERE user_id=? AND skill IN ('reading','listening','tkt') AND status='done' AND result IS NOT NULL ORDER BY id").all(uid))
     JSON.parse(a.result).rows.forEach((r, i) => latest.set(a.test_id + ':' + i, { a, r, i }));
   const fixed = new Map(q('SELECT quiz_id, idx, created FROM fixed WHERE user_id=?').all(uid).map((f) => [f.quiz_id + ':' + f.idx, f.created]));
   const cache = new Map(), out = [];
@@ -978,13 +978,13 @@ async function api(req, res, url) {
       const aid = Number(r.lastInsertRowid);
       linkMock(user, b.mock, t.skill, t.id, aid);
       if (speaking) queueGrading(user, aid);
-      else botSend(tgIdOf(user.username), `📊 ${t.title}\nNatija: ${result.correct}/${result.total} to'g'ri · taxminiy band ${result.band}`, null, openBtn("Natijani ko'rish", '#/result/' + aid));
+      else botSend(tgIdOf(user.username), `📊 ${t.title}\nNatija: ${result.correct}/${result.total} to'g'ri · ${result.band != null ? 'taxminiy band ' + result.band : result.pct + '%'}`, null, openBtn("Natijani ko'rish", '#/result/' + aid));
       return send(res, 200, { id: aid });
     }
     case 'POST /api/admin/quizzes': {
       admin();
       const b = await readJson(req);
-      if (!['reading', 'listening', 'speaking'].includes(b.skill) || !str(b.title, 120)) fail(400, "Tur va nom kerak");
+      if (!['reading', 'listening', 'speaking', 'tkt'].includes(b.skill) || !str(b.title, 120)) fail(400, "Tur va nom kerak");
       const data = parseQuiz(str(b.source, 100000), b.skill);
       if (data.error) fail(400, data.error);
       data.audio = (Array.isArray(b.audio) ? b.audio : []).filter((x) => /^[a-f0-9]{24}\.(mp3|m4a|ogg)$/.test(x));

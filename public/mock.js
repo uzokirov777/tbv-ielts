@@ -17,7 +17,7 @@ const tipFor = (t) => (TYPE_TIPS.find(([re]) => re.test(typeKey(t))) || [0, "Xat
 async function typeAnalysis(box, attempts) {
   if (!box) return;
   const agg = new Map();
-  attempts.flatMap((a) => a.rows || []).forEach(([t, ok]) => {
+  attempts.filter((a) => a.skill !== 'tkt').flatMap((a) => a.rows || []).forEach(([t, ok]) => {
     const k = typeKey(t), x = agg.get(k) || { name: t || 'Other', ok: 0, n: 0 };
     x.ok += ok ? 1 : 0; x.n++; agg.set(k, x);
   });
@@ -82,7 +82,7 @@ async function mistakesPage(mode) {
   const draw = () => {
     const items = list.filter((x) => !filter || typeKey(x.type) === filter);
     app.innerHTML = `${meTabs('mistakes')}
-      <p class="mute">Reading va Listening testlarida xato qilgan savollaringiz shu yerga avtomatik yig'iladi. Qayta ishlab, to'g'ri topsangiz — daftardan o'chadi.</p>
+      <p class="mute">Reading, Listening va TKT testlarida xato qilgan savollaringiz shu yerga avtomatik yig'iladi. Qayta ishlab, to'g'ri topsangiz — daftardan o'chadi.</p>
       ${list.length ? `<div class="mk-top"><div class="tabs">${[['', `Hammasi (${list.length})`], ...types.map(([k, n]) => [k, `${n} (${list.filter((x) => typeKey(x.type) === k).length})`])]
         .map(([k, n]) => `<button data-f="${esc(k)}" class="${k === filter ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
         <a class="btn primary" href="#/mistakes/practice">${ic('arrow', 16)} Xatolarimni qayta ishlash (${items.length})</a></div>

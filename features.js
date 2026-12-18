@@ -48,6 +48,7 @@ function score(data, given, skill) {
   });
   const correct = rows.filter((r) => r.ok).length;
   const scaled = Math.round((correct * 40) / rows.length);
+  if (!BANDS[skill]) return { rows, correct, total: rows.length, pct: Math.round((correct / rows.length) * 100), band: null }; // TKT: ball va foiz
   return { rows, correct, total: rows.length, band: (BANDS[skill].find(([min]) => scaled >= min) || [0, 2])[1] };
 }
 // javoblarsiz nusxa (foydalanuvchiga)

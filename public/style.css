@@ -828,3 +828,7 @@ aside nav a.soon::after{content:'';width:6px;height:6px;padding:0;border:0;borde
 @media(min-width:701px){.ptabs{gap:2px}.ptabs a{padding:10px 11px;font-size:14px;gap:6px}}
 .tcard.sk-listening .tile:not(.locked){background:linear-gradient(135deg,#552583,#7a3fb0)}.tcard.sk-reading .tile:not(.locked){background:linear-gradient(135deg,#2f8a6e,#4aa98a)}
 .tcard.sk-writing .tile:not(.locked){background:linear-gradient(135deg,#d99a0b,#f0b93a)}.tcard.sk-speaking .tile:not(.locked){background:linear-gradient(135deg,#c9573a,#e07a5c)}
+/* TKT */
+.tcard.sk-tkt{--sk:#1f6f8b}.tcard.sk-tkt .tile:not(.locked){background:linear-gradient(135deg,#1f6f8b,#3a93b0)}
+.tkt-ins{background:#f6f2fb;border-radius:10px;padding:10px 14px;margin:0 0 12px;font-size:14px;color:#4a3a5f}
+:root[data-theme=dark] .tkt-ins{background:#2a1c40;color:#d9ccef}
