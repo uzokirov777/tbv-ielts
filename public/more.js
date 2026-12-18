@@ -204,7 +204,7 @@ const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('prem
 const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) =>
   `<a class="feat" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
 
-const idpBanner = () => `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a>`;
+const idpBanner = () => `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a><a class="banner banner2" href="#/tkt-reg"><span class="tile">${ic('tkt', 26)}</span><span><b>TKT imtihoniga ro'yxatdan o'ting</b><small>Sayt yoki Telegram bot orqali</small></span>${ic('arrow', 20)}</a>`;
 // Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
 const aboutPage = () => landing(idpBanner());
 async function home() {
@@ -706,6 +706,21 @@ async function adminQuizzes() {
 }
 
 document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
+
+// ---------- TKT'ga ro'yxatdan o'tish ----------
+const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKTCopy', tg: 'https://t.me/tktregbot?start=pr=Reg_TKTCopy' };
+function tktRegPage() {
+  app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('tkt', 26)}</span><div><h1>TKT'ga ro'yxatdan o'tish</h1><p>Cambridge TKT imtihoniga yoziling: sayt yoki Telegram bot orqali</p></div></div>
+    <div class="reg">
+      <div class="panel regcard"><h3>Sayt orqali</h3><p class="mute">Ro'yxatdan o'tish sahifasida imtihon sanasi va markazni tanlang.</p>
+        <a class="btn primary" href="${TKT_REG.web}" target="_blank" rel="noopener">Saytga o'tish ${ic('arrow', 16)}</a></div>
+      <div class="panel regcard"><h3>Telegram bot orqali</h3><p class="mute">Botda bir necha savolga javob berib, ro'yxatdan o'ting.</p>
+        <a class="btn primary" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">Botni ochish ${ic('arrow', 16)}</a></div>
+    </div>
+    <p class="mute">Ro'yxatdan o'tishda muammo bo'lsa, <a href="https://t.me/murojaat_u" target="_blank" rel="noopener">@murojaat_u</a> ga yozing.</p>`;
+  const tg = window.Telegram?.WebApp;
+  if (tg?.openTelegramLink) $('#tktbot').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(TKT_REG.tg); };
+}
 
 // ---------- IELTS'ga ro'yxatdan o'tish va imtihon sanalari ----------
 const LOGO = { idp: '/logo-idp.png', bc: '/logo-bc.png', ielts: '/logo-ielts.png' };

@@ -1015,3 +1015,5 @@ aside nav a.soon::after{content:'';width:6px;height:6px;padding:0;border:0;borde
 .rc-cover small{font-size:11px;letter-spacing:1px;font-weight:700;color:#ffffffaa}.rc-cover b{font-family:Fraunces,serif;font-size:58px;line-height:1;color:#fdb927}
 .rc-cover span{display:flex;align-items:center;gap:5px;font-size:12px;color:#ffffffcc}
 .timg{cursor:pointer;white-space:nowrap}
+
+.banner2{margin-top:12px}.regcard h3{margin:0 0 6px}
