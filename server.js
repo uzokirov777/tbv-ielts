@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS partners(user_id INTEGER PRIMARY KEY REFERENCES users
 `);
 try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); } catch {}
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
+db.exec('CREATE TABLE IF NOT EXISTS testimonials(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, overall REAL, bands TEXT, quote TEXT, image TEXT, created INTEGER)');
 db.exec('CREATE TABLE IF NOT EXISTS prem_notes(user_id INTEGER, until INTEGER, kind INTEGER, PRIMARY KEY(user_id, until, kind))');
 for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
 db.exec(`CREATE TABLE IF NOT EXISTS fixed(user_id INTEGER, quiz_id INTEGER, idx INTEGER, created INTEGER, PRIMARY KEY(user_id, quiz_id, idx));
@@ -1243,6 +1244,42 @@ async function api(req, res, url) {
       if (!user) return send(res, 200, { ok: false });
       const b = await readJson(req);
       return send(res, 200, { ok: true, added: addStudy(user.id, Number(b.sec)) });
+    }
+    case 'GET /api/testimonials': // kirish sahifasi: o'quvchilar natijalari va fikrlari (ochiq)
+      return send(res, 200, q('SELECT id, kind, name, overall, bands, quote, image FROM testimonials ORDER BY id DESC LIMIT 200').all()
+        .map((t) => ({ ...t, bands: t.bands ? JSON.parse(t.bands) : null })));
+    case 'POST /api/admin/testimonials': {
+      admin();
+      const b = await readJson(req), kind = b.kind === 'review' ? 'review' : 'result';
+      const name = str(b.name, 80).trim() || fail(400, 'Ismni yozing');
+      const band = (v) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) ? null : n >= 0 && n <= 9 && (n * 2) % 1 === 0 ? n : fail(400, "Band 0–9 oralig'ida, 0.5 qadam bilan"); };
+      const overall = kind === 'result' ? band(b.overall) : null;
+      if (kind === 'result' && overall == null) fail(400, 'Umumiy (overall) bandni yozing');
+      const bands = {};
+      for (const k of ['L', 'R', 'W', 'S']) { const to = band(b.bands?.[k]?.[1]); if (to != null) bands[k] = [band(b.bands[k][0]), to]; }
+      const quote = str(b.quote, 1200).trim();
+      if (kind === 'review' && !quote) fail(400, 'Fikr matnini yozing');
+      const image = /^[a-f0-9]{24}\.(png|jpg|webp)$/.test(b.image || '') && fs.existsSync(path.join(UPLOADS, b.image)) ? b.image : null;
+      q('INSERT INTO testimonials(kind,name,overall,bands,quote,image,created) VALUES(?,?,?,?,?,?,?)').run(kind, name, overall, Object.keys(bands).length ? JSON.stringify(bands) : null, quote || null, image, Date.now());
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/testimonials/:id/delete': {
+      admin(); await readJson(req);
+      const t = q('SELECT image FROM testimonials WHERE id=?').get(id);
+      if (t?.image) fs.rmSync(path.join(UPLOADS, t.image), { force: true });
+      q('DELETE FROM testimonials WHERE id=?').run(id);
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/timg': { // sertifikat rasmi (JPG/PNG/WEBP, 6 MB gacha)
+      admin();
+      if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
+      const chunks = []; let size = 0;
+      for await (const c of req) { if ((size += c.length) > 6e6) fail(413, 'Rasm 6 MB dan katta'); chunks.push(c); }
+      const buf = Buffer.concat(chunks);
+      const ext = buf[0] === 0xff && buf[1] === 0xd8 ? 'jpg' : buf.subarray(0, 4).toString('hex') === '89504e47' ? 'png' : buf.subarray(8, 12).toString() === 'WEBP' ? 'webp' : fail(400, 'Faqat JPG, PNG yoki WEBP rasm');
+      const file = crypto.randomBytes(12).toString('hex') + '.' + ext;
+      fs.writeFileSync(path.join(UPLOADS, file), buf);
+      return send(res, 200, { file });
     }
     case 'GET /api/stats': { // kirish sahifasi uchun ochiq raqamlar (1 daqiqa keshlanadi)
       if (!statsCache || Date.now() - statsCache.at > 60000) {

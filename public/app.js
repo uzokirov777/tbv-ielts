@@ -520,8 +520,49 @@ async function premium() {
 }
 
 // ---------- Admin: materiallar va a'zolar ----------
-const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"]]
+const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"], ['results', 'Natijalar']]
   .map(([k, n]) => `<a class="btn${on === k ? ' primary' : ''}" href="#/admin/${k}">${n}</a>`).join('')}</div>`;
+
+// Admin: o'quvchilar natijalari (sertifikat) va fikrlari — kirish sahifasida ko'rinadi
+async function adminResults() {
+  const list = await api('testimonials');
+  const bandIn = (k) => `<label class="bi"><span>${BK[k]}</span><input name="${k}0" inputmode="decimal" placeholder="oldin"><em>›</em><input name="${k}1" inputmode="decimal" placeholder="keyin"></label>`;
+  app.innerHTML = `${adminTabs('results')}
+    <p class="mute">Bu yerda qo'shilganlar kirish sahifasidagi "O'quvchilarimiz natijalari" va "O'quvchilar fikri" bo'limlarida aylanib ko'rinadi. Sertifikat rasmini qo'yishdan oldin o'quvchidan ruxsat oling va <b>tug'ilgan sana, pasport, candidate number</b> kabi shaxsiy ma'lumotlarni yopib (qirqib) qo'ying.</p>
+    <div class="ares">
+      <form class="panel" id="resForm"><h3 style="margin-top:0">${ic('trophy', 18)} Natija qo'shish</h3>
+        <label>Ism familiya</label><input name="name" required maxlength="80">
+        <label>Umumiy band (Overall)</label><input name="overall" required inputmode="decimal" placeholder="7.5">
+        <label>Bo'limlar (ixtiyoriy, "oldin" bo'sh qolsa faqat natija chiqadi)</label><div class="bands-in">${['L', 'R', 'W', 'S'].map(bandIn).join('')}</div>
+        <label>Fikri (ixtiyoriy)</label><textarea name="quote" rows="3" maxlength="1200"></textarea>
+        <label>Sertifikat rasmi (JPG/PNG, ixtiyoriy)</label><input type="file" name="img" accept="image/jpeg,image/png,image/webp">
+        <button class="primary">Qo'shish</button><div class="err"></div></form>
+      <form class="panel" id="revForm"><h3 style="margin-top:0">${ic('send', 18)} Fikr qo'shish</h3>
+        <label>Ism</label><input name="name" required maxlength="80">
+        <label>Fikr matni</label><textarea name="quote" rows="6" required maxlength="1200"></textarea>
+        <button class="primary">Qo'shish</button><div class="err"></div></form>
+    </div>
+    <h2 class="sec">Qo'shilganlar (${list.length})</h2>
+    <div class="ares-list">${list.map((t) => `<div class="panel row">${t.image ? `<img class="athumb" src="/uploads/${esc(t.image)}" alt="">` : `<span class="av">${esc(initials(t.name))}</span>`}
+      <span class="grow"><b>${esc(t.name)}</b> ${t.kind === 'result' ? `<span class="badge gold">Band ${fmtB(t.overall)}</span>` : '<span class="badge">Fikr</span>'}<br><span class="mute small">${esc((t.quote || '').slice(0, 110))}</span></span>
+      <button data-tdel="${t.id}">O'chirish</button></div>`).join('') || '<p class="mute">Hali hech narsa qo\'shilmagan.</p>'}</div>`;
+  const fail = (f, m) => { f.querySelector('.err').textContent = m; };
+  $('#resForm').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)), btn = f.querySelector('button'); fail(f, ''); btn.disabled = true;
+    try {
+      let image = null; const file = f.img.files[0];
+      if (file) { const r = await fetch('/api/admin/timg', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file }); const j = await r.json(); if (!r.ok) throw new Error(j.error); image = j.file; }
+      const n = (v) => String(v || '').replace(',', '.').trim();
+      await api('admin/testimonials', { kind: 'result', name: d.name, overall: n(d.overall), quote: d.quote, image, bands: Object.fromEntries(['L', 'R', 'W', 'S'].map((k) => [k, [n(d[k + '0']), n(d[k + '1'])]])) });
+      adminResults();
+    } catch (x) { fail(f, x.message); btn.disabled = false; }
+  };
+  $('#revForm').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)); fail(f, '');
+    try { await api('admin/testimonials', { kind: 'review', name: d.name, quote: d.quote }); adminResults(); } catch (x) { fail(f, x.message); }
+  };
+  $$('[data-tdel]').forEach((b) => (b.onclick = async () => { if (await ask("O'chirilsinmi?")) { await api(`admin/testimonials/${b.dataset.tdel}/delete`, {}); adminResults(); } }));
+}
 
 async function adminMaterials() {
   const all = await api('materials');
@@ -648,7 +689,7 @@ async function route() {
     quiz: () => (me ? quiz(+a, b) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
-    admin: async () => { if (!me?.admin) return signin(); await ({ colloc: async () => { app.innerHTML = adminTabs('colloc') + '<div id="cadm"></div>'; await adminColloc($('#cadm')); }, materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, broadcast: adminBroadcast }[a] || admin)(); adminStats(); },
+    admin: async () => { if (!me?.admin) return signin(); await ({ colloc: async () => { app.innerHTML = adminTabs('colloc') + '<div id="cadm"></div>'; await adminColloc($('#cadm')); }, materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, results: adminResults, broadcast: adminBroadcast }[a] || admin)(); adminStats(); },
   };
   try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }

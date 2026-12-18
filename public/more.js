@@ -229,7 +229,8 @@ const FAQ = [
 ];
 const plus = (n) => (n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
 async function landing(idp) {
-  const st = await api('stats').catch(() => ({}));
+  const [st, tms] = await Promise.all([api('stats').catch(() => ({})), api('testimonials').catch(() => [])]);
+  const results = tms.filter((t) => t.kind === 'result'), reviews = tms.filter((t) => t.kind === 'review');
   const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
   const stats = [[st.users || 0, "o'quvchi"], [st.attempts || 0, 'ishlangan test'], [st.hours || 0, 'soat mashq'], [L + R + W + S + T + (st.materials || 0), 'test va material']].filter(([n]) => n >= 5);
   const skills = [
@@ -264,15 +265,15 @@ async function landing(idp) {
       <div class="lh-badge">${ic('check', 14)} Band 7.5</div>
     </div>
   </section>
-  ${stats.length ? `<div class="land-stats"><span class="live"><i></i> TBV platformasida hozir</span>${stats.map(([n, t]) => `<div><b>${plus(n)}</b><span>${t}</span></div>`).join('')}</div>` : ''}
+  ${stats.length ? `<div class="land-stats"><span class="live"><i></i> TBV platformasida hozir</span>${stats.map(([n, t]) => `<div data-rv><b data-count="${n}">${plus(n)}</b><span>${t}</span></div>`).join('')}</div>` : ''}
   ${idp}
 
   <h2 class="sec land-h">Hammasi bir joyda</h2><p class="land-sub">IELTS'ning har bir bo'limiga bitta platformada tayyorlaning.</p>
-  <div class="land-skills">${skills.map(([i, n, spec, cnt, h], k) => `<a class="lskill lt-${i}" href="${h}"><span class="lsk-num">${k + 1}</span><span class="tile">${ic(i, 22)}</span><b>${n}</b>
+  <div class="land-skills">${skills.map(([i, n, spec, cnt, h], k) => `<a class="lskill lt-${i}" href="${h}" data-rv><span class="lsk-num">${k + 1}</span><span class="tile">${ic(i, 22)}</span><b>${n}</b>
     <div class="lsk-spec">${spec.map((x) => `<span>${x}</span>`).join('')}</div><span class="lsk-cnt">${cnt}</span><span class="lsk-go">Ko'rish ${ic('arrow', 14)}</span></a>`).join('')}</div>
-  <div class="land-extra">${extra.map(([i, n, d, cnt, h]) => `<a class="lextra lt-${i}" href="${h}"><span class="tile">${ic(i, 20)}</span><span><b>${n}</b><small>${d}</small></span><span class="lsk-cnt">${cnt}</span></a>`).join('')}</div>
+  <div class="land-extra">${extra.map(([i, n, d, cnt, h]) => `<a class="lextra lt-${i}" href="${h}" data-rv><span class="tile">${ic(i, 20)}</span><span><b>${n}</b><small>${d}</small></span><span class="lsk-cnt">${cnt}</span></a>`).join('')}</div>
 
-  <section class="land-plan">
+  <section class="land-plan" data-rv>
     <div class="lpl-text"><span class="lh-eyebrow dark">${ic('target', 13)} BEPUL SHAXSIY REJA</span><h2>Maqsad bandingizni belgilang, reja o'zi tuziladi</h2>
       <p>Maqsad va imtihon sanasini kiritasiz. Platforma har kuni qaysi test va mashqni bajarishni ko'rsatadi, natijalaringizga qarab hozirgi darajangizni hisoblaydi.</p>
       <a class="btn primary lg" href="#/signin">Rejamni tuzish ${ic('arrow', 16)}</a></div>
@@ -282,14 +283,14 @@ async function landing(idp) {
       <div class="lpl-est"><span>Imtihon kuni taxmini</span><b>7.0 – 7.5</b></div></div>
   </section>
 
-  <section class="land-real">
+  <section class="land-real" data-rv>
     <div><span class="lh-eyebrow dark">${ic('practice', 13)} TEST OYNASI</span><h2>Haqiqiy imtihon bilan bir xil</h2><p>Test oynasi kompyuterdagi IELTS kabi ishlaydi. Shu muhitda mashq qilsangiz, imtihonda vaqtingiz interfeysni o'rganishga ketmaydi.</p>
       <a class="btn lg" href="#/practice/reading" style="margin-top:16px">Bepul testni ochish ${ic('arrow', 16)}</a></div>
     <ul>${[['clock', 'Taymer', "Vaqt oz qolganda ogohlantiradi"], ['writing', 'Highlight va izoh', "Matnni belgilab, yoniga izoh yozing"], ['flag', 'Savolni belgilash', "Keyin qaytish uchun bayroqcha qo'ying"], ['practice', 'Savollar navigatori', "Qaysi savol javobsiz qolgani ko'rinib turadi"], ['contrast', 'Shrift va kontrast', "Ko'zingizga qulay o'lcham tanlang"], ['check', 'Darhol natija', "Band, to'g'ri javoblar va izohlar"]]
       .map(([i, t, d]) => `<li><span class="tile sm">${ic(i, 17)}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul>
   </section>
 
-  <section class="land-weak">
+  <section class="land-weak" data-rv>
     <div class="lw-text"><span class="lh-eyebrow dark">${ic('progress', 13)} KUCHLI VA ZAIF TOMONLAR</span><h2>Ball qayerda yo'qolayotganini ko'ring</h2>
       <p>Har bir testdan keyin savollar turi bo'yicha aniqligingiz hisoblanadi. Qaysi turga ko'proq mashq kerakligini platforma o'zi ko'rsatadi, xato savollar esa xatolar daftariga tushadi.</p></div>
     <div class="lw-card"><small class="demo">Namuna</small>
@@ -297,10 +298,11 @@ async function landing(idp) {
       <div class="lw-tags"><span class="bad">Ko'proq mashq kerak: <b>Matching features · 45%</b></span><span class="good">Eng kuchli: <b>True/False/Not Given · 78%</b></span></div></div>
   </section>
 
+  ${resultsBlock(results)}${reviewsBlock(reviews)}
   <h2 class="sec land-h">Faqat IELTS emas</h2><p class="land-sub">Topic Based Vocabulary vositalari bilan umumiy ingliz tilingizni ham kuchaytiring.</p>
-  <div class="feats">${TOOLS.map(([i, t, d]) => `<div class="feat"><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+  <div class="feats">${TOOLS.map(([i, t, d]) => `<div class="feat" data-rv><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
 
-  <section class="land-prem">
+  <section class="land-prem" data-rv>
     <div class="lp-head"><span class="badge gold">${ic('premium', 12)} PREMIUM</span><h2>Premium bilan hammasi ochiq</h2><p>Barcha testlar va Topic Based Vocabulary'ning mualliflik materiallari.</p><a class="btn lg" href="#/practice/premium">Batafsil ${ic('arrow', 16)}</a></div>
     <div class="lp-list">${PERKS.map(([i, t, d]) => `<div><span class="tile sm">${ic(i, 16)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
   </section>
@@ -308,8 +310,65 @@ async function landing(idp) {
   <h2 class="sec land-h">Ko'p beriladigan savollar</h2>
   <div class="land-faq">${FAQ.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${q}${ic('arrow', 16)}</summary><p>${a}</p></details>`).join('')}</div>
 
-  <section class="land-final"><h2>Bugun birinchi testni ishlab ko'ring</h2><p>Ro'yxatdan o'tish bepul. Bir necha daqiqada darajangizni bilib olasiz.</p>
+  <section class="land-final" data-rv><h2>Bugun birinchi testni ishlab ko'ring</h2><p>Ro'yxatdan o'tish bepul. Bir necha daqiqada darajangizni bilib olasiz.</p>
     <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="https://t.me/tb_vbot" target="_blank" rel="noopener">${ic('send', 16)} Telegram'da ochish</a></div></section>`;
+  landAnimate();
+}
+// ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
+const BK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
+const initials = (n) => n.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 2).toUpperCase();
+const fmtB = (b) => (b == null ? '' : Number(b).toFixed(1));
+function resultCard(t) {
+  const bands = t.bands ? Object.entries(t.bands) : [];
+  return `<article class="rcard">${t.image ? `<button type="button" class="rc-img" data-img="/uploads/${esc(t.image)}"><img src="/uploads/${esc(t.image)}" alt="${esc(t.name)} sertifikati" loading="lazy"><span>${ic('search', 14)}</span></button>` : `<div class="rc-cover"><small>IELTS · OVERALL</small><b>${fmtB(t.overall)}</b><span>${ic('trophy', 14)} TBV o'quvchisi</span></div>`}
+    <div class="rc-body"><div class="rc-head"><span class="av">${esc(initials(t.name))}</span><b>${esc(t.name)}</b><span class="rc-ov"><small>OVERALL</small>${fmtB(t.overall)}</span></div>
+    ${bands.length ? `<div class="rc-bands">${bands.map(([k, [a, b]]) => `<span title="${BK[k]}"><i>${k}</i>${a != null ? `${fmtB(a)} › ` : ''}<b>${fmtB(b)}</b></span>`).join('')}</div>` : ''}
+    ${t.quote ? `<p class="rc-q">“${esc(t.quote)}”</p>` : ''}</div></article>`;
+}
+function marquee(cards, cls, speed) {
+  if (!cards.length) return '';
+  const many = cards.length >= 3; // kam bo'lsa aylantirmaymiz
+  return `<div class="mq ${cls}${many ? '' : ' static'}" style="--dur:${Math.max(20, cards.length * speed)}s"><div class="mq-track">${cards.join('')}${many ? cards.join('').replace(/<article /g, '<article aria-hidden="true" ') : ''}</div></div>`;
+}
+function resultsBlock(list) {
+  if (!list.length) return '';
+  const top = Math.max(...list.map((t) => t.overall || 0));
+  return `<h2 class="sec land-h" data-rv>O'quvchilarimiz natijalari</h2><p class="land-sub" data-rv>Haqiqiy IELTS sertifikatlari${top ? `: eng yuqorisi <b>${fmtB(top)}</b>` : ''}.</p>${marquee(list.map(resultCard), 'mq-res', 7)}`;
+}
+function reviewsBlock(list) {
+  if (!list.length) return '';
+  const card = (t) => `<article class="vcard"><p>${esc(t.quote)}</p><div><span class="av">${esc(initials(t.name))}</span><b>${esc(t.name)}</b></div></article>`;
+  const half = list.length >= 6 ? Math.ceil(list.length / 2) : list.length, a = list.slice(0, half).map(card), b = list.slice(half).map(card);
+  return `<h2 class="sec land-h" data-rv>O'quvchilar fikri</h2>${marquee(a, 'mq-rev', 8)}${b.length ? marquee(b, 'mq-rev rev2', 8) : ''}`;
+}
+// animatsiyalar: ekranga chiqqanda paydo bo'lish, raqamlar sanog'i, test oynasi qiyaligi, rasm kattalashtirish
+function landAnimate() {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const els = $$('[data-rv]');
+  if (reduce || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); }
+  else {
+    const show = (el) => { if (el.classList.contains('in')) return; el.classList.add('in'); io.unobserve(el); el.querySelectorAll('[data-count]').forEach(countUp); };
+    // ko'ringan blok va undan yuqoridagi hamma bloklar ochiladi (tez pastga tushilganda bo'sh joy qolmasin)
+    const io = new IntersectionObserver((xs) => xs.forEach((x) => { if (!x.isIntersecting) return; const k = els.indexOf(x.target); els.slice(0, k + 1).forEach(show); }), { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    els.forEach((e, i) => { e.style.setProperty('--d', (i % 4) * 70 + 'ms'); io.observe(e); });
+  }
+  function countUp(el) {
+    if (reduce || el.dataset.done) return; el.dataset.done = 1;
+    const to = +el.dataset.count || 0, shown = plus(to), t0 = performance.now(), dur = 1400;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? String(Math.round(to * e)) : shown; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  $$('.land-stats [data-count]').forEach((b) => { if (b.closest('.in')) countUp(b); });
+  const shot = $('.lh-shot'), hero = $('.land-hero');
+  if (shot && hero && !reduce && matchMedia('(pointer:fine)').matches) {
+    hero.addEventListener('pointermove', (e) => { const r = hero.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      shot.style.transform = `perspective(1200px) rotateY(${-6 + x * 8}deg) rotateX(${2 - y * 6}deg)`; });
+    hero.addEventListener('pointerleave', () => { shot.style.transform = ''; });
+  }
+  $$('[data-img]').forEach((b) => (b.onclick = () => {
+    const box = document.createElement('div'); box.className = 'lightbox'; box.innerHTML = `<img src="${b.dataset.img}" alt=""><button type="button" aria-label="Yopish">${ic('x', 20)}</button>`;
+    box.onclick = () => box.remove(); document.body.appendChild(box);
+  }));
 }
 async function referralBlock(box) {
   if (!box || !me || !window.BOT) return;
