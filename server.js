@@ -75,6 +75,7 @@ function tgUser(tg) {
   return nid;
 }
 db.exec(`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS typing(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mode TEXT, wpm REAL, acc REAL, errors INTEGER, sec REAL, created INTEGER);
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, file TEXT NOT NULL, status TEXT DEFAULT 'pending', note TEXT, created INTEGER, decided INTEGER);`);
 for (const col of ['plan_days INTEGER', 'amount INTEGER']) { try { db.exec('ALTER TABLE payments ADD COLUMN ' + col); } catch {} }
 const getSetting = (k) => q('SELECT value FROM settings WHERE key=?').get(k)?.value || '';
@@ -1313,6 +1314,22 @@ async function api(req, res, url) {
       admin(); await readJson(req);
       q('DELETE FROM mocks WHERE id=?').run(id);
       return send(res, 200, { ok: true });
+    case 'GET /api/typing': {
+      need();
+      return send(res, 200, {
+        best: Object.fromEntries(q('SELECT mode, MAX(wpm) w FROM typing WHERE user_id=? GROUP BY mode').all(user.id).map((r) => [r.mode, r.w])),
+        recent: q('SELECT mode, wpm, acc, created FROM typing WHERE user_id=? ORDER BY id DESC LIMIT 80').all(user.id), total: q('SELECT COUNT(*) n FROM typing WHERE user_id=?').get(user.id).n });
+    }
+    case 'POST /api/typing': {
+      need();
+      const b = await readJson(req), wpm = Number(b.wpm), acc = Number(b.acc), sec = Number(b.sec), errors = Math.max(0, Math.round(Number(b.errors) || 0));
+      if (!['t30', 't60', 'w50', 'w250'].includes(b.mode) || !(wpm >= 0 && wpm <= 220) || !(acc >= 0 && acc <= 100) || !(sec >= 5 && sec <= 900)) fail(400, 'Natija qabul qilinmadi');
+      const last = q('SELECT created FROM typing WHERE user_id=? ORDER BY id DESC LIMIT 1').get(user.id);
+      if (last && Date.now() - last.created < 4000) fail(429, 'Biroz sekinroq');
+      const prevBest = q('SELECT MAX(wpm) w FROM typing WHERE user_id=? AND mode=?').get(user.id, b.mode).w;
+      q('INSERT INTO typing(user_id, mode, wpm, acc, errors, sec, created) VALUES(?,?,?,?,?,?,?)').run(user.id, b.mode, wpm, acc, errors, sec, Date.now());
+      return send(res, 200, { ok: true, record: prevBest != null && wpm > prevBest && wpm > 0 });
+    }
     case 'POST /api/ping': {
       if (!user) return send(res, 200, { ok: false });
       const b = await readJson(req);
@@ -1435,7 +1452,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/logo.png': 'logo.png' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 http.createServer(async (req, res) => {
