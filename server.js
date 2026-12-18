@@ -109,6 +109,15 @@ async function botSend(chatId, text, photoFile, markup) {
     }
   } catch (e) { console.error('Bot xabari yuborilmadi:', e.message); return false; }
 }
+// Yangi to'lov cheki: bazaga yozish va adminlarga tasdiqlash tugmalari bilan yuborish (sayt ham, bot ham shu yerdan o'tadi)
+function submitPayment(user, plan, file, ext, full) {
+  const pid = Number(q('INSERT INTO payments(user_id,file,created,plan_days,amount) VALUES(?,?,?,?,?)').run(user.id, file, Date.now(), plan.d, plan.p).lastInsertRowid);
+  const who = user.tg_name || user.username;
+  for (const a of q("SELECT username FROM users WHERE is_admin=1").all())
+    botSend(tgIdOf(a.username), `💳 Yangi to'lov cheki #${pid}\nFoydalanuvchi: ${who}\nTarif: ${planName(plan.d)}\nSumma: ${plan.p.toLocaleString('ru-RU')} so'm${user.premium_until > Date.now() ? `\n(Uzaytirish: hozirgi Premium ${fmtDate(user.premium_until)} gacha)` : ''}`, ext === '.pdf' ? null : full,
+      { inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: 'pay:ok:' + pid }, { text: '❌ Rad etish', callback_data: 'pay:no:' + pid }]] });
+  return pid;
+}
 const tgIdOf = (username) => /^tg_(\d+)$/.exec(username || '')?.[1];
 function decidePayment(id, approve, note) {
   const p = q('SELECT p.*, u.username FROM payments p JOIN users u ON u.id=p.user_id WHERE p.id=?').get(id);
@@ -128,7 +137,7 @@ function decidePayment(id, approve, note) {
 const openBtn = (text, hash) => (process.env.SITE_URL || process.env.RAILWAY_PUBLIC_DOMAIN) ? { inline_keyboard: [[{ text, web_app: { url: (process.env.SITE_URL || 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN) + '/' + hash } }]] } : undefined;
 const SITE_BASE = () => process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
 const menuKb = () => { if (!SITE_BASE()) return undefined; const b = (t, h) => ({ text: t, web_app: { url: SITE_BASE() + '/' + h } });
-  return { keyboard: [[b('🎧 IELTS', '#/practice/listening'), b('🎓 TKT', '#/tkt')], [b("💳 Premium to'lov qilish", '#/practice/premium')], [{ text: "👨‍💻 Adminga bog'lanish" }]], resize_keyboard: true, is_persistent: true }; };
+  return { keyboard: [[b('🎧 IELTS', '#/practice/listening'), b('🎓 TKT', '#/tkt')], [{ text: "💳 Premium to'lov qilish" }], [{ text: "👨‍💻 Adminga bog'lanish" }]], resize_keyboard: true, is_persistent: true }; };
 // --- taklif (referral)
 const REF_GOAL = Number(process.env.REF_GOAL || 5);
 // Taklif aksiyasi ("5 ta do'st = bepul Premium") vaqtincha o'chiq. Qayta yoqish: Railway'da REF_REWARD=1
@@ -402,6 +411,58 @@ async function botCall(method, payload) {
   const r = await fetch(`${process.env.TG_API || "https://api.telegram.org"}/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(60000) });
   return r.json();
 }
+// --- Botda to'lov: tarif -> karta raqami -> chek rasmi
+const payWait = new Map(); // tg id -> { d, t }
+const hesc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const adminBtn = () => ({ inline_keyboard: [[{ text: '💬 Adminga yozish', url: 'https://t.me/' + (ADMIN_TG[0] || 'murojaat_u') }]] });
+async function payStart(chatId, tg) {
+  const me = q('SELECT * FROM users WHERE username=?').get('tg_' + tg.id);
+  const say = (text, markup, html) => botCall('sendMessage', { chat_id: chatId, text, reply_markup: markup, ...(html ? { parse_mode: 'HTML' } : {}) });
+  if (!me) return say("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
+  if (me.is_admin || me.premium_until >= FOREVER) return say("Sizda doimiy Premium bor ✅");
+  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳ Biroz kuting, tasdiqlanishi bilan xabar beraman.");
+  if (!getSetting('card')) return say("Karta raqami hozircha kiritilmagan. Iltimos, admin bilan bog'laning 👇", adminBtn());
+  const ps = plans();
+  if (ps.length === 1) return payCard(chatId, tg, ps[0].d);
+  return say("💳 Premium tarifini tanlang 👇", { inline_keyboard: ps.map((x) => [{ text: `${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm`, callback_data: 'plan:' + x.d }]) });
+}
+async function payCard(chatId, tg, d) {
+  const plan = plans().find((x) => x.d === d);
+  if (!plan) return;
+  payWait.set(tg.id, { d, t: Date.now() });
+  return botCall('sendMessage', { chat_id: chatId, parse_mode: 'HTML', text:
+    `💳 <b>Premium — ${hesc(planName(plan.d))}</b>\n\nTo'lanadigan summa: <b>${plan.p.toLocaleString('ru-RU')} so'm</b>\n\nKarta raqami (bosib nusxalang):\n<code>${hesc(getSetting('card'))}</code>${getSetting('holder') ? `\nKarta egasi: <b>${hesc(getSetting('holder'))}</b>` : ''}\n\n1️⃣ Summani shu kartaga o'tkazing.\n2️⃣ <b>Chekning rasmini (skrinshotini) shu chatga yuboring</b> 📎\n\nChek tekshirilib, odatda 1–2 soat ichida Premium yoqiladi.` });
+}
+async function payReceipt(m) {
+  const w = payWait.get(m.from.id);
+  const chatId = m.chat.id, say = (text, markup) => botCall('sendMessage', { chat_id: chatId, text, reply_markup: markup });
+  if (!w || Date.now() - w.t > 2 * 3600e3) { payWait.delete(m.from.id); return say("Avval «💳 Premium to'lov qilish» tugmasini bosing, keyin chekni yuboring."); }
+  const me = q('SELECT * FROM users WHERE username=?').get('tg_' + m.from.id);
+  const plan = plans().find((x) => x.d === w.d);
+  if (!me || !plan) return say("Qaytadan «💳 Premium to'lov qilish» tugmasini bosing.");
+  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳");
+  const doc = m.document, ph = m.photo?.[m.photo.length - 1];
+  const fid = ph?.file_id || doc?.file_id;
+  const mime = doc?.mime_type || (ph ? 'image/jpeg' : '');
+  const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'application/pdf': '.pdf' }[mime];
+  if (!fid || !ext) return say("Chekni rasm (JPG, PNG) yoki PDF ko'rinishida yuboring 📎");
+  if ((ph?.file_size || doc?.file_size || 0) > 8e6) return say("Fayl 8 MB dan katta. Kichikroq rasm yuboring.");
+  try {
+    const gf = await botCall('getFile', { file_id: fid });
+    if (!gf.ok || !gf.result?.file_path) throw new Error('getFile');
+    const r = await fetch(`${process.env.TG_API || 'https://api.telegram.org'}/file/bot${BOT_TOKEN}/${gf.result.file_path}`, { signal: AbortSignal.timeout(30000) });
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!r.ok || !buf.length || buf.length > 8e6) throw new Error('download');
+    const file = 'chek-' + crypto.randomBytes(12).toString('hex') + ext, full = path.join(FILES, file);
+    fs.writeFileSync(full, buf);
+    submitPayment(me, plan, file, ext, full);
+    payWait.delete(m.from.id);
+    return say("✅ Chek qabul qilindi! Admin tekshirib, odatda 1–2 soat ichida Premium'ni yoqadi. Natijasi haqida shu yerda xabar beraman.");
+  } catch (e) {
+    console.error('Bot cheki:', e.message);
+    return say("Chekni qabul qilib bo'lmadi. Birozdan keyin qayta yuboring yoki adminga yozing 👇", adminBtn());
+  }
+}
 async function onUpdate(u) {
   const m = u.message, cb = u.callback_query;
   if (m?.text?.startsWith('/start')) {
@@ -419,8 +480,10 @@ async function onUpdate(u) {
     return botCall('sendMessage', { chat_id: m.chat.id, text: "Topic Based Vocabulary IELTS platformasiga xush kelibsiz! 🎓\n\n📚 CD IELTS testlar, AI Writing tekshiruvi va Premium materiallar.\nQuyidagi tugma orqali oching 👇\n\n/kunlik — har kuni 1 ta foydali ibora\n/taklif — do'stlarni taklif qilib Premium oling",
       reply_markup: menuKb() || openBtn('📚 Platformani ochish', '#/') });
   }
+  if (m && (m.photo || m.document) && m.chat?.type === 'private') return payReceipt(m);
   if (m?.text) {
     const cmd = m.text.trim().split(/[\s@]/)[0].toLowerCase();
+    if (m.text.includes("Premium to'lov")) return payStart(m.chat.id, m.from);
     if (m.text.includes("Adminga bog'lanish")) return botCall('sendMessage', { chat_id: m.chat.id, text: "Savol, to'lov yoki texnik muammo bo'yicha adminga yozing 👇", reply_markup: { inline_keyboard: [[{ text: '💬 Adminga yozish', url: 'https://t.me/' + (ADMIN_TG[0] || 'murojaat_u') }]] } });
     const me = q('SELECT * FROM users WHERE username=?').get('tg_' + m.from.id);
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
@@ -454,6 +517,12 @@ async function onUpdate(u) {
       return reply(`🎁 Do'stlaringizni taklif qiling!\n\n${REF_GOAL} ta do'stingiz shu havola orqali qo'shilsa, TBV Premium sizga bepul.\nHozircha: ${n}/${REF_GOAL}\n\nSizning havolangiz:\nhttps://t.me/${BOT_USERNAME}?start=ref_${me.id}`);
     }
     if (cmd === '/yordam') return reply("Savollar, to'lov yoki texnik muammo bo'yicha: @murojaat_u\nKanal: @topic_based_vocabulary");
+  }
+  if (cb?.data?.startsWith('plan:')) {
+    await botCall('answerCallbackQuery', { callback_query_id: cb.id });
+    const me = q('SELECT * FROM users WHERE username=?').get('tg_' + cb.from.id);
+    if (!me || q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return payStart(cb.message.chat.id, cb.from);
+    return payCard(cb.message.chat.id, cb.from, Number(cb.data.slice(5)));
   }
   if (cb?.data?.startsWith('pay:')) {
     const [, act, pid] = cb.data.split(':');
@@ -857,11 +926,7 @@ async function api(req, res, url) {
           for await (const chunk of source) { if ((size += chunk.length) > 8e6) fail(413, 'Fayl 8 MB dan katta'); yield chunk; }
         }, fs.createWriteStream(full));
       } catch (e) { fs.rmSync(full, { force: true }); throw e; }
-      const pid = Number(q('INSERT INTO payments(user_id,file,created,plan_days,amount) VALUES(?,?,?,?,?)').run(user.id, file, Date.now(), plan.d, plan.p).lastInsertRowid);
-      const who = user.tg_name || user.username;
-      for (const a of q("SELECT username FROM users WHERE is_admin=1").all())
-        botSend(tgIdOf(a.username), `💳 Yangi to'lov cheki #${pid}\nFoydalanuvchi: ${who}\nTarif: ${planName(plan.d)}\nSumma: ${plan.p.toLocaleString('ru-RU')} so'm${user.premium_until > Date.now() ? `\n(Uzaytirish: hozirgi Premium ${fmtDate(user.premium_until)} gacha)` : ''}`, ext === '.pdf' ? null : full,
-          { inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: 'pay:ok:' + pid }, { text: '❌ Rad etish', callback_data: 'pay:no:' + pid }]] });
+      submitPayment(user, plan, file, ext, full);
       return send(res, 200, { ok: true });
     }
     case 'GET /api/admin/payments':
