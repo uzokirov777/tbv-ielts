@@ -128,7 +128,7 @@ function decidePayment(id, approve, note) {
 const openBtn = (text, hash) => (process.env.SITE_URL || process.env.RAILWAY_PUBLIC_DOMAIN) ? { inline_keyboard: [[{ text, web_app: { url: (process.env.SITE_URL || 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN) + '/' + hash } }]] } : undefined;
 const SITE_BASE = () => process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
 const menuKb = () => { if (!SITE_BASE()) return undefined; const b = (t, h) => ({ text: t, web_app: { url: SITE_BASE() + '/' + h } });
-  return { keyboard: [[b('🎧 Listening', '#/practice/listening'), b('📖 Reading', '#/practice/reading')], [b('✍️ Writing', '#/practice/writing'), b('🎤 Speaking', '#/practice/speaking')], [b('🎓 TKT exam', '#/tkt')], [b('📚 Full mock — 👑 Premium', '#/mock')], [b("💳 Premium to'lov qilish", '#/practice/premium')]], resize_keyboard: true, is_persistent: true }; };
+  return { keyboard: [[b('🎧 IELTS', '#/practice/listening'), b('🎓 TKT', '#/tkt')], [b("💳 Premium to'lov qilish", '#/practice/premium')], [{ text: "👨‍💻 Adminga bog'lanish" }]], resize_keyboard: true, is_persistent: true }; };
 // --- taklif (referral)
 const REF_GOAL = Number(process.env.REF_GOAL || 5);
 // Taklif aksiyasi ("5 ta do'st = bepul Premium") vaqtincha o'chiq. Qayta yoqish: Railway'da REF_REWARD=1
@@ -421,6 +421,7 @@ async function onUpdate(u) {
   }
   if (m?.text) {
     const cmd = m.text.trim().split(/[\s@]/)[0].toLowerCase();
+    if (m.text.includes("Adminga bog'lanish")) return botCall('sendMessage', { chat_id: m.chat.id, text: "Savol, to'lov yoki texnik muammo bo'yicha adminga yozing 👇", reply_markup: { inline_keyboard: [[{ text: '💬 Adminga yozish', url: 'https://t.me/' + (ADMIN_TG[0] || 'murojaat_u') }]] } });
     const me = q('SELECT * FROM users WHERE username=?').get('tg_' + m.from.id);
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
     const needAcc = () => reply("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
