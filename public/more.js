@@ -65,7 +65,7 @@ const PERKS = [
   ['free-articles', '42-Day Article Challenge', 'New Scientist maqolalari · har kuni 1 ta'],
   ['speaking', 'Shadowing marafoni', 'Talaffuz va intonatsiya · 30 kun'],
 ];
-const premiumBanner = () => `<a class="pbanner" href="#/practice/premium"><span><span class="badge gold">${ic('premium', 12)} PREMIUM</span><b>Barcha materiallar: ${priceLine()}</b><small>${planSub()}</small></span><span class="btn">Batafsil ${ic('arrow', 16)}</span></a>`;
+const premiumBanner = () => `<a class="plock" href="${me ? '#/practice/premium' : '#/signin'}"><span class="tile sm locked">${ic('lock', 17)}</span><span><b>Bu bo'lim materiallari Premium a'zolar uchun</b><small>${me ? "Ochish uchun Premium sahifasiga o'ting" : 'Avval tizimga kiring'}</small></span><span class="go">${me ? 'Batafsil' : 'Kirish'} ${ic('arrow', 15)}</span></a>`;
 const skillTabs = () => '';
 const tabHero = (k, extra = '') => { const t = TABS.find((x) => x[0] === k); return `<div class="hero hero-sm"><span class="tile">${ic(t[2], 26)}</span><div><h1>${SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1]}</h1><p>${TAB_DESC[k]}</p>${extra}</div></div>`; };
 async function materialsBlock(section) {
@@ -178,8 +178,9 @@ async function skillTests(skill) {
   if ($('#sort')) { $('#sort').value = tf.sort; $('#sort').onchange = (e) => { tf.sort = e.target.value; draw(); }; }
   draw();
   if (skill === 'speaking') return;
+  if (!me?.premium) return;
   const html = await materialsBlock('cd-tests');
-  if ($('#mat') && !(me?.premium && html.includes('class="empty"'))) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + html;
+  if ($('#mat') && !html.includes('class="empty"')) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + html;
 }
 const sectionCards = (keys = TABS.map((t) => t[0])) => `<div class="sections">${keys.map((k) => { const [, n, i] = TABS.find((t) => t[0] === k);
   return `<a class="section" href="#/practice/${k}"><span class="tile sm">${ic(i, 18)}</span><span><b>${n}</b><small>${TAB_DESC[k]}</small></span>${ic('arrow', 16)}</a>`; }).join('')}</div>`;
@@ -210,14 +211,14 @@ async function home() {
     const greet = `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="badge gold">${ic('premium', 12)} Premium</span>` : ''}</div>`;
     const dl = me.premium && !me.admin && me.until < 4e12 ? daysLeft(me.until) : 99;
     const expBox = dl <= 7 ? `<a class="expwarn" href="#/practice/premium">${ic('clock', 18)}<span><b>Premium ${dl ? `${dl} kundan keyin tugaydi` : 'bugun tugaydi'}</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} · uzaytirsangiz, yangi muddat ustiga qo'shiladi</small></span><span class="go">Uzaytirish ${ic('arrow', 15)}</span></a>` : '';
-    app.innerHTML = `${greet}${expBox}<div id="dash"></div><div id="resume"></div><div id="feats"></div>${me.premium ? '' : premiumMini()}<div id="refbox"></div><div id="recent"></div>${idp}`;
+    app.innerHTML = `${greet}${expBox}<div id="dash"></div><div id="resume"></div><div id="feats"></div><div id="refbox"></div><div id="recent"></div>${idp}`;
     dashboard(); resumeBlock(); referralBlock($('#refbox'));
     return;
   }
   // Kirmagan mehmon: birinchi ekranda taklif
   app.innerHTML = `<section class="welcome"><h1>IELTS'ga tayyorlanish platformasi</h1><p>Haqiqiy CD formatidagi testlar, AI Writing tekshiruvi, Mock exam va Topic Based Vocabulary materiallari — bir joyda.</p>
       <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/practice/reading">${ic('practice', 16)} Testlarni ko'rish</a></div></section>
-    ${featuresGrid()}${premiumMini()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
+    ${featuresGrid()}<h2 class="sec">Materiallar</h2>${sectionCards()}${idp}`;
 }
 async function referralBlock(box) {
   if (!box || !me || !window.BOT) return;

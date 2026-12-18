@@ -72,7 +72,7 @@ async function api(url, body) {
 async function refreshMe() {
   const r = await api('me');
   me = r.user; window.BOT = r.bot; window.AI = r.ai; window.COUNTS = r.counts || {}; if (r.plans?.length) window.PLANS = r.plans;
-  const pl = document.getElementById('premLink'); if (pl) pl.lastChild.textContent = ` Premium · ${priceShort()}`;
+  const pl = document.getElementById('premLink'); if (pl) pl.lastChild.textContent = ' Premium';
   // bo'sh material bo'limlari menyuda "Tez orada" bo'lib turadi (admin uchun emas)
   document.querySelectorAll('aside [data-sec]').forEach((a) => { const soon = !me?.admin && !r.counts?.[a.dataset.sec]; a.classList.toggle('soon', soon); a.title = soon ? "Tez orada qo'shiladi" : ''; });
   document.getElementById('adminLink').hidden = !me?.admin;
@@ -94,7 +94,7 @@ async function practice() {
     <span class="grow"></span><span class="mute" id="count"></span></div>
   ${pHero('writing', 'Writing', "Real imtihon savollari. Yozing, AI band va izoh beradi", `${tests.length} ta test`)}
   <div class="grid" id="grid"></div><div id="mat"></div>`;
-  materialsBlock('writing-questions').then((h) => { if ($('#mat') && !(me?.premium && h.includes('class="empty"'))) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + h; });
+  if (me?.premium) materialsBlock('writing-questions').then((h) => { if ($('#mat') && !h.includes('class="empty"')) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + h; });
 
   const draw = () => {
     const part = filters.part;
