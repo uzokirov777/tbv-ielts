@@ -43,16 +43,16 @@ const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['collocations', 'Coll
   ['writing-questions', 'Real Exam Writing', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
 const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kaliti
 const TAB_DESC = { 'cd-tests': '400+ CDI formatidagi test: haqiqiy imtihon formatida mashq', collocations: "Eng kerakli iboralar tayyor o'zbekcha tarjimasi bilan",
-  books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing", shadowing: 'Shadowing marafoni: talaffuz va intonatsiya · 30 kun',
-  articles: '42-Day Article Challenge: New Scientist maqolalari, har kuni 1 ta', 'stop-repeat-write': 'Listening Challenge: Stop – Repeat – Write · 27 kun', bonus: "Qo'shimcha materiallar" };
-const empty = (icon, title, text) => `<div class="empty"><span class="tile sm">${ic(icon, 18)}</span><b>${title}</b><span>${text}</span></div>`;
+  books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing", shadowing: 'Shadowing marafoni: talaffuz va intonatsiya, 30 kun',
+  articles: '42-Day Article Challenge: New Scientist maqolalari, har kuni 1 ta', 'stop-repeat-write': 'Listening Challenge: Stop – Repeat – Write, 27 kun', bonus: "Qo'shimcha materiallar" };
+const empty = (icon, title, text) => `<div class="empty"><b>${title}</b><span>${text}</span></div>`;
 // Tariflar serverdan keladi (/api/me → plans): [{d: kun (0 = doimiy), p: so'm}]
 window.PLANS = [{ d: 0, p: 49000 }];
 const som = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
 const planName = (d) => !d ? 'Doimiy' : d === 365 ? '12 oy' : d % 30 === 0 ? `${d / 30} oy` : `${d} kun`;
 const priceShort = () => PLANS.length === 1 ? `${som(PLANS[0].p)} so'm` : `${som(Math.min(...PLANS.map((x) => x.p)))} so'mdan`;
 const priceLine = () => PLANS.length === 1 ? `${planName(PLANS[0].d)} — ${som(PLANS[0].p)} so'm` : `${som(Math.min(...PLANS.map((x) => x.p)))} so'mdan`;
-const planSub = () => PLANS.every((x) => !x.d) ? "Bir marta to'lov · doimiy foydalanish" : `${PLANS.map((x) => planName(x.d)).join(' / ')} obuna · barcha materiallar`;
+const planSub = () => PLANS.every((x) => !x.d) ? "Bir marta to'lov, doimiy foydalanish" : `${PLANS.map((x) => planName(x.d)).join(' / ')} obuna, barcha materiallar`;
 const daysLeft = (until) => Math.max(0, Math.ceil((until - Date.now()) / 864e5));
 const untilText = (until) => until > 4e12 ? 'doimiy' : new Date(until).toLocaleDateString('uz-UZ') + ' gacha';
 const CONTACT = 'https://t.me/murojaat_u';
@@ -60,15 +60,15 @@ const REVIEWS = 'https://t.me/topic_based_vocabulary/2488';
 const PERKS = [
   ['words', "Collocations + o'zbekcha tarjima", 'Eng kerakli iboralar tayyor tarjimasi bilan'],
   ['practice', '400+ CDI formatidagi test', 'Haqiqiy imtihon formatida mashq qiling'],
-  ['listening', 'Listening Challenge', 'Stop – Repeat – Write · 27 kun'],
-  ['reading', 'Collocations in Use I', '12 mavzu · 500+ ibora · real kontekst'],
-  ['reading', 'Collocations in Use II', '12 mavzu · 240+ ibora · amaliy mashqlar'],
-  ['free-articles', '42-Day Article Challenge', 'New Scientist maqolalari · har kuni 1 ta'],
-  ['speaking', 'Shadowing marafoni', 'Talaffuz va intonatsiya · 30 kun'],
+  ['listening', 'Listening Challenge', 'Stop – Repeat – Write, 27 kun'],
+  ['reading', 'Collocations in Use I', '12 mavzu, 500+ ibora, real kontekst'],
+  ['reading', 'Collocations in Use II', '12 mavzu, 240+ ibora, amaliy mashqlar'],
+  ['free-articles', '42-Day Article Challenge', 'New Scientist maqolalari, har kuni 1 ta'],
+  ['speaking', 'Shadowing marafoni', 'Talaffuz va intonatsiya, 30 kun'],
 ];
-const premiumBanner = () => `<a class="plock" href="${me ? '#/practice/premium' : '#/signin'}"><span class="tile sm locked">${ic('lock', 17)}</span><span><b>Bu bo'lim materiallari Premium a'zolar uchun</b><small>${me ? "Ochish uchun Premium sahifasiga o'ting" : 'Avval tizimga kiring'}</small></span><span class="go">${me ? 'Batafsil' : 'Kirish'} ${ic('arrow', 15)}</span></a>`;
+const premiumBanner = () => `<a class="plock" href="${me ? '#/practice/premium' : '#/signin'}">${ic('lock', 18)}<span><b>Bu bo'lim Premium a'zolar uchun</b><small>${me ? "Obuna bo'lsangiz, materiallar shu sahifada ochiladi" : 'Avval tizimga kiring'}</small></span><span class="go">${me ? "Tariflarni ko'rish" : 'Kirish'}</span></a>`;
 const skillTabs = () => '';
-const tabHero = (k, extra = '') => { const t = TABS.find((x) => x[0] === k); return `<div class="hero hero-sm"><span class="tile">${ic(t[2], 26)}</span><div><h1>${SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1]}</h1><p>${TAB_DESC[k]}</p>${extra}</div></div>`; };
+const tabHero = (k) => { const t = TABS.find((x) => x[0] === k); return pHero('', SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1], TAB_DESC[k]); };
 async function materialsBlock(section) {
   if (!me) return premiumBanner();
   if (!me.premium) return premiumBanner();
@@ -91,7 +91,7 @@ async function sectionPage(k) {
 }
 const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'Taymer'], speaking: ['3 part', 'Savol-javob', 'Real savollar'] };
 const DESC = { listening: 'Haqiqiy audio testlar, darhol natija', reading: 'Imtihon formatidagi matnlar va band', writing: 'Real imtihon savollari, taymer va so\'z hisoblagich', speaking: 'Imtihon savollari, Part 1–3' };
-const skillHero = (k, extra = '') => `<div class="hero hero-sm"><span class="tile">${ic(k, 26)}</span><div><h1>${SKILLS.find((x) => x[0] === k)[2]}</h1><p>${DESC[k]}</p>${extra}</div></div>`;
+const skillHero = (k) => pHero('', SKILLS.find((x) => x[0] === k)[2], DESC[k]);
 
 const MATERIAL_TABS = ['collocations', 'books', 'shadowing', 'articles', 'stop-repeat-write', 'bonus'];
 // Mashq bo'limi: yuqoridagi tablar (testlar + materiallar bitta qatorda)
@@ -99,8 +99,12 @@ const PRACTICE_TABS = [['listening', 'Listening', 'listening'], ['reading', 'Rea
   ['articles', 'Articles', 'free-articles'], ['shadowing', 'Shadowing', 'speaking'], ['stop-repeat-write', 'Stop-Repeat', 'listening'], ['books', 'Books', 'reading'], ['bonus', 'Bonus', 'premium']];
 const practiceTabs = (k) => `<nav class="ptabs" aria-label="Mashq bo'limlari">${PRACTICE_TABS.map(([key, n, i]) => {
   const sec = TAB_SECTION[key] || key, soon = MATERIAL_TABS.includes(key) && window.COUNTS && !me?.admin && !COUNTS[sec];
-  return `<a href="#/practice/${key}" title="${(TABS.find((t) => t[0] === key) || [, n])[1]}" class="${key === k ? 'on' : ''}${soon ? ' soon' : ''}"${soon ? ' title="Tez orada qo\'shiladi"' : ''}>${ic(i, 16)} ${n}</a>`; }).join('')}</nav>`;
-const pHero = (icon, title, desc, count) => `<div class="phero"><span class="tile">${ic(icon, 28)}</span><div><h1>${title}</h1><p>${desc}</p>${count != null ? `<small>${count}</small>` : ''}</div></div>`;
+  return `<a href="#/practice/${key}" title="${(TABS.find((t) => t[0] === key) || [, n])[1]}" class="${key === k ? 'on' : ''}${soon ? ' soon' : ''}"${soon ? ' title="Tez orada qo\'shiladi"' : ''}>${n}</a>`; }).join('')}</nav>`;
+const pHero = (icon, title, desc, count) => `<header class="phead"><div><h1>${title}</h1><p>${desc}</p></div>${count != null ? `<span class="pcount">${count}</span>` : ''}</header>`;
+// Test ro'yxatidagi bitta qator
+const testRow = ({ cls, title, sub, cols, res, premium, lock, href, act }) => `<div class="trw tcard ${cls}"><div class="tr-n"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+  ${cols.map((c) => `<span class="tr-c">${c}</span>`).join('')}<span class="tr-r">${res}</span><span class="tr-p ${premium ? 'is-p' : ''}">${premium ? `${lock ? ic('lock', 13) : ''}Premium` : 'Bepul'}</span>
+  <a class="btn go" href="${href}">${act}</a></div>`;
 const FULL = { listening: 4, reading: 3, speaking: 3 };
 const MINS = { listening: 30, reading: 60, speaking: 14 };
 const partNo = (t) => +((t.parts.join(' ').match(/(?:part|passage|section)\s*(\d)/i) || [])[1] || 0);
@@ -115,22 +119,20 @@ async function tktPage() {
   const list = all.filter((t) => t.skill === 'tkt').map((t, i) => ({ ...t, i, mod: (TKT_MODS.find(([, , re]) => re.test(t.title)) || [''])[0] }));
   const mods = TKT_MODS.filter(([k]) => list.some((t) => t.mod === k));
   if (!mods.some(([k]) => k === tkf.mod)) tkf.mod = 'all';
-  app.innerHTML = `<div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test nomi bo'yicha qidirish" value="${esc(tkf.find)}"></label>
+  app.innerHTML = `${pHero('cap', 'TKT exam', "Cambridge Teaching Knowledge Test: o'qituvchilar uchun. Module 1, 2, 3 bo'yicha real formatdagi testlar", `${list.length} ta test`)}
+    <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test nomi bo'yicha qidirish" value="${esc(tkf.find)}"></label>
       ${mods.length ? `<div class="seg">${[['all', 'Hammasi'], ...mods].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
       ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}</div>
-    ${pHero('cap', 'TKT exam', "Cambridge Teaching Knowledge Test: o'qituvchilar uchun. Module 1, 2, 3 bo'yicha real formatdagi testlar", `${list.length} ta test`)}
-    <div class="grid" id="grid"></div>`;
+    <div class="tlist" id="grid"></div>`;
   const draw = () => {
     $$('[data-mod]').forEach((x) => x.classList.toggle('on', x.dataset.mod === tkf.mod));
     $$('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === tkf.status));
     const rows = list.filter((t) => t.title.toLowerCase().includes(tkf.find.toLowerCase()) && (tkf.mod === 'all' || t.mod === tkf.mod)
       && (tkf.status === 'all' || (tkf.status === 'done') === best.has(t.title))).sort((a, b) => (!!a.locked - !!b.locked) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, r = best.get(t.title);
-      return `<div class="card tcard sk-tkt${r ? ' isdone' : ''}"><div class="card-head"><span class="tile sm${lock ? ' locked' : ''}">${ic(lock ? 'lock' : 'cap', 17)}</span><span class="grow"></span>
-        ${r ? `<span class="badge done">${ic('check', 12)} ${r.correct}/${r.total}</span>` : ''}${t.premium ? '<span class="badge gold">Premium</span>' : '<span class="badge free">Bepul</span>'}${t.mod ? `<span class="chip">${TKT_MODS.find(([k]) => k === t.mod)[1]}</span>` : ''}</div>
-        <h3>${esc(t.title)}</h3><div class="meta">${ic('clock', 13)} ${t.count} daqiqa · ${t.count} savol</div>
-        <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? `${ic('lock', 14)} Premium bilan ochiladi` : r ? 'Qayta ishlash' : 'Boshlash'}</a></div>`; }).join('')
+      return testRow({ cls: 'sk-tkt' + (r ? ' isdone' : ''), title: t.title, sub: t.mod ? TKT_MODS.find(([k]) => k === t.mod)[1] : '', cols: [`${t.count} savol`, `${t.count} daqiqa`],
+        res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Qayta ishlash' : 'Boshlash' }); }).join('')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.") : empty('cap', 'Tez orada', "TKT testlari yaqin orada qo'shiladi."));
   };
   $('#find').oninput = (e) => { tkf.find = e.target.value; draw(); };
@@ -151,13 +153,13 @@ async function skillTests(skill) {
   if (!kinds.some((k) => k[0] === tf.kind)) tf.kind = 'all';
   const [, , name] = SKILLS.find((x) => x[0] === skill);
   app.innerHTML = `${practiceTabs(skill)}
+    ${pHero(skill, name, DESC[skill], `${list.length} ta test`)}
     <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test nomi bo'yicha qidirish" value="${esc(tf.find)}"></label>
       ${list.length ? `<div class="seg">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
       ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}
       ${list.length ? `<select id="sort"><option value="rec">Tavsiya etilgan</option><option value="new">Yangilari</option><option value="free">Bepullari avval</option></select>` : ''}</div>
-    ${pHero(skill, name, DESC[skill], `${list.length} ta test`)}
-    <div class="grid" id="grid"></div><div id="mat"></div>`;
+    <div class="tlist" id="grid"></div><div id="mat"></div>`;
   const draw = () => {
     $$('[data-k]').forEach((x) => x.classList.toggle('on', x.dataset.k === tf.kind));
     $$('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === tf.status));
@@ -167,10 +169,8 @@ async function skillTests(skill) {
     rows = tf.sort === 'new' ? [...rows].sort((a, b) => b.i - a.i) : tf.sort === 'free' ? [...rows].sort((a, b) => a.premium - b.premium || a.i - b.i)
       : [...rows].sort((a, b) => (!!a.locked - !!b.locked) || (best.has(a.title) - best.has(b.title)) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, done = best.has(t.title);
-      return `<div class="card tcard sk-${skill}${done ? ' isdone' : ''}"><div class="card-head"><span class="tile sm${lock ? ' locked' : ''}">${ic(lock ? 'lock' : skill, 17)}</span><span class="grow"></span>
-        ${done ? `<span class="badge done">${ic('check', 12)} Band ${best.get(t.title)}</span>` : ''}${t.premium ? '<span class="badge gold">Premium</span>' : '<span class="badge free">Bepul</span>'}<span class="chip">${t.full ? 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Qism'}</span></div>
-        <h3>${esc(t.title)}</h3><div class="meta">${ic('clock', 13)} ${t.full ? MINS[skill] + ' daqiqa · ' : ''}${t.count} savol · ${t.parts.length} qism</div>
-        <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? `${ic('lock', 14)} Premium bilan ochiladi` : done ? 'Qayta ishlash' : 'Boshlash'}</a></div>`; }).join('')
+      return testRow({ cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : ''],
+        res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Qayta ishlash' : 'Boshlash' }); }).join('')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.") : empty(skill, 'Tez orada', `${name} testlari yaqin orada qo'shiladi.`));
   };
   $('#find').oninput = (e) => { tf.find = e.target.value; draw(); };
@@ -184,28 +184,30 @@ async function skillTests(skill) {
   if ($('#mat') && !html.includes('class="empty"')) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + html;
 }
 const sectionCards = (keys = TABS.map((t) => t[0])) => `<div class="sections">${keys.map((k) => { const [, n, i] = TABS.find((t) => t[0] === k);
-  return `<a class="section" href="#/practice/${k}"><span class="tile sm">${ic(i, 18)}</span><span><b>${n}</b><small>${TAB_DESC[k]}</small></span>${ic('arrow', 16)}</a>`; }).join('')}</div>`;
+  return `<a class="section" href="#/practice/${k}"><span class="tile sm">${ic(i, 18)}</span><span><b>${n}</b><small>${TAB_DESC[k]}</small></span></a>`; }).join('')}</div>`;
 // telefon: Materiallar sahifasi (pastki menyudan)
 function materialsPage() {
-  app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('reading', 24)}</span><div><h1>Materiallar</h1><p>TBV Premium materiallari</p></div></div>${sectionCards(MATERIAL_TABS)}`;
+  app.innerHTML = `${pHero('', 'Materiallar', 'TBV Premium materiallari')}${sectionCards(MATERIAL_TABS)}`;
 }
 
 // Bosh sahifa: platformadagi ishlab turgan imkoniyatlar
 const FEATURES = [
   ['practice', 'CD IELTS testlar', "Haqiqiy kompyuter formatida Reading va Listening: taymer, highlight, savol navigatori", '#/practice/reading'],
   ['writing', 'Writing mashqi', "Real exam savollari, taymer va so'z hisoblagich", '#/practice/writing'],
-  ['target', 'Mock exam', "Listening → Reading → Writing ketma-ket, umumiy band va natija rasmi", '#/mock'],
-  ['notebook', 'Xatolar daftari', "Xato qilgan savollar avtomatik yig'iladi — qayta ishlab, o'chirasiz", '#/mistakes'],
+  ['target', 'Mock exam', "Listening, Reading, Writing ketma-ket, umumiy band va natija rasmi", '#/mock'],
+  ['notebook', 'Xatolar daftari', "Xato qilgan savollar avtomatik yig'iladi, qayta ishlab o'chirasiz", '#/mistakes'],
   ['progress', 'Shaxsiy tahlil', "Band o'sish grafigi va savol turlari bo'yicha kuchli/zaif tomonlar", '#/progress'],
   ['trophy', 'Streak va reyting', "Har kunlik mashq seriyasi va haftalik g'oliblar ro'yxati", '#/leaderboard'],
-  ['idp', "IELTS ro'yxatdan o'tish", "IDP imtihon sanalari va British Council — bir joyda", '#/idp'],
-  ['send', 'Telegram bot', "Natijalar, eslatmalar va kunlik ibora — @tb_vbot", 'https://t.me/tb_vbot'],
+  ['idp', "IELTS ro'yxatdan o'tish", "IDP imtihon sanalari va British Council bir joyda", '#/idp'],
+  ['send', 'Telegram bot', "Natijalar, eslatmalar va kunlik ibora: @tb_vbot", 'https://t.me/tb_vbot'],
 ];
-const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>TBV Premium · ${priceLine()}</b><small>${planSub()}</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>`;
-const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="feats">${FEATURES.map(([i, t, d, h]) =>
-  `<a class="feat" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
+const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>TBV Premium, ${priceLine()}</b><small>${planSub()}</small></span><span class="go">Batafsil</span></a>`;
+const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="flinks">${FEATURES.map(([, t, d, h]) =>
+  `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><b>${t}</b><span>${d}</span></a>`).join('')}</div>`;
 
-const idpBanner = () => `<a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span><b>IELTS imtihoniga ro'yxatdan o'ting</b><small>Imtihon sanalari va ro'yxatdan o'tish bo'yicha yordam</small></span>${ic('arrow', 20)}</a><a class="banner banner2" href="#/tkt-reg"><span class="tile">${ic('tkt', 26)}</span><span><b>TKT imtihoniga ro'yxatdan o'ting</b><small>Sayt yoki Telegram bot orqali</small></span>${ic('arrow', 20)}</a>`;
+const idpBanner = () => `<section class="regs"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
+  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>Imtihon sanalari, IDP yoki British Council orqali</small></span><span class="rg-go">Sanalarni ko'rish</span></a>
+  <a class="banner banner2" href="#/tkt-reg"><span class="logos rg-tkt">TKT</span><span class="rg-t"><b>TKT</b><small>O'qituvchilar uchun, sayt yoki Telegram bot orqali</small></span><span class="rg-go">Ro'yxatdan o'tish</span></a></section>`;
 // Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
 const aboutPage = () => landing(idpBanner());
 async function home() {
@@ -214,7 +216,7 @@ async function home() {
     // Kirgan o'quvchi: qisqa salom, keyin reja va maqsad
     const greet = `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="badge gold">${ic('premium', 12)} Premium</span>` : ''}</div>`;
     const dl = me.premium && !me.admin && me.until < 4e12 ? daysLeft(me.until) : 99;
-    const expBox = dl <= 7 ? `<a class="expwarn" href="#/practice/premium">${ic('clock', 18)}<span><b>Premium ${dl ? `${dl} kundan keyin tugaydi` : 'bugun tugaydi'}</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} · uzaytirsangiz, yangi muddat ustiga qo'shiladi</small></span><span class="go">Uzaytirish ${ic('arrow', 15)}</span></a>` : '';
+    const expBox = dl <= 7 ? `<a class="expwarn" href="#/practice/premium">${ic('clock', 18)}<span><b>Premium ${dl ? `${dl} kundan keyin tugaydi` : 'bugun tugaydi'}</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')}, uzaytirsangiz, yangi muddat ustiga qo'shiladi</small></span><span class="go">Uzaytirish</span></a>` : '';
     app.innerHTML = `${greet}${expBox}<div id="dash"></div><div id="resume"></div><div id="feats"></div><div id="refbox"></div><div id="recent"></div>${idp}`;
     dashboard(); resumeBlock(); referralBlock($('#refbox'));
     return;
@@ -232,91 +234,69 @@ const FAQ = [
   ['TKT testlari ham bormi?', "Ha, o'qituvchilar uchun Cambridge TKT (Module 1, 2, 3) bo'yicha alohida bo'lim bor."],
 ];
 const plus = (n) => (n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
+// Kirish sahifasidagi jonli namuna: matn va savollar o'zimizniki
+const DEMO = {
+  title: 'The paper of Samarkand',
+  text: [['', 'Paper was being made in Samarkand by the eighth century. '], ['a', 'Craftsmen there worked with the bark of mulberry trees'], ['', ', and the finished sheets were polished until they were smooth enough to take ink cleanly. Today a workshop in the village of Konigil, just outside the city, still makes paper by hand. '], ['b', 'Its wooden hammers are driven by a water wheel'], ['', ', and visitors can watch every stage of the process.']],
+  qs: [['Samarkand paper was made from tree bark.', 'TRUE', 'a', "Matnda mulberry (tut) daraxti po'stlog'i aytilgan."],
+    ['The hammers in Konigil run on electricity.', 'FALSE', 'b', "Bolg'alarni suv charxi yuritadi, elektr emas."],
+    ['Samarkand paper cost less than Chinese paper.', 'NOT GIVEN', '', "Matnda narx haqida hech narsa yo'q, shuning uchun NOT GIVEN."]],
+};
+function demoTest(box) {
+  const ans = [];
+  const draw = () => {
+    const done = ans.filter(Boolean).length, ok = DEMO.qs.filter((q, i) => ans[i] === q[1]).length;
+    const lit = new Set(DEMO.qs.filter((q, i) => ans[i] && q[2]).map((q) => q[2]));
+    box.innerHTML = `<div class="dm-top"><b>Reading</b><span>Namuna: 3 savol</span></div>
+      <div class="dm-body"><div class="dm-text" lang="en"><h3>${DEMO.title}</h3><p>${DEMO.text.map(([k, t]) => (k ? `<span class="ev${lit.has(k) ? ' lit' : ''}">${t}</span>` : t)).join('')}</p></div>
+      <div class="dm-qs">${DEMO.qs.map(([q, a, , why], i) => `<fieldset class="dm-q"><legend lang="en"><b>${i + 1}</b> ${q}</legend><div class="dm-o">${['TRUE', 'FALSE', 'NOT GIVEN'].map((o) => `<button type="button" data-q="${i}" data-o="${o}"${ans[i] ? ' disabled' : ''} class="${ans[i] ? (o === a ? 'ok' : o === ans[i] ? 'no' : '') : ''}">${o}</button>`).join('')}</div>${ans[i] ? `<p class="dm-why">${ans[i] === a ? "To'g'ri. " : `Javob: ${a}. `}${why}</p>` : ''}</fieldset>`).join('')}</div></div>
+      <div class="dm-end" role="status">${done === 3 ? `<span><b>3 tadan ${ok} tasi to'g'ri.</b> To'liq Reading testida 40 savol va 60 daqiqa bor.</span><a class="btn" href="${me ? '#/practice/reading' : '#/signin'}">To'liq testni boshlash</a>` : `<span>Javobni bosing: dalil matnda belgilanadi.</span>`}</div>`;
+    box.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { ans[+b.dataset.q] = b.dataset.o; draw(); }));
+  };
+  draw();
+}
 async function landing(idp) {
   const [st, tms] = await Promise.all([api('stats').catch(() => ({})), api('testimonials').catch(() => [])]);
   const results = tms.filter((t) => t.kind === 'result'), reviews = tms.filter((t) => t.kind === 'review');
   const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
   const stats = [[st.users || 0, "o'quvchi"], [st.attempts || 0, 'ishlangan test'], [st.hours || 0, 'soat mashq'], [L + R + W + S + T + (st.materials || 0), 'test va material']].filter(([n]) => n >= 5);
-  const skills = [
-    ['listening', 'Listening', ['4 qism', '40 savol', '30 daqiqa'], L ? `${plus(L)} ta test` : 'Tez orada', '#/practice/listening'],
-    ['reading', 'Reading', ['3 passage', '40 savol', '60 daqiqa'], R ? `${plus(R)} ta test` : 'Tez orada', '#/practice/reading'],
-    ['writing', 'Writing', ['2 task', '60 daqiqa', 'Taymer'], W ? `${plus(W)} ta test` : 'Tez orada', '#/practice/writing'],
-    ['speaking', 'Speaking', ['3 qism', 'Real savollar'], S ? `${plus(S)} ta test` : 'Tez orada', '#/practice/speaking'],
-  ];
-  const extra = [['tkt', 'TKT exam', "O'qituvchilar uchun: Module 1, 2, 3", T ? `${plus(T)} ta test` : 'Tez orada', '#/tkt'], ['words', 'Collocations', "Iboralar: kartochka va test", C ? `${plus(C)} ta ibora` : 'Tez orada', '#/practice/collocations']];
-  const TOOLS = [['words', 'Collocations trener', "Iboralarni kartochka va mashq bilan yodlang"], ['free-articles', 'Article Challenge', "Har kuni bitta haqiqiy maqola"], ['speaking', 'Shadowing', "Talaffuz va intonatsiya marafoni"], ['listening', 'Stop-Repeat-Write', "Listening'ni so'zma-so'z kuchaytiring"],
-    ['target', 'Mock exam', "L → R → W ketma-ket, umumiy band"], ['notebook', 'Xatolar daftari', "Xato savollar o'zi yig'iladi"], ['trophy', 'Streak va reyting', "Har kunlik seriya va haftalik g'oliblar"], ['send', 'Telegram bot', "Natija va eslatmalar: @tb_vbot"]];
-  const plan = [['Listening', 6.0, 7.0, '#552583'], ['Reading', 5.5, 7.0, '#2f8a6e'], ['Writing', 5.5, 6.5, '#e9a50f'], ['Speaking', 6.0, 7.0, '#c9573a']];
-  const types = [['True/False/Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
+  const cnt = (n, w = 'test') => (n ? `${plus(n)} ta ${w}` : 'Tez orada');
+  const prog = [['Listening', '4 qism, 40 savol', '30 daqiqa', cnt(L), '#/practice/listening'], ['Reading', '3 passage, 40 savol', '60 daqiqa', cnt(R), '#/practice/reading'],
+    ['Writing', 'Task 1 va Task 2', '60 daqiqa', cnt(W), '#/practice/writing'], ['Speaking', '3 qism, real savollar', '11–14 daqiqa', cnt(S), '#/practice/speaking'],
+    ['TKT', "O'qituvchilar uchun: Module 1, 2, 3", '', cnt(T), '#/tkt'], ['Collocations', "O'zbekcha tarjima, kartochka va mashq", '', cnt(C, 'ibora'), '#/practice/collocations']];
+  const types = [['True / False / Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
+  const win = [['Taymer', 'vaqt oz qolganda ogohlantiradi'], ['Highlight va izoh', "matnni belgilab, yoniga yozib qo'yasiz"], ['Savol navigatori', "javobsiz qolgan savollar ko'rinib turadi"], ['Bayroqcha', "keyin qaytish uchun savolni belgilaysiz"], ['Shrift va kontrast', "ko'zingizga moslaysiz"]];
+  const start = me ? '#/practice/reading' : '#/signin';
   app.innerHTML = `
   <section class="land-hero">
-    <div class="lh-text">
-      <span class="lh-eyebrow">${ic('premium', 13)} IELTS · TKT · Telegram Mini App</span>
-      <h1>Orzuingizdagi <em>IELTS balini</em> oling</h1>
-      <p>Kompyuterdagi IELTS kabi testlar, TKT exam, Collocations, Mock exam va Topic Based Vocabulary materiallari: hammasi bir joyda, o'zbek tilida.</p>
-      <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="#/signin">${ic('target', 16)} Shaxsiy reja</a></div>
-      <div class="lh-trust"><span>${ic('check', 14)} Telegram orqali 1 tugmada kirish</span><span>${ic('check', 14)} Bepul testlar bor</span><span>${ic('check', 14)} Telefonda ham qulay</span></div>
-    </div>
-    <div class="lh-shot" aria-hidden="true">
-      <div class="ms-top"><b>Reading · Passage 1</b><span class="ms-tools"><i>A−</i><i>A+</i></span><span class="ms-timer">54:12</span><span class="ms-btn">Topshirish</span></div>
-      <div class="ms-body">
-        <div class="ms-pass"><b>The history of glass</b><p>Glass has been made for over <mark>4,000 years</mark>, yet its basic recipe has changed surprisingly little…</p><i></i><i></i><i class="s"></i><i></i><i class="s"></i></div>
-        <div class="ms-qs"><small>Questions 1–5 · TRUE / FALSE / NOT GIVEN</small>
-          <div class="ms-q"><b>1</b> Glass was first produced in Egypt.</div><div class="ms-opt on">TRUE</div><div class="ms-opt">FALSE</div><div class="ms-opt">NOT GIVEN</div>
-          <div class="ms-q"><b>2</b> The recipe has changed a lot.</div></div>
-      </div>
-      <div class="ms-nav">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `<i class="${n < 2 ? 'd' : n === 2 ? 'c' : ''}">${n}</i>`).join('')}</div>
-      <div class="lh-badge">${ic('check', 14)} Band 7.5</div>
-    </div>
+    <div class="lh-text"><h1>IELTS'ni imtihondagidek oynada mashq qiling</h1>
+      <p>Listening, Reading, Writing va Mock exam, TKT hamda o'zbekcha tarjimali Collocations. Mana kichik namuna, javobni belgilab ko'ring.</p>
+      <div class="cta"><a class="btn primary lg" href="${start}">Bepul boshlash</a><a class="btn lg ghost" href="#/practice/reading">Testlarni ko'rish</a></div></div>
+    <div class="demo-t" id="demo"></div>
   </section>
-  ${stats.length ? `<div class="land-stats"><span class="live"><i></i> TBV platformasida hozir</span>${stats.map(([n, t]) => `<div data-rv><b data-count="${n}">${plus(n)}</b><span>${t}</span></div>`).join('')}</div>` : ''}
-  ${idp}
+  ${stats.length ? `<p class="land-now">Hozir platformada ${stats.map(([n, t]) => `<b>${plus(n)}</b> ${t}`).join(', ')}.</p>` : ''}
 
-  <h2 class="sec land-h">Hammasi bir joyda</h2><p class="land-sub">IELTS'ning har bir bo'limiga bitta platformada tayyorlaning.</p>
-  <div class="land-skills">${skills.map(([i, n, spec, cnt, h], k) => `<a class="lskill lt-${i}" href="${h}" data-rv><span class="lsk-num">${k + 1}</span><span class="tile">${ic(i, 22)}</span><b>${n}</b>
-    <div class="lsk-spec">${spec.map((x) => `<span>${x}</span>`).join('')}</div><span class="lsk-cnt">${cnt}</span><span class="lsk-go">Ko'rish ${ic('arrow', 14)}</span></a>`).join('')}</div>
-  <div class="land-extra">${extra.map(([i, n, d, cnt, h]) => `<a class="lextra lt-${i}" href="${h}" data-rv><span class="tile">${ic(i, 20)}</span><span><b>${n}</b><small>${d}</small></span><span class="lsk-cnt">${cnt}</span></a>`).join('')}</div>
+  <h2 class="sec land-h">Nimalarni mashq qilasiz</h2>
+  <div class="prog">${prog.map(([n, d, t, c, h]) => `<a href="${h}"><b>${n}</b><span>${d}</span><span class="pr-t">${t}</span><span class="pr-c">${c}</span></a>`).join('')}</div>
 
-  <section class="land-plan" data-rv>
-    <div class="lpl-text"><span class="lh-eyebrow dark">${ic('target', 13)} BEPUL SHAXSIY REJA</span><h2>Maqsad bandingizni belgilang, reja o'zi tuziladi</h2>
-      <p>Maqsad va imtihon sanasini kiritasiz. Platforma har kuni qaysi test va mashqni bajarishni ko'rsatadi, natijalaringizga qarab hozirgi darajangizni hisoblaydi.</p>
-      <a class="btn primary lg" href="#/signin">Rejamni tuzish ${ic('arrow', 16)}</a></div>
-    <div class="lpl-card"><small class="demo">Namuna</small>
-      ${plan.map(([n, a, b, c]) => `<div class="lpl-row"><span>${n}</span><span class="lpl-bar"><i style="left:${(a - 4) * 20}%;width:${(b - a) * 20}%;background:${c}"></i></span><b>${a.toFixed(1)} → ${b.toFixed(1)}</b></div>`).join('')}
-      <div class="lpl-week">${['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((d, i) => `<span class="${i < 3 ? 'done' : i === 3 ? 'now' : ''}">${d}</span>`).join('')}</div>
-      <div class="lpl-est"><span>Imtihon kuni taxmini</span><b>7.0 – 7.5</b></div></div>
-  </section>
-
-  <section class="land-real" data-rv>
-    <div><span class="lh-eyebrow dark">${ic('practice', 13)} TEST OYNASI</span><h2>Haqiqiy imtihon bilan bir xil</h2><p>Test oynasi kompyuterdagi IELTS kabi ishlaydi. Shu muhitda mashq qilsangiz, imtihonda vaqtingiz interfeysni o'rganishga ketmaydi.</p>
-      <a class="btn lg" href="#/practice/reading" style="margin-top:16px">Bepul testni ochish ${ic('arrow', 16)}</a></div>
-    <ul>${[['clock', 'Taymer', "Vaqt oz qolganda ogohlantiradi"], ['writing', 'Highlight va izoh', "Matnni belgilab, yoniga izoh yozing"], ['flag', 'Savolni belgilash', "Keyin qaytish uchun bayroqcha qo'ying"], ['practice', 'Savollar navigatori', "Qaysi savol javobsiz qolgani ko'rinib turadi"], ['contrast', 'Shrift va kontrast', "Ko'zingizga qulay o'lcham tanlang"], ['check', 'Darhol natija', "Band, to'g'ri javoblar va izohlar"]]
-      .map(([i, t, d]) => `<li><span class="tile sm">${ic(i, 17)}</span><span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul>
-  </section>
-
-  <section class="land-weak" data-rv>
-    <div class="lw-text"><span class="lh-eyebrow dark">${ic('progress', 13)} KUCHLI VA ZAIF TOMONLAR</span><h2>Ball qayerda yo'qolayotganini ko'ring</h2>
-      <p>Har bir testdan keyin savollar turi bo'yicha aniqligingiz hisoblanadi. Qaysi turga ko'proq mashq kerakligini platforma o'zi ko'rsatadi, xato savollar esa xatolar daftariga tushadi.</p></div>
-    <div class="lw-card"><small class="demo">Namuna</small>
-      ${types.map(([n, p]) => `<div class="lw-row"><span>${n}</span><span class="lw-bar"><i style="width:${p}%;background:${p >= 70 ? '#2f8a6e' : p >= 55 ? '#e9a50f' : '#c9573a'}"></i></span><b>${p}%</b></div>`).join('')}
-      <div class="lw-tags"><span class="bad">Ko'proq mashq kerak: <b>Matching features · 45%</b></span><span class="good">Eng kuchli: <b>True/False/Not Given · 78%</b></span></div></div>
+  <section class="land-weak">
+    <div class="lw-text"><h2>Ball qaysi savolda yo'qolayotganini ko'rasiz</h2>
+      <p>Har bir testdan keyin aniqligingiz savol turlari bo'yicha hisoblanadi. Xato qilgan savollar xatolar daftariga tushadi, ularni qayta ishlab yopasiz.</p>
+      <h3>Test oynasida</h3><dl class="dl">${win.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
+    <figure class="lw-card"><figcaption>Namuna: bitta o'quvchining Reading tahlili shunday ko'rinadi</figcaption>
+      ${types.map(([n, p]) => `<div class="lw-row${p < 50 ? ' low' : ''}"><span lang="en">${n}</span><span class="lw-bar"><i style="width:${p}%"></i></span><b>${p}%</b></div>`).join('')}
+      <p>Keyingi mashq: Matching features</p></figure>
   </section>
 
   ${resultsBlock(results)}${reviewsBlock(reviews)}
-  <h2 class="sec land-h">Faqat IELTS emas</h2><p class="land-sub">Topic Based Vocabulary vositalari bilan umumiy ingliz tilingizni ham kuchaytiring.</p>
-  <div class="feats">${TOOLS.map(([i, t, d]) => `<div class="feat" data-rv><span class="tile sm">${ic(i, 18)}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+  ${idp}
 
-  <section class="land-prem" data-rv>
-    <div class="lp-head"><span class="badge gold">${ic('premium', 12)} PREMIUM</span><h2>Premium bilan hammasi ochiq</h2><p>Barcha testlar va Topic Based Vocabulary'ning mualliflik materiallari.</p><a class="btn lg" href="#/practice/premium">Batafsil ${ic('arrow', 16)}</a></div>
-    <div class="lp-list">${PERKS.map(([i, t, d]) => `<div><span class="tile sm">${ic(i, 16)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
-  </section>
+  <section class="land-prem"><div><h2>Premium'da nima bor</h2><p>Barcha testlar va Topic Based Vocabulary'ning mualliflik materiallari.</p><a class="btn" href="#/practice/premium">Tariflarni ko'rish</a></div>
+    <ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul></section>
 
-  <h2 class="sec land-h">Ko'p beriladigan savollar</h2>
-  <div class="land-faq">${FAQ.map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${q}${ic('arrow', 16)}</summary><p>${a}</p></details>`).join('')}</div>
-
-  <section class="land-final" data-rv><h2>Bugun birinchi testni ishlab ko'ring</h2><p>Ro'yxatdan o'tish bepul. Bir necha daqiqada darajangizni bilib olasiz.</p>
-    <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash ${ic('arrow', 16)}</a><a class="btn lg" href="https://t.me/tb_vbot" target="_blank" rel="noopener">${ic('send', 16)} Telegram'da ochish</a></div></section>`;
-  landAnimate();
+  <section class="land-qa"><h2>Ko'p beriladigan savollar</h2>
+  <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
+  demoTest($('#demo')); landAnimate();
 }
 // ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
 const BK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
@@ -324,8 +304,8 @@ const initials = (n) => n.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 
 const fmtB = (b) => (b == null ? '' : Number(b).toFixed(1));
 function resultCard(t) {
   const bands = t.bands ? Object.entries(t.bands) : [];
-  return `<article class="rcard">${t.image ? `<button type="button" class="rc-img" data-img="/uploads/${esc(t.image)}"><img src="/uploads/${esc(t.image)}" alt="${esc(t.name)} sertifikati" loading="lazy"><span>${ic('search', 14)}</span></button>` : `<div class="rc-cover"><small>IELTS · OVERALL</small><b>${fmtB(t.overall)}</b><span>${ic('trophy', 14)} TBV o'quvchisi</span></div>`}
-    <div class="rc-body"><div class="rc-head"><span class="av">${esc(initials(t.name))}</span><b>${esc(t.name)}</b><span class="rc-ov"><small>OVERALL</small>${fmtB(t.overall)}</span></div>
+  return `<article class="rcard">${t.image ? `<button type="button" class="rc-img" data-img="/uploads/${esc(t.image)}"><img src="/uploads/${esc(t.image)}" alt="${esc(t.name)} sertifikati" loading="lazy"><span>${ic('search', 14)}</span></button>` : `<div class="rc-cover"><small>IELTS overall</small><b>${fmtB(t.overall)}</b><span>TBV o'quvchisi</span></div>`}
+    <div class="rc-body"><div class="rc-head"><span class="av">${esc(initials(t.name))}</span><b>${esc(t.name)}</b><span class="rc-ov"><small>Overall</small>${fmtB(t.overall)}</span></div>
     ${bands.length ? `<div class="rc-bands">${bands.map(([k, [a, b]]) => `<span title="${BK[k]}"><i>${k}</i>${a != null ? `${fmtB(a)} › ` : ''}<b>${fmtB(b)}</b></span>`).join('')}</div>` : ''}
     ${t.quote ? `<p class="rc-q">“${esc(t.quote)}”</p>` : ''}</div></article>`;
 }
@@ -345,30 +325,8 @@ function reviewsBlock(list) {
   const half = list.length >= 6 ? Math.ceil(list.length / 2) : list.length, a = list.slice(0, half).map(card), b = list.slice(half).map(card);
   return `<h2 class="sec land-h" data-rv>O'quvchilar fikri</h2>${marquee(a, 'mq-rev', 8)}${b.length ? marquee(b, 'mq-rev rev2', 8) : ''}`;
 }
-// animatsiyalar: ekranga chiqqanda paydo bo'lish, raqamlar sanog'i, test oynasi qiyaligi, rasm kattalashtirish
+// sertifikat rasmini kattalashtirish
 function landAnimate() {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const els = $$('[data-rv]');
-  if (reduce || !('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); }
-  else {
-    const show = (el) => { if (el.classList.contains('in')) return; el.classList.add('in'); io.unobserve(el); el.querySelectorAll('[data-count]').forEach(countUp); };
-    // ko'ringan blok va undan yuqoridagi hamma bloklar ochiladi (tez pastga tushilganda bo'sh joy qolmasin)
-    const io = new IntersectionObserver((xs) => xs.forEach((x) => { if (!x.isIntersecting) return; const k = els.indexOf(x.target); els.slice(0, k + 1).forEach(show); }), { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-    els.forEach((e, i) => { e.style.setProperty('--d', (i % 4) * 70 + 'ms'); io.observe(e); });
-  }
-  function countUp(el) {
-    if (reduce || el.dataset.done) return; el.dataset.done = 1;
-    const to = +el.dataset.count || 0, shown = plus(to), t0 = performance.now(), dur = 1400;
-    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? String(Math.round(to * e)) : shown; if (k < 1) requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  }
-  $$('.land-stats [data-count]').forEach((b) => { if (b.closest('.in')) countUp(b); });
-  const shot = $('.lh-shot'), hero = $('.land-hero');
-  if (shot && hero && !reduce && matchMedia('(pointer:fine)').matches) {
-    hero.addEventListener('pointermove', (e) => { const r = hero.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      shot.style.transform = `perspective(1200px) rotateY(${-6 + x * 8}deg) rotateX(${2 - y * 6}deg)`; });
-    hero.addEventListener('pointerleave', () => { shot.style.transform = ''; });
-  }
   $$('[data-img]').forEach((b) => (b.onclick = () => {
     const box = document.createElement('div'); box.className = 'lightbox'; box.innerHTML = `<img src="${b.dataset.img}" alt=""><button type="button" aria-label="Yopish">${ic('x', 20)}</button>`;
     box.onclick = () => box.remove(); document.body.appendChild(box);
@@ -379,20 +337,20 @@ async function referralBlock(box) {
   const r = await api('referral').catch(() => null);
   if (!r?.link || r.off) return;
   const left = Math.max(r.goal - r.count, 0);
-  box.innerHTML = `<div class="ref"><span class="tile sm">${ic('club', 18)}</span>
+  box.innerHTML = `<div class="ref">
     <div><b>Do'stlaringizni taklif qiling</b><span class="mute">${me.premium ? `Taklif qilganlar: ${r.count}` : left ? `Yana ${left} ta do'stingiz qo'shilsa, Premium bepul! (${r.count}/${r.goal})` : 'Sovg\'a Premium yoqildi!'}</span>
       <span class="bar"><i style="width:${Math.min(100, (r.count / r.goal) * 100)}%"></i></span></div>
     <button id="refcopy">Havolani nusxalash</button></div>`;
-  $('#refcopy').onclick = async () => { try { await navigator.clipboard.writeText(r.link); $('#refcopy').textContent = 'Nusxa olindi ✓'; } catch { prompt('Havola:', r.link); } };
+  $('#refcopy').onclick = async () => { try { await navigator.clipboard.writeText(r.link); $('#refcopy').textContent = 'Nusxa olindi'; } catch { prompt('Havola:', r.link); } };
 }
 const DOW = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
 function streakCard(onBoard) {
   if (!me) return '';
   const s = me.streak || 0, week = me.week || [];
   const dots = week.map((on, i) => { const d = new Date(Date.now() - (6 - i) * 864e5); return `<span class="sd${on ? ' on' : ''}${i === 6 ? ' now' : ''}"><i>${on ? ic('check', 12) : ''}</i>${DOW[d.getDay()]}</span>`; }).join('');
-  const msg = me.today ? `Bugungi mashq bajarildi. Ertaga davom eting!` : s ? `Bugun bitta test ishlang — streak ${s + 1} kunga chiqadi!` : `Har kuni bitta test ishlang va streak yig'ing.`;
-  return `<div class="streak${me.today ? ' done' : ''}"><div class="flame">${ic('flame', 30)}<b>${s}</b></div>
-    <div class="sinfo"><b>${s ? `${s} kunlik streak` : 'Streak boshlang'}</b><span class="mute">${msg}${me.best > 1 ? ` · Rekord: ${me.best} kun` : ''}</span><div class="sdots">${dots}</div></div>
+  const msg = me.today ? `Bugungi mashq bajarildi. Ertaga davom eting!` : s ? `Bugun bitta test ishlang, streak ${s + 1} kunga chiqadi.` : `Har kuni bitta test ishlang va streak yig'ing.`;
+  return `<div class="streak${me.today ? ' done' : ''}"><div class="flame"><b>${s}</b><small>kun</small></div>
+    <div class="sinfo"><b>${s ? 'Ketma-ket mashq' : 'Streak boshlang'}</b><span class="mute">${msg}${me.best > 1 ? `, Rekord: ${me.best} kun` : ''}</span><div class="sdots">${dots}</div></div>
     ${me.today ? (onBoard ? '' : `<a class="btn" href="#/leaderboard">${ic('trophy', 16)} Reyting</a>`) : `<a class="btn primary" href="#/practice/reading">Test ishlash</a>`}</div>`;
 }
 const fmtT = (s) => { s = s || 0; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} soat ${m} daq` : `${m} daq`; };
@@ -400,7 +358,7 @@ function timeCard() {
   if (!me?.time) return '';
   const t = me.time, mx = Math.max(...t.days, 600);
   const bars = t.days.map((v, i) => { const d = new Date(Date.now() - (6 - i) * 864e5); return `<span class="tb${i === 6 ? ' now' : ''}" title="${fmtT(v)}"><i style="height:${Math.max(4, (v / mx) * 100)}%"></i><em>${DOW[d.getDay()]}</em></span>`; }).join('');
-  return `<div class="timecard"><div class="tc-num">${ic('clock', 22)}<div><b>${fmtT(t.today)}</b><span class="mute">bugun mashq qildingiz</span></div></div>
+  return `<div class="timecard"><div class="tc-num"><div><b>${fmtT(t.today)}</b><span class="mute">bugun mashq qildingiz</span></div></div>
     <div class="tc-bars">${bars}</div>
     <div class="tc-sum"><div><b>${fmtT(t.week)}</b><span class="mute">bu hafta</span></div><div><b>${fmtT(t.total)}</b><span class="mute">jami</span></div></div></div>`;
 }
@@ -412,27 +370,27 @@ async function myStats() {
   if (!box.isConnected) return;
   const best = list.length ? Math.max(...list.map((x) => x.band)) : 0, last = list[0];
   box.innerHTML = streakCard() + (list.length ? `<h2 class="sec">Sizning natijalaringiz</h2><div class="stats">
-    <div><b>${list.length}</b><span>ishlangan test</span></div><div><b>${last.band}</b><span>oxirgi band · ${esc(last.title)}</span></div><div><b>${best}</b><span>eng yaxshi band</span></div></div>` : '');
+    <div><b>${list.length}</b><span>ishlangan test</span></div><div><b>${last.band}</b><span>oxirgi band, ${esc(last.title)}</span></div><div><b>${best}</b><span>eng yaxshi band</span></div></div>` : '');
 }
 let lbMode = 'tests';
 async function leaderboardPage() {
   const [r] = await Promise.all([api('leaderboard'), me && refreshMe()]);
   const left = Math.max(0, r.ends - Date.now()), dd = Math.floor(left / 864e5), hh = Math.floor((left % 864e5) / 36e5);
-  const medal = (x) => `<span class="rk r${x.rank}">${x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank}</span><span class="nm">${esc(x.name)}${x.me ? ' <span class="badge">Siz</span>' : ''}</span>`;
-  const row = (x) => `<div class="lb-row${x.me ? ' me' : ''}">${medal(x)}<span class="vals"><b>${x.n}</b> test${x.avg ? ` · <b>${x.avg}</b> o'rtacha` : ''}</span></div>`;
+  const medal = (x) => `<span class="rk r${x.rank}">${x.rank}</span><span class="nm">${esc(x.name)}${x.me ? ' <span class="badge">Siz</span>' : ''}</span>`;
+  const row = (x) => `<div class="lb-row${x.me ? ' me' : ''}">${medal(x)}<span class="vals"><b>${x.n}</b> test${x.avg ? `, <b>${x.avg}</b> o'rtacha` : ''}</span></div>`;
   const trow = (x) => `<div class="lb-row${x.me ? ' me' : ''}">${medal(x)}<span class="vals">${ic('clock', 13)} <b>${fmtT(x.sec)}</b></span></div>`;
   const draw = () => {
     const T = lbMode === 'time', d = T ? r.time : r, rw = T ? trow : row;
     const mineOut = d.me && d.me.rank > 10 ? `<div class="lb-sep">…</div>${rw(d.me)}` : '';
     app.innerHTML = `${me ? meTabs('leaderboard') : `<h1>Haftalik reyting</h1>`}
-    <div class="tabs lb-mode">${[['tests', 'practice', 'Eng ko\'p test'], ['time', 'clock', 'Eng ko\'p vaqt']].map(([k, i, n]) => `<button data-m="${k}" class="${lbMode === k ? 'on' : ''}">${ic(i, 15)} ${n}</button>`).join('')}</div>
+    <div class="tabs lb-mode">${[['tests', 'practice', 'Eng ko\'p test'], ['time', 'clock', 'Eng ko\'p vaqt']].map(([k, i, n]) => `<button data-m="${k}" class="${lbMode === k ? 'on' : ''}">${n}</button>`).join('')}</div>
     <p class="mute">${T ? "Saytda faol mashq qilgan vaqtingiz hisoblanadi: test, writing, collocations, materiallar. Sahifa shunchaki ochiq tursa, vaqt yozilmaydi." : "Eng ko'p test ishlaganlar yuqorida, teng bo'lsa — o'rtacha band."} Har dushanba yangilanadi, g'oliblar @topic_based_vocabulary kanalida e'lon qilinadi.</p>
     ${T && me ? timeCard() : ''}
-    <div class="panel lb"><div class="row"><h3 style="margin:0">Bu hafta</h3><span class="mute small">${ic('clock', 14)} Tugashiga ${dd} kun ${hh} soat · ${d.total} ishtirokchi</span></div>
+    <div class="panel lb"><div class="row"><h3 style="margin:0">Bu hafta</h3><span class="mute small">${ic('clock', 14)} Tugashiga ${dd} kun ${hh} soat, ${d.total} ishtirokchi</span></div>
       ${d.top.length ? d.top.map(rw).join('') + mineOut : `<p class="mute">${T ? "Bu hafta hali hech kim mashq qilmadi." : "Bu hafta hali hech kim test ishlamadi."} Birinchi bo'ling!</p>`}
       ${me && !d.me ? `<p class="mute small">${T ? "Kamida 1 daqiqa mashq qilsangiz ro'yxatga tushasiz." : "Bitta test ishlasangiz ro'yxatga tushasiz."}</p>` : ''}
       ${!me ? `<p class="mute small"><a href="#/signin">Kiring</a> va reytingda qatnashing.</p>` : ''}
-      <a class="btn primary wide" href="#/practice/reading" style="margin-top:12px">Mashq qilish ${ic('arrow', 16)}</a></div>
+      <a class="btn primary wide" href="#/practice/reading" style="margin-top:12px">Mashq qilish</a></div>
     ${d.last.length ? `<div class="panel"><h3>O'tgan hafta g'oliblari</h3>${d.last.map(rw).join('')}</div>` : ''}`;
     $$('[data-m]').forEach((b) => (b.onclick = () => { lbMode = b.dataset.m; draw(); }));
   };
@@ -444,16 +402,16 @@ async function cdTests(skill) {
   const best = new Map();
   mine.filter((a) => a.status === 'done' && a.band != null).forEach((a) => best.set(a.title, Math.max(best.get(a.title) ?? 0, a.band)));
   app.innerHTML = `${skillTabs('cd-tests')}${tabHero('cd-tests')}
-    <div class="quick"><a href="#/mock"><span class="tile sm">${ic('target', 18)}</span><span><b>Mock exam</b><small class="mute">Listening → Reading → Writing, umumiy band</small></span>${ic('arrow', 16)}</a>
-      <a href="#/mistakes"><span class="tile sm">${ic('notebook', 18)}</span><span><b>Xatolar daftari</b><small class="mute">Xato qilgan savollaringizni qayta ishlang</small></span>${ic('arrow', 16)}</a></div>
+    <div class="quick"><a href="#/mock"><span class="tile sm">${ic('target', 18)}</span><span><b>Mock exam</b><small class="mute">Listening, Reading, Writing, umumiy band</small></span></a>
+      <a href="#/mistakes"><span class="tile sm">${ic('notebook', 18)}</span><span><b>Xatolar daftari</b><small class="mute">Xato qilgan savollaringizni qayta ishlang</small></span></a></div>
     <div class="tools"><input id="find" placeholder="Test nomi bo'yicha qidirish">
       <div class="tabs">${[['', 'Hammasi'], ['listening', 'Listening'], ['reading', 'Reading'], ['speaking', 'Speaking']].map(([k, n]) => `<button data-s="${k}">${k ? ic(k, 15) : ''} ${n}</button>`).join('')}</div></div>
-    <div class="grid" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
+    <div class="tlist" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
   const draw = () => {
     $$('[data-s]').forEach((x) => x.classList.toggle('on', x.dataset.s === skill));
     $('#grid').innerHTML = list.filter((t) => (!skill || t.skill === skill) && t.title.toLowerCase().includes($('#find').value.toLowerCase()))
       .map((t) => `<div class="card sk-${t.skill}"><div class="card-head"><span class="tile sm">${ic(t.skill)}</span><span class="badge">${t.count} savol</span>${best.has(t.title) ? `<span class="badge done">${ic('check', 12)} Band ${best.get(t.title)}</span>` : ''}${t.premium ? '<span class="badge gold">Premium</span>' : ''}</div><h3>${esc(t.title)}</h3>
-        <div class="meta">${t.skill[0].toUpperCase() + t.skill.slice(1)} · ${t.parts.length} qism</div>${t.parts.map((p) => `<div class="mute">${esc(p)}</div>`).join('')}
+        <div class="meta">${t.skill[0].toUpperCase() + t.skill.slice(1)}, ${t.parts.length} qism</div>${t.parts.map((p) => `<div class="mute">${esc(p)}</div>`).join('')}
         <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${!me ? 'Boshlash uchun kiring' : t.locked ? 'Premium uchun' : 'Boshlash'}</a></div>`).join('') || empty('practice', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
   };
   $('#find').oninput = draw;
@@ -610,7 +568,7 @@ async function vocabulary() {
   const { words: list, sets } = await api('words');
   const due = list.filter((w) => w.due <= Date.now());
   app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('words', 26)}</span><div><h1>Vocabulary</h1><p>Shaxsiy lug'at, takrorlash kartalari va akademik so'z to'plamlari</p></div></div>
-    <div class="panel"><div class="row"><b>${list.length} ta so'z · ${due.length} tasi takrorlashga tayyor</b><button class="primary" id="review" ${due.length ? '' : 'disabled'}>Takrorlash</button></div></div>
+    <div class="panel"><div class="row"><b>${list.length} ta so'z, ${due.length} tasi takrorlashga tayyor</b><button class="primary" id="review" ${due.length ? '' : 'disabled'}>Takrorlash</button></div></div>
     <div id="card"></div>
     <form class="panel"><input name="word" placeholder="Yangi so'z" required style="margin-bottom:8px"><input name="meaning" placeholder="Tarjimasi"><button class="primary wide">Qo'shish</button></form>
     ${sets.length ? `<h3>Akademik to'plamlar</h3><div class="grid">${sets.map((s) => `<div class="card"><h3>${esc(s.title)}</h3><div class="mute">${s.count} ta so'z</div><button data-set="${s.id}">Lug'atimga qo'shish</button></div>`).join('')}</div>` : ''}
@@ -645,7 +603,7 @@ function plan() {
     const task = { listening: '1 ta Listening test + xatolar tahlili', reading: '1 ta Reading test + yangi so\'zlarni lug\'atga', writing: '1 ta Writing task yozish', speaking: 'Speaking Part 1–3 + Speaking Club' };
     const days = d.date ? Math.ceil((new Date(d.date) - Date.now()) / 864e5) : null;
     $('#out').innerHTML = `<div class="panel">${days > 0 ? `<b>Imtihongacha ${days} kun.</b> ` : ''}Eng zaif tomoningiz: <b>${weak[0]}</b>.
-      ${['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'].map((n, i) => `<div class="fix"><b>${n}</b><br>${task[order[i]]} · 15 daqiqa lug'at</div>`).join('')}<div class="fix"><b>Yakshanba</b><br>Dam olish yoki to'liq mock</div></div>`;
+      ${['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'].map((n, i) => `<div class="fix"><b>${n}</b><br>${task[order[i]]}, 15 daqiqa lug'at</div>`).join('')}<div class="fix"><b>Yakshanba</b><br>Dam olish yoki to'liq mock</div></div>`;
   };
 }
 
@@ -657,7 +615,7 @@ async function club() {
   app.innerHTML = `<h2>🤝 Speaking Club</h2><p class="mute">Sherik topish uchun e'lon qoldiring. E'lon 7 kun turadi, Telegram username'ingiz kirgan foydalanuvchilarga ko'rinadi.</p>
     <form class="panel"><input name="telegram" placeholder="Telegram username" value="${esc(mine?.telegram)}" required><label>Darajangiz</label><select name="level">${['5.0', '5.5', '6.0', '6.5', '7.0', '7.5+'].map((x) => `<option ${x === mine?.level ? 'selected' : ''}>${x}</option>`).join('')}</select>
     <label>Qachon gaplasha olasiz?</label><input name="note" value="${esc(mine?.note)}"><button class="primary wide">E'lon berish</button>${mine ? '<button type="button" class="wide" id="rm">E\'lonimni o\'chirish</button>' : ''}<div class="err"></div></form>
-    ${list.filter((p) => !p.mine).map((p) => `<div class="panel row"><span><b>${esc(p.username)}</b> · ${esc(p.level)}<br><span class="mute">${esc(p.note)}</span></span><a class="btn" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Yozish</a></div>`).join('') || '<p class="mute">Hozircha boshqa e\'lon yo\'q.</p>'}`;
+    ${list.filter((p) => !p.mine).map((p) => `<div class="panel row"><span><b>${esc(p.username)}</b>, ${esc(p.level)}<br><span class="mute">${esc(p.note)}</span></span><a class="btn" target="_blank" rel="noopener" href="https://t.me/${esc(p.telegram)}">Yozish</a></div>`).join('') || '<p class="mute">Hozircha boshqa e\'lon yo\'q.</p>'}`;
   $('form').onsubmit = async (e) => { e.preventDefault(); try { await api('partners', Object.fromEntries(new FormData(e.target))); club(); } catch (x) { $('.err').textContent = x.message; } };
   if (mine) $('#rm').onclick = async () => { await api('partners', { remove: true }); club(); };
 }
@@ -685,7 +643,7 @@ async function adminQuizzes() {
       <label>Test matni. Speaking uchun: '=== Part 1' dan keyin har qatorga bitta savol.</label><textarea name="source" rows="14" required placeholder="${esc(EXAMPLE)}"></textarea>
       <label><input type="checkbox" name="real_exam" style="width:auto"> Real Exam</label><label><input type="checkbox" name="premium" style="width:auto"> Faqat Premium</label>
       <button class="primary">Qo'shish</button><div class="err"></div></form>
-    ${list.map((t) => `<div class="panel row"><span>${esc(t.title)} <span class="mute">${esc(t.skill)} · ${t.count} savol</span></span><button data-del="${t.id}">O'chirish</button></div>`).join('')}
+    ${list.map((t) => `<div class="panel row"><span>${esc(t.title)} <span class="mute">${esc(t.skill)}, ${t.count} savol</span></span><button data-del="${t.id}">O'chirish</button></div>`).join('')}
     <div id="mockAdmin"></div>
     <h2>Akademik so'z to'plami</h2><form class="panel" id="setForm"><input name="title" placeholder="To'plam nomi" required><label>Har qatorda: word - tarjima</label><textarea name="source" rows="6" required></textarea><button class="primary wide">Qo'shish</button></form>`;
   $('#quizForm').onsubmit = async (e) => {
@@ -711,12 +669,12 @@ document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afte
 // ---------- TKT'ga ro'yxatdan o'tish ----------
 const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKTCopy', tg: 'https://t.me/tktregbot?start=pr=Reg_TKTCopy' };
 function tktRegPage() {
-  app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('tkt', 26)}</span><div><h1>TKT'ga ro'yxatdan o'tish</h1><p>Cambridge TKT imtihoniga yoziling: sayt yoki Telegram bot orqali</p></div></div>
+  app.innerHTML = `${pHero('', "TKT'ga ro'yxatdan o'tish", 'Cambridge TKT imtihoniga sayt yoki Telegram bot orqali yoziling')}
     <div class="reg">
       <div class="panel regcard"><h3>Sayt orqali</h3><p class="mute">Ro'yxatdan o'tish sahifasida imtihon sanasi va markazni tanlang.</p>
-        <a class="btn primary" href="${TKT_REG.web}" target="_blank" rel="noopener">Saytga o'tish ${ic('arrow', 16)}</a></div>
+        <a class="btn primary" href="${TKT_REG.web}" target="_blank" rel="noopener">Saytga o'tish</a></div>
       <div class="panel regcard"><h3>Telegram bot orqali</h3><p class="mute">Botda bir necha savolga javob berib, ro'yxatdan o'ting.</p>
-        <a class="btn primary" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">Botni ochish ${ic('arrow', 16)}</a></div>
+        <a class="btn primary" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">Botni ochish</a></div>
     </div>
     <p class="mute">Ro'yxatdan o'tishda muammo bo'lsa, <a href="https://t.me/murojaat_u" target="_blank" rel="noopener">@murojaat_u</a> ga yozing.</p>`;
   const tg = window.Telegram?.WebApp;
@@ -737,10 +695,10 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 async function examPage() {
   const { dates, updated } = await api('dates');
   let prov = 'idp', city = store.get('exam:city') || 'Tashkent', slot = '', shift = 0, picked = '';
-  app.innerHTML = `<div class="hero hero-sm"><img class="orglogo big" src="${LOGO.ielts}" alt="IELTS"><div><h1>IELTS'ga ro'yxatdan o'tish</h1><p>Biz orqali ro'yxatdan o'ting: IDP yoki British Council</p></div></div>
+  app.innerHTML = `${pHero('', "IELTS'ga ro'yxatdan o'tish", "Biz orqali ro'yxatdan o'ting: IDP yoki British Council")}
     <div class="reg">${Object.entries(PROVIDERS).map(([k, p]) => `<div class="panel regcard"><img class="orglogo" src="${LOGO[k]}" alt="${p.name}">
       <p class="mute">${k === 'idp' ? 'IDP IELTS rasmiy bron sahifasi orqali sana va markazni tanlang.' : 'British Council sahifasi orqali imtihonga yoziling.'}</p>
-      <a class="btn primary" href="${p.url}" target="_blank" rel="noopener">${p.name} orqali ro'yxatdan o'tish ${ic('arrow', 16)}</a></div>`).join('')}</div>
+      <a class="btn primary" href="${p.url}" target="_blank" rel="noopener">${p.name} orqali ro'yxatdan o'tish</a></div>`).join('')}</div>
     <h2 class="sec">Imtihon sanalari</h2>
     <div class="tools"><div class="tabs">${Object.entries(PROVIDERS).map(([k, p]) => `<button data-p="${k}">${p.name}</button>`).join('')}</div>
       <select id="city">${CITIES.map((c) => `<option ${c === city ? 'selected' : ''}>${c}</option>`).join('')}</select>
@@ -771,7 +729,7 @@ async function examPage() {
     $$('[data-day]').forEach((b) => (b.onclick = () => { picked = b.dataset.day; draw(); }));
     const p = PROVIDERS[prov];
     $('#day').innerHTML = picked && open[picked]
-      ? `<div class="pickinfo"><b>${+picked.slice(8)} ${MONTHS[+picked.slice(5, 7) - 1]}, ${esc(city)}</b> · ${open[picked].map((x) => SLOT_NAME[x]).join(', ')}<a class="btn primary" href="${p.url}" target="_blank" rel="noopener">Ro'yxatdan o'tish ${ic('arrow', 16)}</a></div>`
+      ? `<div class="pickinfo"><b>${+picked.slice(8)} ${MONTHS[+picked.slice(5, 7) - 1]}, ${esc(city)}</b>, ${open[picked].map((x) => SLOT_NAME[x]).join(', ')}<a class="btn primary" href="${p.url}" target="_blank" rel="noopener">Ro'yxatdan o'tish</a></div>`
       : `<p class="mute">${Object.keys(open).length ? "Ro'yxatdan o'tish uchun belgilangan kunni tanlang." : "Bu shahar uchun hozircha sana kiritilmagan."}</p>`;
   };
   $$('[data-p]').forEach((b) => (b.onclick = () => { prov = b.dataset.p; picked = ''; draw(); }));
@@ -791,7 +749,7 @@ async function adminDates() {
       <textarea name="source" rows="7" required placeholder="2026-12-16 morning afternoon evening&#10;2026-12-17 morning&#10;2026-12-18"></textarea>
       <button class="primary wide">Saqlash</button><div class="err"></div></form>
     <h2>Kiritilgan sanalar (${dates.length})</h2>
-    ${dates.map((d) => `<div class="panel row"><span><b>${esc(d.day)}</b> · ${esc(d.city)} · ${d.provider === 'idp' ? 'IDP' : 'British Council'}<br><span class="mute">${d.slots.split(',').map((x) => SLOT_NAME[x]).join(', ')}</span></span><button data-del="${d.id}">O'chirish</button></div>`).join('')}`;
+    ${dates.map((d) => `<div class="panel row"><span><b>${esc(d.day)}</b>, ${esc(d.city)}, ${d.provider === 'idp' ? 'IDP' : 'British Council'}<br><span class="mute">${d.slots.split(',').map((x) => SLOT_NAME[x]).join(', ')}</span></span><button data-del="${d.id}">O'chirish</button></div>`).join('')}`;
   const sel = $('[name=city]');
   sel.value = store.get('admin:city') || 'Tashkent';
   sel.onchange = () => store.set('admin:city', sel.value);

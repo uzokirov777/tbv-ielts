@@ -334,7 +334,7 @@ async function gradeTask(num, prompt, answer, image) {
   const content = [];
   if (image) {
     const file = path.join(UPLOADS, image);
-    const type = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' }[path.extname(file)];
+    const type = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' }[path.extname(file)];
     content.push({ type: 'image', source: { type: 'base64', media_type: type, data: fs.readFileSync(file).toString('base64') } });
   }
   content.push({ type: 'text', text: `IELTS Academic Writing Task ${num}\n<task>\n${prompt}\n</task>\n<response word_count="${words(answer)}">\n${answer}\n</response>` });
@@ -1460,7 +1460,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 http.createServer(async (req, res) => {
@@ -1481,7 +1481,7 @@ http.createServer(async (req, res) => {
     if (!file || !fs.existsSync(file)) return send(res, 404, { error: 'Topilmadi' });
     // Kesh: har safar tekshirib oladi (ETag), index.html'dagi skript/CSS havolalariga versiya qo'shiladi — deploydan keyin eski fayl qolmaydi
     const st = fs.statSync(file), etag = `"${BUILD}-${st.size}-${Math.round(st.mtimeMs)}"`;
-    const head = { 'Content-Type': TYPES[path.extname(file)] + '; charset=utf-8', 'Cache-Control': up ? 'public, max-age=604800' : 'no-cache', ETag: etag };
+    const head = { 'Content-Type': TYPES[path.extname(file)] + '; charset=utf-8', 'Cache-Control': up || file.endsWith('.woff2') ? 'public, max-age=604800' : 'no-cache', ETag: etag };
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); return res.end(); }
     res.writeHead(200, head);
     if (file.endsWith('index.html')) return res.end(fs.readFileSync(file, 'utf8').replace(/(src|href)="(\/[\w-]+\.(?:js|css))"/g, `$1="$2?v=${BUILD}"`));

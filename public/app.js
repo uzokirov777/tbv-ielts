@@ -78,7 +78,7 @@ async function refreshMe() {
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
-    ? `<a class="who" href="#/profile" title="Profilim" style="text-decoration:none;color:inherit"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">🔥 ${me.streak}</span>` : ''}</a>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
+    ? `<a class="who" href="#/profile" title="Profilim" style="text-decoration:none;color:inherit"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">${me.streak} kun</span>` : ''}</a>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
     : `<a class="btn primary" href="#/signin">Kirish</a>`;
   const out = box.querySelector('button.link');
   if (out) out.onclick = async () => { await api('logout', {}); await refreshMe(); location.hash = '#/'; route(); };
@@ -89,12 +89,12 @@ async function practice() {
   const tests = await api('tests');
   app.innerHTML = `
   ${practiceTabs('writing')}
+  ${pHero('writing', 'Writing', "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing")}
+  <p class="tylink"><a href="#/typing">Typing trener</a> Kompyuterda yozish tezligingizni oshiring: 30 soniyadan 250 so'zgacha.</p>
   <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test nomi bo'yicha qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
     <span class="grow"></span><span class="mute" id="count"></span></div>
-  <a class="pmini" href="#/typing" style="margin-bottom:14px">${ic('writing', 18)}<span><b>Typing trener</b><small>Kompyuterdagi IELTS Writing uchun tez yozish mashqi</small></span><span class="go">Boshlash ${ic('arrow', 15)}</span></a>
-  ${pHero('writing', 'Writing', "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing", `${tests.length} ta test`)}
-  <div class="grid" id="grid"></div><div id="mat"></div>`;
+  <div class="tlist wlist" id="grid"></div><div id="mat"></div>`;
   if (me?.premium) materialsBlock('writing-questions').then((h) => { if ($('#mat') && !h.includes('class="empty"')) $('#mat').innerHTML = (me?.premium ? `<h2 class="sec" style="margin-top:28px">Qo'shimcha fayllar</h2>` : '<div style="margin-top:24px"></div>') + h; });
 
   const draw = () => {
@@ -109,14 +109,10 @@ async function practice() {
     $('#grid').innerHTML = list.map((t) => {
       const show1 = part !== 2 && t.task1, show2 = part !== 1 && t.task2;
       const n = (show1 ? 1 : 0) + (show2 ? 1 : 0);
-      return `<div class="card sk-writing">
-        <div class="card-head"><span class="tile sm${!me || t.locked ? ' locked' : ''}">${ic(!me || t.locked ? 'lock' : 'writing', 17)}</span><span class="grow"></span>${t.premium ? '<span class="badge gold">Premium</span>' : '<span class="badge free">Bepul</span>'}<span class="chip">${show1 && show2 ? 'Full test' : show1 ? 'Task 1' : 'Task 2'}</span></div><h3>${esc(t.title)}</h3>
-        <div class="meta">${ic('clock', 14)} ${n} ta task · ${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa</div>
-        <div>${[show1 && t.task1_type, show2 && t.task2_type].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>
-        ${show1 ? `<div class="clamp"><b>Task 1:</b> ${esc(t.task1)}</div>` : ''}
-        ${show2 ? `<div class="clamp"><b>Task 2:</b> ${esc(t.task2)}</div>` : ''}
-        <a class="btn go" href="${!me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`}">${!me ? 'Boshlash uchun kiring' : t.locked ? `${ic('lock', 14)} Premium bilan ochiladi` : 'Boshlash'}</a>
-      </div>`;
+      const lock = !me || t.locked, types = [show1 && t.task1_type, show2 && t.task2_type].filter(Boolean).map(esc).join(', ');
+      return testRow({ cls: 'sk-writing', title: t.title, sub: `${show1 && show2 ? 'Full test' : show1 ? 'Task 1' : 'Task 2'}${types ? ', ' + types : ''}`, cols: [`${n} ta task`, `${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa`], res: '', premium: t.premium, lock,
+        href: !me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`, act: me && t.locked ? 'Ochish' : 'Boshlash' })
+        .replace('<a class="btn go"', `<div class="tr-q">${show1 ? `<p lang="en">${esc(t.task1)}</p>` : ''}${show2 ? `<p lang="en">${esc(t.task2)}</p>` : ''}</div><a class="btn go"`);
     }).join('') || empty('writing', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
   };
   $('#q').oninput = (e) => { filters.q = e.target.value; draw(); };
@@ -129,12 +125,12 @@ function signin() {
   const bot = window.BOT;
   app.innerHTML = `<div class="auth">
     <div class="auth-card">
-      <span class="tile">${ic('premium', 24)}</span>
+      <img class="auth-logo" src="/logo.png" alt="">
       <h2>Topic Based Vocabulary'ga kirish</h2>
       <p class="mute">Natijalaringiz saqlanadi, Premium hisobingizga ulanadi.</p>
       ${bot ? `<div class="qrlogin"><div id="qr" class="qr"></div>
           <div class="qrtext"><b>Telegram orqali kirish</b><span class="mute">Telefon kamerasi yoki Telegram bilan QR kodni skanerlang, botda <b>"Ha, saytga kiraman"</b> ni bosing.</span>
-          <a class="btn primary" id="tglink" target="_blank" rel="noopener">Telegram'da ochish</a><span class="mute small" id="qrstate">Tasdiqlashni kutyapmiz...</span></div></div>` : ''}
+          <a class="btn primary" id="tglink" target="_blank" rel="noopener">Telegram'da ochish</a><span class="mute small" id="qrstate">Tasdiqlashingiz kutilmoqda</span></div></div>` : ''}
       <details ${bot ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
         <form><input name="username" placeholder="Login" autocomplete="username" required>
           <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
@@ -253,7 +249,7 @@ async function result(id) {
       R.rows.forEach((r) => { types[r.type] ||= [0, 0]; types[r.type][0] += r.ok; types[r.type][1]++; });
       const mm = Math.floor((a.seconds || 0) / 60), pct = Math.round((R.correct / R.total) * 100);
       app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
-        <section class="res-head"><div><span class="mute">${esc(tkt ? 'TKT' : a.skill === 'reading' ? 'Reading' : 'Listening')} · ${esc(a.snapshot.title)}</span><div class="band">${tkt ? pct + '%' : Number(a.band)}</div><span class="mute">${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
+        <section class="res-head"><div><span class="mute">${esc(tkt ? 'TKT' : a.skill === 'reading' ? 'Reading' : 'Listening')}, ${esc(a.snapshot.title)}</span><div class="band">${tkt ? pct + '%' : Number(a.band)}</div><span class="mute">${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
           <div class="ring" style="--p:${pct}"><b>${R.correct}/${R.total}</b><small>to'g'ri</small></div>
           <div class="res-meta"><span>${ic('clock', 15)} ${mm} daqiqa</span><span>${ic('check', 15)} ${pct}% aniqlik</span>
             <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="${tkt ? '#/tkt' : '#/practice/' + a.skill}">Boshqa testlar</a></span></div></section>
@@ -358,7 +354,7 @@ async function adminPayments() {
     <h2>Cheklar</h2>
     ${list.map((p) => `<div class="panel pay">
       <a href="/api/admin/receipt/${p.id}" target="_blank" rel="noopener" class="thumb">${/\.pdf$/.test(p.file) ? 'PDF' : `<img src="/api/admin/receipt/${p.id}" alt="Chek #${p.id}" loading="lazy">`}</a>
-      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id} · ${new Date(p.created).toLocaleString('uz-UZ')} · <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ' · ' + som(p.amount) + " so'm" : ''}${p.note ? ' · ' + esc(p.note) : ''}</div>
+      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id}, ${new Date(p.created).toLocaleString('uz-UZ')}, <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ', ' + som(p.amount) + " so'm" : ''}${p.note ? ', ' + esc(p.note) : ''}</div>
         ${p.status === 'pending' && p.premium_until > Date.now() ? `<div class="mute small">Hozir Premium: ${untilText(p.premium_until)} — yangi muddat ustiga qo'shiladi</div>` : ''}
         ${p.status === 'pending' ? `<div class="paybtns"><button class="primary" data-ok="${p.id}">Tasdiqlash (${planName(p.plan_days ?? 0)} Premium)</button><button data-no="${p.id}">Rad etish</button></div>` : ''}</div></div>`).join('') || empty('premium', "Hozircha chek yo'q", "O'quvchilar chek yuborganda shu yerda va botda ko'rinadi.")}`;
   $('#cardform').onsubmit = async (e) => { e.preventDefault(); await api('admin/settings', Object.fromEntries(new FormData(e.target))); $('#saved').textContent = ' Saqlandi'; };
@@ -448,24 +444,14 @@ const mediaOf = (m) => {
 
 const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'words', books: 'reading', 'writing-questions': 'writing', shadowing: 'speaking', articles: 'free-articles', listening: 'listening', bonus: 'premium' };
 // Premium taklifi: bosh sahifa (premium bo'lmaganlar) va Premium sahifasi uchun
+const perkList = () => `<ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
 function offerHTML() {
-  const join = me
-    ? '' : '';
-  return `<section class="price">
-      <span class="badge gold">${ic('premium', 12)} TBV PREMIUM</span>
-      <h1>IELTS'ga tayyorlanyapsizmi?</h1>
-      <p>Topic Based Vocabulary'ning barcha materiallari bir joyda</p>
-      <div class="price-tag"><b>${priceLine()}</b><span>${planSub()}</span></div>
-      <a class="btn lg gold-btn" href="#buy" onclick="document.querySelector('.buy').scrollIntoView({behavior:'smooth'});return false">Sotib olish ${ic('arrow', 16)}</a>
-    </section>
-    <div class="perks">${PERKS.map(([i, t, d], n) => `<div class="perk"><span class="num">${String(n + 1).padStart(2, '0')}</span><span class="tile sm">${ic(i, 18)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>
-    <div class="panel">${ic('progress')} <b>Nafaqat o'quvchilar, balki o'qituvchilar ham</b> bu manbalardan foydalanib natijalarga erishmoqda.
-      <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari va natijalari →</a></div>
-    <div class="buy">
-      <div><span class="mute">Tariflar</span>${PLANS.map((x) => `<div class="big plan-l">${som(x.p)} <small>so'm · ${planName(x.d)}</small></div>`).join('')}
-        <div class="chips"><span class="chip">${ic('check', 13)} Barcha premium materiallar</span><span class="chip">${ic('check', 13)} Uzaytirsangiz, muddat ustiga qo'shiladi</span></div>
-        <p class="mute">Obuna davomida yangi qo'shilgan kitoblar va to'plamlardan ham foydalanasiz. Muddat tugashidan 3 kun oldin bot eslatadi.</p></div>
-      <div class="buy-cta" id="paybox">${join}</div>
+  return `<div class="offer"><div class="of-l">
+      <h1>Premium obuna</h1>
+      <p class="of-lead">Barcha testlar va Topic Based Vocabulary materiallari bitta obunada. Muddat davomida yangi qo'shilganlari ham ochiladi.</p>
+      ${perkList()}
+      <p class="mute">Muddat tugashidan 3 kun oldin bot eslatadi. Uzaytirsangiz, yangi muddat qolgan kunlar ustiga qo'shiladi. <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari</a></p></div>
+    <div class="buy"><h2>Tarifni tanlang</h2><div class="buy-cta" id="paybox"></div></div>
     </div>`;
 }
 // Karta orqali to'lov: karta raqami, chek yuklash, holat
@@ -474,7 +460,7 @@ async function payBox() {
   const box = $('#paybox');
   if (!box) return;
   const info = await api('pay-info').catch(() => null);
-  if (!info?.card) { box.innerHTML = `<a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>`; return; }
+  if (!info?.card) { box.innerHTML = `<ul class="plist">${PLANS.map((x) => `<li><b>${planName(x.d)}</b><span>${som(x.p)} so'm</span></li>`).join('')}</ul><a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>`; return; }
   const plans = info.plans || PLANS;
   if (!plans.some((x) => x.d === payPlan)) payPlan = plans[plans.length > 1 && plans.some((x) => x.d === 90) ? plans.findIndex((x) => x.d === 90) : 0].d;
   const cur = () => plans.find((x) => x.d === payPlan);
@@ -509,14 +495,13 @@ async function premium() {
   await refreshMe().catch(() => {});
   if (me?.premium) {
     const forever = me.admin || me.until > 4e12, dl = daysLeft(me.until);
-    app.innerHTML = `<section class="welcome"><span class="badge gold">${ic('premium', 12)} PREMIUM</span><h1>Sizda Premium bor</h1>
-        <p>${forever ? 'Barcha materiallar doimiy ochiq.' : `Muddati: <b>${untilText(me.until)}</b> · ${dl} kun qoldi`}</p></section>
-      ${forever ? '' : `<div class="panel renew"><h3 style="margin-top:0">Obunani uzaytirish</h3><p class="mute">To'lov qilsangiz, yangi muddat hozirgi muddatning ustiga qo'shiladi: ${dl} kuningiz yo'qolmaydi.</p><div class="buy-cta" id="paybox"></div></div>`}
-      <div class="perks">${PERKS.map(([i, t, d], n) => `<div class="perk"><span class="num">${String(n + 1).padStart(2, '0')}</span><span class="tile sm">${ic(i, 18)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('')}</div>`;
+    app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Barcha materiallar doimiy ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
+      ${forever ? '' : `<div class="panel renew"><h2>Obunani uzaytirish</h2><p class="mute">Yangi muddat hozirgisining ustiga qo'shiladi, qolgan ${dl} kuningiz saqlanadi.</p><div class="buy-cta" id="paybox"></div></div>`}
+      <h2 class="sec">Obunangizga kiradi</h2>${perkList()}`;
     if (!forever) payBox();
     return;
   }
-  app.innerHTML = (me?.until > 0 ? `<div class="expwarn off">${ic('clock', 18)}<span><b>Premium muddatingiz tugagan</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} da tugadi · natijalaringiz saqlangan, obunani yangilang</small></span></div>` : '') + offerHTML();
+  app.innerHTML = (me?.until > 0 ? `<div class="expwarn off">${ic('clock', 18)}<span><b>Premium muddatingiz tugagan</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} da tugadi, natijalaringiz saqlangan, obunani yangilang</small></span></div>` : '') + offerHTML();
   payBox();
 }
 
@@ -620,13 +605,13 @@ async function adminUsers() {
     <div class="ufilters"><input id="find" placeholder="Ism yoki login bo'yicha qidirish">
       <div class="tabs">${F.map(([k, n]) => `<button data-f="${k}" class="${ufilter === k ? 'on' : ''}">${n} <small>${cnt[k]}</small></button>`).join('')}</div></div>
     <p class="mute small">Jami tasdiqlangan to'lovlar: <b>${som(total)} so'm</b></p><div id="list"></div>`;
-  const tag = (u) => ({ forever: '<span class="badge gold">Doimiy</span>', active: `<span class="badge free">Premium · ${daysLeft(u.premium_until)} kun</span>`, soon: `<span class="badge warn">${daysLeft(u.premium_until)} kun qoldi</span>`, expired: '<span class="badge bad">Tugagan</span>', free: '<span class="badge">Bepul</span>' })[st(u)];
+  const tag = (u) => ({ forever: '<span class="badge gold">Doimiy</span>', active: `<span class="badge free">Premium, ${daysLeft(u.premium_until)} kun</span>`, soon: `<span class="badge warn">${daysLeft(u.premium_until)} kun qoldi</span>`, expired: '<span class="badge bad">Tugagan</span>', free: '<span class="badge">Bepul</span>' })[st(u)];
   const ago = (t) => { if (!t) return '—'; const d = Math.floor((now - t) / 864e5); return d < 1 ? 'bugun' : d === 1 ? 'kecha' : `${d} kun oldin`; };
   const draw = () => {
     const text = $('#find').value.toLowerCase().replace(/^@/, '');
     const list = users.filter(match[ufilter]).filter((u) => (u.username + ' ' + u.login).toLowerCase().includes(text));
     $('#list').innerHTML = list.slice(0, 300).map((u) => `<div class="panel urow" data-u="${u.id}">
-      <div class="uhead"><span><b>${esc(u.username)}</b> ${tag(u)}<br><span class="mute small">Premium: ${u.premium_until > 0 ? untilText(u.premium_until) : 'yo\'q'} · Ro'yxatdan: ${new Date(u.created).toLocaleDateString('uz-UZ')} · Oxirgi kirish: ${ago(u.last_seen)}</span></span>
+      <div class="uhead"><span><b>${esc(u.username)}</b> ${tag(u)}<br><span class="mute small">Premium: ${u.premium_until > 0 ? untilText(u.premium_until) : 'yo\'q'}, Ro'yxatdan: ${new Date(u.created).toLocaleDateString('uz-UZ')}, Oxirgi kirish: ${ago(u.last_seen)}</span></span>
         <span class="ustats"><span><b>${u.tests}</b> test</span><span><b>${fmtT(u.sec)}</b></span><span><b>${som(u.paid)}</b> so'm</span></span>
         <button class="link" data-open="${u.id}">Batafsil</button></div>
       <div class="ubody" hidden></div></div>`).join('') + (list.length > 300 ? `<p class="mute">Yana ${list.length - 300} ta — qidiruvdan foydalaning.</p>` : '') || '<p class="mute">Foydalanuvchi topilmadi.</p>';
@@ -644,9 +629,9 @@ async function adminUsers() {
         <div class="ubtns">${[[30, '+1 oy'], [90, '+3 oy'], [180, '+6 oy'], [365, '+1 yil'], [-1, 'Doimiy']].map(([v, n]) => `<button data-days="${v}">${n}</button>`).join('')}<button data-days="0" class="dangerb">Bekor qilish</button></div>
         <div class="udate"><input type="date" value="${d.premium_until > now && d.premium_until < 4e12 ? new Date(d.premium_until + 5 * 36e5).toISOString().slice(0, 10) : ''}"><button data-setdate>Sanani belgilash</button></div>
         <label class="small"><input type="checkbox" data-notify checked> O'quvchiga botda xabar yuborilsin</label></div>
-      <div><h4>To'lovlar</h4>${d.payments.map((p) => `<div class="small">#${p.id} · ${new Date(p.created).toLocaleDateString('uz-UZ')} · ${planName(p.plan_days ?? 0)}${p.amount ? ' · ' + som(p.amount) + " so'm" : ''} · <b>${ps[p.status] || p.status}</b></div>`).join('') || '<p class="mute small">To\'lov yo\'q</p>'}
-        <h4>Faollik</h4><div class="small">Bugun ${fmtT(d.time.today)} · bu hafta ${fmtT(d.time.week)} · jami ${fmtT(d.time.total)}${d.goal ? ` · Maqsad: band ${d.goal}` : ''}${d.exam_date ? ` · Imtihon: ${d.exam_date}` : ''}</div>
-        ${d.attempts.map((a) => `<div class="small mute">${esc(a.title || 'Test')} · ${a.band != null ? 'band ' + a.band : a.status} · ${new Date(a.created).toLocaleDateString('uz-UZ')}</div>`).join('')}</div></div>`;
+      <div><h4>To'lovlar</h4>${d.payments.map((p) => `<div class="small">#${p.id}, ${new Date(p.created).toLocaleDateString('uz-UZ')}, ${planName(p.plan_days ?? 0)}${p.amount ? ', ' + som(p.amount) + " so'm" : ''}, <b>${ps[p.status] || p.status}</b></div>`).join('') || '<p class="mute small">To\'lov yo\'q</p>'}
+        <h4>Faollik</h4><div class="small">Bugun ${fmtT(d.time.today)}, bu hafta ${fmtT(d.time.week)}, jami ${fmtT(d.time.total)}${d.goal ? `, Maqsad: band ${d.goal}` : ''}${d.exam_date ? `, Imtihon: ${d.exam_date}` : ''}</div>
+        ${d.attempts.map((a) => `<div class="small mute">${esc(a.title || 'Test')}, ${a.band != null ? 'band ' + a.band : a.status}, ${new Date(a.created).toLocaleDateString('uz-UZ')}</div>`).join('')}</div></div>`;
     const go = async (payload, msg) => {
       if (msg && !(await ask(msg))) return;
       await api(`admin/users/${row.dataset.u}/premium`, { ...payload, notify: body.querySelector('[data-notify]').checked });
@@ -663,7 +648,7 @@ async function adminUsers() {
 
 // ---------- marshrut ----------
 const fail = (e) => (app.innerHTML = e.channel
-  ? `<div class="auth"><div class="auth-card"><span class="tile">${ic('club', 24)}</span><h2>Kanalga a'zo bo'ling</h2>
+  ? `<div class="auth"><div class="auth-card"><h2>Kanalga a'zo bo'ling</h2>
       <p class="mute">Bepul testlarni ishlash uchun <b>${esc(e.channel)}</b> kanaliga a'zo bo'ling. Kanalda har kuni foydali materiallar chiqadi.</p>
       <a class="btn primary lg wide" href="https://t.me/${esc(e.channel.replace(/^@/, ''))}" target="_blank" rel="noopener">Kanalga o'tish</a>
       <button class="wide" onclick="route()">A'zo bo'ldim, tekshirish</button>

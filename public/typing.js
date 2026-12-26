@@ -61,7 +61,7 @@ async function typingPage() {
   try { hist = await api('typing'); } catch {}
   const touch = matchMedia('(pointer:coarse)').matches;
   app.innerHTML = `${practiceTabs('writing')}
-    <div class="phero"><span class="tile">${ic('writing', 28)}</span><div><h1>Typing trener</h1><p>Kompyuterdagi IELTS Writing uchun tez va xatosiz yozishni mashq qiling</p></div></div>
+    ${pHero('', 'Typing trener', 'Kompyuterdagi IELTS Writing uchun tez va xatosiz yozishni mashq qiling')}
     ${touch ? `<div class="panel mute">Bu mashq klaviatura uchun mo'ljallangan. Kompyuterda urinib ko'ring.</div>` : ''}
     <div class="ty" id="tyroot" data-size="${size}">
       <div class="ty-modes">${Object.entries(TY_MODES).map(([k, v]) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${v[0]}</button>`).join('')}<span class="grow"></span><span class="mute" id="tybest"></span><div class="ty-size" title="Harf o'lchami">${[['s', 'A'], ['m', 'A'], ['l', 'A']].map(([k, l], i) => `<button data-sz="${k}" class="${k === size ? 'on' : ''}" style="font-size:${12 + i * 3}px">${l}</button>`).join('')}</div></div>
@@ -78,7 +78,7 @@ async function typingPage() {
   const paintBest = () => { const b = hist.best?.[mode]; $('#tybest').textContent = b ? `Rekord: ${Math.round(b)} so'z/daq` : ''; };
   const paintHist = () => {
     const r = (hist.recent || []).filter((x) => x.mode === mode).slice(0, 20).reverse();
-    $('#tyhist').innerHTML = r.length ? `<h2 class="sec">Oxirgi natijalar (${TY_MODES[mode][0]})</h2><div class="tychart">${r.map((x) => `<span title="${Math.round(x.wpm)} so'z/daq · ${Math.round(x.acc)}%" style="height:${Math.max(6, Math.min(100, x.wpm / 1.2))}%"><i>${Math.round(x.wpm)}</i></span>`).join('')}</div>` : '';
+    $('#tyhist').innerHTML = r.length ? `<h2 class="sec">Oxirgi natijalar (${TY_MODES[mode][0]})</h2><div class="tychart">${r.map((x) => `<span title="${Math.round(x.wpm)} so'z/daq, ${Math.round(x.acc)}%" style="height:${Math.max(6, Math.min(100, x.wpm / 1.2))}%"><i>${Math.round(x.wpm)}</i></span>`).join('')}</div>` : '';
   };
   const reset = () => {
     clearInterval(timer); T = tyText(mode); prev = 0; started = 0; total = 0; wrong = 0; done = false; ta.value = ''; ta.disabled = false;
@@ -96,11 +96,11 @@ async function typingPage() {
     const useSec = isTime ? TY_MODES[mode][2] : sec;
     const w = isTime ? stats(useSec).wpm : s.wpm;
     $('#tyres').innerHTML = `<div class="ty-res"><div><b>${Math.round(w)}</b><span>so'z/daq</span></div><div><b>${Math.round(s.acc)}%</b><span>aniqlik</span></div><div><b>${wrong}</b><span>xato</span></div><div><b>${Math.round(useSec)} s</b><span>vaqt</span></div></div>
-      <div class="row" style="gap:10px;margin-top:12px"><button class="primary" id="tyagain">Yana bir marta</button><span class="mute" id="tysave">Saqlanmoqda…</span></div>`;
+      <div class="row" style="gap:10px;margin-top:12px"><button class="primary" id="tyagain">Yana bir marta</button><span class="mute" id="tysave">Saqlanmoqda</span></div>`;
     $('#tyagain').onclick = reset; $('#tyagain').focus();
     try {
       const r = await api('typing', { mode, wpm: +w.toFixed(1), acc: +s.acc.toFixed(1), errors: wrong, sec: +useSec.toFixed(1) });
-      $('#tysave').textContent = r.record ? '🏆 Yangi rekord!' : 'Saqlandi';
+      $('#tysave').textContent = r.record ? 'Yangi rekord!' : 'Saqlandi';
       hist = await api('typing'); paintBest(); paintHist();
     } catch (e) { const el = $('#tysave'); if (el) el.textContent = e.message || 'Saqlanmadi'; }
   };

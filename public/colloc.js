@@ -21,14 +21,14 @@ async function collocPage() {
       <div class="cstats"><div><b>${items.length}</b><span>ibora</span></div><div><b>${learned}</b><span>o'rganilgan</span></div><div><b>${due}</b><span>bugun takrorlash</span></div><div><b>${fresh}</b><span>yangi</span></div></div>
       ${d.topics.length > 1 ? `<div class="tabs ctopics">${[['', `Hammasi (${d.items.length})`], ...d.topics.map((t) => [t.name, `${t.name} (${t.n})`])].map(([k, n]) => `<button data-t="${esc(k)}" class="${k === topic ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
       <div class="cmodes">
-        <button class="cmode" data-m="cards"><span class="tile sm">${ic('words', 18)}</span><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora → tarjima, misollar bilan'}</small></button>
-        <button class="cmode" data-m="quiz"><span class="tile sm">${ic('practice', 18)}</span><b>Bo'sh joyni to'ldirish</b><small>10 ta savol, IELTS uslubidagi gaplar</small></button>
-        ${d.ai ? `<button class="cmode" data-m="write"><span class="tile sm">${ic('writing', 18)}</span><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></button>` : ''}
+        <button class="cmode" data-m="cards"><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora va tarjimasi, misollar bilan'}</small></button>
+        <button class="cmode" data-m="quiz"><b>Bo'sh joyni to'ldirish</b><small>10 ta savol, IELTS uslubidagi gaplar</small></button>
+        ${d.ai ? `<button class="cmode" data-m="write"><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></button>` : ''}
       </div>
-      ${d.locked ? `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Barcha mavzular va cheksiz mashq</small></span><span class="go">Batafsil ${ic('arrow', 15)}</span></a>` : ''}
+      ${d.locked ? `<a class="pmini" href="#/practice/premium"><span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Barcha mavzular va cheksiz mashq</small></span><span class="go">Batafsil</span></a>` : ''}
       <div class="tools" style="margin-top:18px"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
-      <div class="clist">${items.map((x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b>${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
-        ${x.examples.length ? `<ul>${x.examples.map((e) => `<li>${hl(e, x.phrase)}</li>`).join('')}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>`}`;
+      <div class="clist">${items.map((x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b lang="en">${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
+        ${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>`}`;
     $$('.ctopics [data-t]').forEach((b) => (b.onclick = () => { topic = b.dataset.t; store.set('ctopic', topic); draw(); }));
     $$('[data-m]').forEach((b) => (b.onclick = () => {
       if (!me) return (location.hash = '#/signin');
@@ -49,7 +49,7 @@ function cframe(title, i, n) {
     <div class="mk-prog"><i style="width:${(i / n) * 100}%"></i></div>`;
 }
 function cdone(text, again) {
-  app.innerHTML = `<div class="panel mk-done"><span class="tile">${ic('check', 28)}</span><h2>Barakalla!</h2><p>${text}</p>
+  app.innerHTML = `<div class="panel mk-done"><h2>Barakalla!</h2><p>${text}</p>
     <div class="cta"><button class="primary" id="again">Yana mashq</button><a class="btn" href="#/practice/collocations" onclick="setTimeout(()=>route(),0)">Collocations</a></div></div>`;
   $('#again').onclick = again;
 }
@@ -65,7 +65,7 @@ function collocCards(items) {
     if (!x) return cdone(`${list.length} ta iboradan ${known} tasini bildingiz. Bilmaganlaringiz ertaga yana chiqadi.`, () => collocCards(items));
     app.innerHTML = `${cframe('Kartochkalar', i, list.length)}
       <div class="fcard" id="fc"><div class="front"><small class="mute">${esc(x.topic)}</small><h2>${esc(x.phrase)}</h2><p class="mute">Ma'nosini eslang, keyin kartani oching</p></div>
-        <div class="back" hidden><h2>${esc(x.phrase)}</h2><p class="uz">${esc(x.uz || '')}</p>${x.examples.length ? `<ul>${x.examples.map((e) => `<li>${hl(e, x.phrase)}</li>`).join('')}</ul>` : ''}</div></div>
+        <div class="back" hidden><h2>${esc(x.phrase)}</h2><p class="uz">${esc(x.uz || '')}</p>${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : ''}</div></div>
       <div class="cta fbtns"><button class="primary wide" id="flip">Kartani ochish</button></div>`;
     const flip = () => { $('#fc .front').hidden = true; $('#fc .back').hidden = false; $('#fc').classList.add('open');
       $('.fbtns').innerHTML = `<button id="no">${ic('x', 16)} Takrorlash kerak</button><button class="primary" id="yes">${ic('check', 16)} Bilaman</button>`;
@@ -145,9 +145,9 @@ async function adminColloc(box) {
     <form class="panel" id="cform"><p class="mute small" style="margin-top:0">Har bir qatorda: <b>ibora — tarjima</b>. Mavzuni <b># Mavzu nomi</b> qatori bilan ajrating. Takroriy iboralar o'tkazib yuboriladi.</p>
       <textarea name="text" rows="8" placeholder="# Environment&#10;tackle climate change — iqlim o'zgarishiga qarshi kurashmoq&#10;renewable energy sources — qayta tiklanadigan energiya manbalari"></textarea>
       <button class="primary">Qo'shish</button> <span class="mute small" id="cres"></span></form>
-    <div class="panel"><div class="row"><b>${d.rows.length} ta ibora · ${done} tasiga AI misollar tayyor</b>${d.ai ? `<button id="cenrich">Misollarni qayta yaratish</button>` : '<span class="mute small">AI kalit kiritilmagan — misollar va mashq gaplari kalit qo\'shilgach yaratiladi</span>'}</div>
+    <div class="panel"><div class="row"><b>${d.rows.length} ta ibora, ${done} tasiga AI misollar tayyor</b>${d.ai ? `<button id="cenrich">Misollarni qayta yaratish</button>` : '<span class="mute small">AI kalit kiritilmagan — misollar va mashq gaplari kalit qo\'shilgach yaratiladi</span>'}</div>
       ${d.enriching ? '<p class="mute small">AI hozir misollar yozmoqda…</p>' : ''}
-      <div class="clist">${d.rows.slice(0, 300).map((r) => `<div class="crow"><span class="cbox ${r.done ? 'b5' : 'b0'}"></span><b>${esc(r.phrase)}</b><span class="mute">${esc(r.uz || '')} · ${esc(r.topic || 'Umumiy')}</span><button class="link" data-cdel="${r.id}">O'chirish</button></div>`).join('')}</div></div>`;
+      <div class="clist">${d.rows.slice(0, 300).map((r) => `<div class="crow"><span class="cbox ${r.done ? 'b5' : 'b0'}"></span><b>${esc(r.phrase)}</b><span class="mute">${esc(r.uz || '')}, ${esc(r.topic || 'Umumiy')}</span><button class="link" data-cdel="${r.id}">O'chirish</button></div>`).join('')}</div></div>`;
   $('#cform').onsubmit = async (e) => {
     e.preventDefault();
     const r = await api('admin/colloc', { text: e.target.text.value });

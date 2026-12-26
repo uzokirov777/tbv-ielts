@@ -9,27 +9,19 @@ async function profilePage() {
   const dt = (t) => new Date(t).toLocaleDateString('uz-UZ');
   const hm = (s) => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} soat ${m % 60} daq` : `${m} daq`; };
   const pend = d.payments.some((p) => p.status === 'pending');
+  const info = [['Kirish usuli', d.tg ? 'Telegram' : 'Login va parol'], ["Ro'yxatdan o'tgan", d.created ? dt(d.created) : ''], ['Maqsad band', d.goal ? Number(d.goal).toFixed(1) : ''], ['Imtihon sanasi', d.exam ? esc(String(d.exam)) : '']].filter((x) => x[1]);
+  const stat = [['Bugun', hm(d.time?.today)], ['Shu hafta', hm(d.time?.week)], ['Jami', hm(d.time?.total)], ['Streak', `${d.streak || 0} kun`], ['Eng uzun streak', `${d.best || 0} kun`], ['Writing', `${d.writings || 0} marta`], ['Mock exam', `${d.mocks || 0} marta`]];
+  const dl = (rows) => `<dl class="dl">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   app.innerHTML = `
-  <h1>Profilim</h1>
-  <section class="panel">
-    <h2 style="margin-top:0">${esc(d.name)}</h2>
-    <p class="mute">${d.tg ? 'Telegram orqali kirgan' : 'Login orqali kirgan'} · Ro'yxatdan o'tgan: ${d.created ? dt(d.created) : '—'}${d.exam ? ` · Imtihon sanasi: ${esc(String(d.exam))}` : ''}${d.goal ? ` · Maqsad: band ${esc(String(d.goal))}` : ''}</p>
-  </section>
-  <section class="panel">
-    <h2 style="margin-top:0">Obuna ${state}</h2>
-    ${d.admin ? '<p>Admin sifatida barcha materiallar ochiq.</p>'
-      : forever ? '<p>Barcha materiallar doimiy ochiq.</p>'
-      : active ? `<p>Tugash sanasi: <b>${dt(d.until)}</b> · <b>${left}</b> kun qoldi</p><p class="mute small">Uzaytirsangiz, yangi muddat hozirgisining ustiga qo'shiladi.</p>`
-      : d.until > 0 ? `<p>Premium muddati <b>${dt(d.until)}</b> kuni tugagan.</p>` : '<p>Hozircha bepul tarifdasiz.</p>'}
-    ${d.admin || forever ? '' : pend ? '<p class="mute">Chekingiz tekshirilmoqda ⏳</p>' : '<a class="btn primary" href="#/practice/premium">' + (active ? 'Uzaytirish' : 'Premium olish') + '</a>'}
-  </section>
-  <section class="panel">
-    <h2 style="margin-top:0">Statistika</h2>
-    <p>🔥 Streak: <b>${d.streak || 0}</b> kun (eng uzun: ${d.best || 0}) · Bugun: ${hm(d.time?.today)} · Shu hafta: ${hm(d.time?.week)} · Jami: ${hm(d.time?.total)}</p>
-    <p class="mute">Writing urinishlari: ${d.writings || 0} · Mock exam: ${d.mocks || 0} · <a href="#/progress">Natijalarim →</a></p>
-  </section>
-  <section class="panel">
-    <h2 style="margin-top:0">To'lovlar tarixi</h2>
-    ${d.payments.length ? d.payments.map((p) => `<div class="uhead" style="padding:8px 0;border-top:1px solid var(--line)"><span><b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ' · ' + som(p.amount) + " so'm" : ''}<br><span class="mute small">#${p.id} · ${new Date(p.created).toLocaleString('uz-UZ')}</span></span>${st[p.status] || ''}</div>`).join('') : '<p class="mute">Hozircha to\'lov yo\'q.</p>'}
-  </section>`;
+  <header class="phead"><div><h1>Profilim</h1><p>${esc(d.name)}</p></div></header>
+  <section class="psec"><h2>Obuna</h2><div>
+    <p>${state} ${d.admin ? 'Admin sifatida barcha materiallar ochiq.'
+      : forever ? 'Barcha materiallar doimiy ochiq.'
+      : active ? `<b>${dt(d.until)}</b> gacha, <b>${left}</b> kun qoldi. Uzaytirsangiz, yangi muddat ustiga qo'shiladi.`
+      : d.until > 0 ? `Premium <b>${dt(d.until)}</b> kuni tugagan.` : 'Hozircha bepul tarifdasiz.'}</p>
+    ${d.admin || forever ? '' : pend ? '<p class="mute">Chekingiz tekshirilmoqda. Tasdiqlansa, bot xabar beradi.</p>' : '<a class="btn primary" href="#/practice/premium">' + (active ? 'Uzaytirish' : 'Premium olish') + '</a>'}</div></section>
+  <section class="psec"><h2>Mashq</h2><div>${dl(stat)}<p><a href="#/progress">Barcha natijalarim</a></p></div></section>
+  <section class="psec"><h2>To'lovlar tarixi</h2><div>
+    ${d.payments.length ? `<table class="ptab"><thead><tr><th>Sana</th><th>Tarif</th><th>Summa</th><th>Holat</th></tr></thead><tbody>${d.payments.map((p) => `<tr><td>${dt(p.created)}</td><td>${planName(p.plan_days ?? 0)}</td><td>${p.amount ? som(p.amount) + " so'm" : ''}</td><td>${st[p.status] || ''}</td></tr>`).join('')}</tbody></table>` : `<p class="mute">Hozircha to'lov yo'q.</p>`}</div></section>
+  <section class="psec"><h2>Ma'lumotlar</h2><div>${dl(info)}</div></section>`;
 }
