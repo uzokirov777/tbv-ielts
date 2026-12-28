@@ -67,7 +67,7 @@ function collocCards(items) {
       <div class="fcard" id="fc"><div class="front"><small class="mute">${esc(x.topic)}</small><h2>${esc(x.phrase)}</h2><p class="mute">Ma'nosini eslang, keyin kartani oching</p></div>
         <div class="back" hidden><h2>${esc(x.phrase)}</h2><p class="uz">${esc(x.uz || '')}</p>${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : ''}</div></div>
       <div class="cta fbtns"><button class="primary wide" id="flip">Kartani ochish</button></div>`;
-    const flip = () => { $('#fc .front').hidden = true; $('#fc .back').hidden = false; $('#fc').classList.add('open');
+    const flip = () => { $('#fc').classList.add('open'); flipCard($('#fc'), () => { if (!$('#fc .front')) return; $('#fc .front').hidden = true; $('#fc .back').hidden = false; });
       $('.fbtns').innerHTML = `<button id="no">${ic('x', 16)} Takrorlash kerak</button><button class="primary" id="yes">${ic('check', 16)} Bilaman</button>`;
       $('#no').onclick = () => grade(false); $('#yes').onclick = () => grade(true); };
     const grade = async (ok) => { if (ok) known++; TG?.HapticFeedback?.impactOccurred(ok ? 'light' : 'soft'); api(`colloc/${x.id}/grade`, { ok }).then((r) => { x.box = r.box; x.seen = true; x.due = Date.now() + 864e5; }).catch(() => {}); i++; show(); };

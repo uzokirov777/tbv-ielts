@@ -250,3 +250,45 @@ aside{border-right:0}
   .prog a{grid-template-columns:1fr auto;gap:0 12px}.prog .pr-c{grid-column:2;grid-row:1}.prog .pr-t{display:none}.prog a>span:nth-of-type(1){grid-column:1/-1;font-size:15px}
   .land-weak,:root[data-theme=dark] .land-weak,.land-prem,:root[data-theme=dark] .land-prem,.land-qa{grid-template-columns:1fr;gap:22px;margin-top:48px}.lw-row{grid-template-columns:138px 1fr 40px;gap:10px;font-size:14px}.lw-card{padding:18px 16px}.lw-text .dl>div{grid-template-columns:120px 1fr}
 }
+
+/* ---- harakatlar (motion.js) ---- */
+:root{--ez:cubic-bezier(.2,.8,.2,1);interpolate-size:allow-keywords}
+aside nav{position:relative}aside nav a{position:relative;z-index:1;transition:color .15s}
+.nav-pill{position:absolute;left:0;top:0;z-index:0;border-radius:6px;background:#ffffff1f;pointer-events:none;transition:transform .32s var(--ez),width .32s var(--ez),height .32s var(--ez),opacity .15s}
+aside nav:has(.nav-pill) a.on{background:none}
+.tab-pill{position:absolute;left:0;top:-1px;pointer-events:none;transition:transform .3s var(--ez)}.tab-pill::before{content:"";position:absolute;left:22%;right:22%;top:0;height:3px;background:var(--mark)}
+.tabbar a .ic{transition:transform .25s var(--ez)}.tabbar a.on .ic{transform:translateY(-1px)}.tabbar a:active .ic{transform:scale(.86)}
+.ptabs{position:relative}.ptabs.has-line a.on,:root[data-theme=dark] .ptabs.has-line a.on{border-bottom-color:transparent}.pt-line{position:absolute;bottom:0;height:3px;background:var(--mark)}
+button,.btn{transition:background .12s,border-color .12s,color .12s,transform .12s}button:not(:disabled):active,.btn:active{transform:scale(.97)}
+/* marker: ustiga borilganda nom belgilanadi */
+.trw .tr-n b,.prog a b,.flinks a b,.rc b,.recent b{display:inline;background:linear-gradient(var(--mk),var(--mk)) 0 88%/0 38% no-repeat;transition:background-size .28s var(--ez)}
+.trw,.prog,.flinks,.recent{--mk:#fdc741b3}:root[data-theme=dark] :is(.trw,.prog,.flinks,.recent){--mk:#e8b02e66}
+.trw .tr-n small{display:block}.rc b+small,.recent small{display:block}
+@media(hover:hover){.trw:hover .tr-n b,.prog a:hover b,.flinks a:hover b,.rc:hover b{background-size:100% 38%}.prog a:hover b,.flinks a:hover b,.rc:hover b{color:var(--text)}}
+/* namuna test */
+.demo-t{position:relative}.dm-cur{position:absolute;left:0;top:0;z-index:3;pointer-events:none;line-height:0}
+.dm-o button.press{transform:scale(.93);background:#e9e4f1}
+.ev{transition:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}.ev.lit{background:linear-gradient(var(--mark),var(--mark)) 0 0/100% 100% no-repeat}.ev.lit.sweep{animation:mark .75s .1s ease-out backwards}@keyframes mark{from{background-size:0 100%}}
+.dm-q.fresh .dm-why{animation:open .3s var(--ez)}@keyframes open{from{opacity:0;height:0;margin-top:0}}.dm-why{overflow:hidden}
+.dm-q.fresh .dm-o button.ok,.dm-q.fresh .dm-o button.no{animation:set .28s var(--ez)}@keyframes set{from{transform:scale(.9)}}
+.land-hero .lh-text>*{animation:none}.land-hero h1{animation:wipe .7s var(--ez) both!important}@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -5% -20% 0)}}
+.land-hero .demo-t{animation:rise .6s var(--ez) backwards}@keyframes rise{from{transform:translateY(36px)}}
+/* topshiriq bajarildi */
+.task.ok>span:last-child{text-decoration:none!important;color:var(--mute);background:linear-gradient(currentColor,currentColor) 0 52%/100% 1.5px no-repeat;justify-self:start;flex:0 1 auto}
+.task.just>span:last-child{animation:strike .45s .35s var(--ez) backwards}@keyframes strike{from{background-size:0 1.5px}}
+.task.just .chk{animation:set .3s var(--ez) backwards}.task.just .chk .ic{clip-path:inset(0 0 0 0);animation:tick .3s .15s ease-out backwards}@keyframes tick{from{clip-path:inset(0 100% 0 0)}}
+.wd.on.now{animation:set .35s var(--ez)}
+/* savol-javob va iboralar silliq ochiladi */
+details::details-content{height:0;overflow:clip;transition:height .28s var(--ez),content-visibility .28s allow-discrete}details[open]::details-content{height:auto}
+.land-faq summary::after{transition:transform .28s var(--ez)}.land-faq details[open] summary::after{content:"+";transform:rotate(45deg)}
+/* tarif tanlash: belgi siljiydi */
+.plans{position:relative;--n:1;--i:0}.plans:has(:nth-child(2 of .tarif):last-child){--n:2}.plans:has(:nth-child(3 of .tarif):last-child){--n:3}.plans:has(:nth-child(4 of .tarif):last-child){--n:4}.plans:has(:nth-child(5 of .tarif):last-child){--n:5}
+.plans:has(.tarif.on:nth-child(2)){--i:1}.plans:has(.tarif.on:nth-child(3)){--i:2}.plans:has(.tarif.on:nth-child(4)){--i:3}.plans:has(.tarif.on:nth-child(5)){--i:4}
+.plans::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(100%/var(--n));background:#fdc74140;transform:translateY(calc(var(--i)*100%));transition:transform .3s var(--ez)}
+.plans .tarif,.plans .tarif.on,:root[data-theme=dark] .plans .tarif,:root[data-theme=dark] .plans .tarif.on{position:relative;background:none}
+/* yuklanish: marker chizig'i */
+.loading{display:block!important;width:120px;height:4px;background:var(--line);overflow:hidden;margin:40px 0;padding:0}.loading span{display:none}.loading span:first-child{display:block;width:45%;height:100%;border-radius:0;background:var(--mark);opacity:1;animation:load .9s infinite ease-in-out}@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(270%)}}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+@media(prefers-reduced-motion:reduce){.nav-pill,.tab-pill,details::details-content{transition:none!important}.land-hero h1{animation:none!important}}
+@media(min-width:1081px){.land-hero{align-items:start}.land-hero .lh-text{padding-top:34px}.dm-body{min-height:470px}}
+:root[data-theme=dark] .timecard{background:none}

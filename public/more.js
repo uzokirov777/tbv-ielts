@@ -243,17 +243,18 @@ const DEMO = {
     ['Samarkand paper cost less than Chinese paper.', 'NOT GIVEN', '', "Matnda narx haqida hech narsa yo'q, shuning uchun NOT GIVEN."]],
 };
 function demoTest(box) {
-  const ans = [];
+  const ans = []; let fresh = -1, auto = false;
+  const pick = (i, o) => { ans[i] = o; fresh = i; draw(); };
   const draw = () => {
     const done = ans.filter(Boolean).length, ok = DEMO.qs.filter((q, i) => ans[i] === q[1]).length;
     const lit = new Set(DEMO.qs.filter((q, i) => ans[i] && q[2]).map((q) => q[2]));
     box.innerHTML = `<div class="dm-top"><b>Reading</b><span>Namuna: 3 savol</span></div>
-      <div class="dm-body"><div class="dm-text" lang="en"><h3>${DEMO.title}</h3><p>${DEMO.text.map(([k, t]) => (k ? `<span class="ev${lit.has(k) ? ' lit' : ''}">${t}</span>` : t)).join('')}</p></div>
-      <div class="dm-qs">${DEMO.qs.map(([q, a, , why], i) => `<fieldset class="dm-q"><legend lang="en"><b>${i + 1}</b> ${q}</legend><div class="dm-o">${['TRUE', 'FALSE', 'NOT GIVEN'].map((o) => `<button type="button" data-q="${i}" data-o="${o}"${ans[i] ? ' disabled' : ''} class="${ans[i] ? (o === a ? 'ok' : o === ans[i] ? 'no' : '') : ''}">${o}</button>`).join('')}</div>${ans[i] ? `<p class="dm-why">${ans[i] === a ? "To'g'ri. " : `Javob: ${a}. `}${why}</p>` : ''}</fieldset>`).join('')}</div></div>
-      <div class="dm-end" role="status">${done === 3 ? `<span><b>3 tadan ${ok} tasi to'g'ri.</b> To'liq Reading testida 40 savol va 60 daqiqa bor.</span><a class="btn" href="${me ? '#/practice/reading' : '#/signin'}">To'liq testni boshlash</a>` : `<span>Javobni bosing: dalil matnda belgilanadi.</span>`}</div>`;
-    box.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => { ans[+b.dataset.q] = b.dataset.o; draw(); }));
+      <div class="dm-body"><div class="dm-text" lang="en"><h3>${DEMO.title}</h3><p>${DEMO.text.map(([k, t]) => (k ? `<span class="ev${lit.has(k) ? ' lit' : ''}${fresh >= 0 && DEMO.qs[fresh][2] === k ? ' sweep' : ''}">${t}</span>` : t)).join('')}</p></div>
+      <div class="dm-qs">${DEMO.qs.map(([q, a, , why], i) => `<fieldset class="dm-q${i === fresh ? ' fresh' : ''}"><legend lang="en"><b>${i + 1}</b> ${q}</legend><div class="dm-o">${['TRUE', 'FALSE', 'NOT GIVEN'].map((o) => `<button type="button" data-q="${i}" data-o="${o}"${ans[i] ? ' disabled' : ''} class="${ans[i] ? (o === a ? 'ok' : o === ans[i] ? 'no' : '') : ''}">${o}</button>`).join('')}</div>${ans[i] ? `<p class="dm-why">${ans[i] === a ? "To'g'ri. " : `Javob: ${a}. `}${why}</p>` : ''}</fieldset>`).join('')}</div></div>
+      <div class="dm-end" role="status">${done === 3 ? `<span><b>3 tadan ${ok} tasi to'g'ri.</b> To'liq Reading testida 40 savol va 60 daqiqa bor.</span><a class="btn" href="${me ? '#/practice/reading' : '#/signin'}">To'liq testni boshlash</a>` : `<span>${auto && done === 1 ? 'Dalil matnda belgilandi. Qolgan ikkitasini siz toping.' : 'Javobni bosing: dalil matnda belgilanadi.'}</span>`}</div>`;
+    box.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => pick(+b.dataset.q, b.dataset.o)));
   };
-  draw();
+  draw(); demoPlay(box, () => { auto = true; pick(0, 'TRUE'); });
 }
 async function landing(idp) {
   const [st, tms] = await Promise.all([api('stats').catch(() => ({})), api('testimonials').catch(() => [])]);
