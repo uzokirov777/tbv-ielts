@@ -302,25 +302,21 @@ const tabOfSection = (sec) => Object.entries(TAB_SECTION).find(([, v]) => v === 
 async function dashboard() {
   const box = $('#dash');
   if (!box || !me) return;
-  const [h, attempts] = await Promise.all([api('home'), api('attempts')]);
+  const [h, attempts, p] = await Promise.all([api('home'), api('attempts'), api('plan')]);
   if (!box.isConnected) return;
   const done = attempts.filter((a) => a.status === 'done' && a.band != null);
   const current = done.length ? ieltsRoundC(done.slice(0, 5).reduce((n, a) => n + a.band, 0) / Math.min(done.length, 5)) : null;
 
-  // Bugungi reja
-  const tasks = [
-    [h.today.quiz, 'practice', 'Bitta Reading yoki Listening test ishlang', '#/practice/reading'],
-    [h.today.writing, 'writing', "Writing'dan bitta Task yozing", '#/practice/writing'],
-  ];
-  if (h.mistakes || h.today.fixed) tasks.push([h.today.fixed > 0, 'notebook', `Xatolar daftaridan bitta savolni tuzating${h.mistakes ? ` (${h.mistakes} ta bor)` : ''}`, '#/mistakes/practice']);
-  const nDone = tasks.filter((t) => t[0]).length, all = nDone === tasks.length;
+  // Bugungi reja (haftalik rejaning bugungi kuni)
+  const today = p.days[0], tasks = today.tasks;
+  const nDone = tasks.filter((t) => t.done).length, all = tasks.length > 0 && nDone === tasks.length;
   const DOWS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
   const week = (me.week || []).map((on, i) => `<span class="wd${on ? ' on' : ''}${i === 6 ? ' now' : ''}" >${DOWS[new Date(Date.now() - (6 - i) * 864e5).getDay()]}</span>`).join('');
   const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><div><h3>${all ? 'Bugungi reja bajarildi!' : 'Bugungi reja'}</h3>
       <div class="pstreak"><span class="fire">Streak: ${me.streak || 0} kun</span><span class="wds">${week}</span>${me.best > 1 ? `<small class="mute">rekord ${me.best}</small>` : ''}${me.time ? `<a class="ptime" href="#/leaderboard" onclick="lbMode='time'">Bugun ${fmtT(me.time.today)} mashq</a>` : ''}</div></div>
-      <span class="pring" style="--p:${(nDone / tasks.length) * 100}"><b>${nDone}/${tasks.length}</b></span></div>
-    ${tasks.map(([ok, i, t, href]) => `<a class="task${ok ? ' ok' : ''}" href="${href}"><span class="chk">${ok ? ic('check', 14) : ''}</span><span>${t}</span></a>`).join('')}
-    <p class="mute small" style="margin:8px 0 0">${all ? "Ertaga yangi reja chiqadi. Streak'ingiz davom etmoqda" : "Reja har kuni yangilanadi. Bitta test ham streak'ni saqlaydi."}</p></div>`;
+      ${tasks.length ? `<span class="pring"><b>${nDone}/${tasks.length}</b></span>` : ''}</div>
+    ${today.exam ? "<p><b>Bugun imtihon kuni.</b> Yangi mashq yo'q, omad!</p>" : tasks.map((t) => taskRow(t, p)).join('')}
+    <p class="plink"><a href="#/plan">Haftalik rejani ko'rish</a></p></div>`;
 
   // Maqsad va imtihon sanasi
   let goal;
@@ -344,7 +340,7 @@ async function dashboard() {
   const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}"><span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
       ${r.locked ? `<span class="badge gold">Premium</span>` : ''}</a>`).join('')}</div>` : '';
 
-  box.innerHTML = `<div class="dash2">${plan}${goal}</div>`;
+  box.innerHTML = `${recCard(p)}<div class="dash2">${plan}${goal}</div>`; bindRec(p);
   const feats = $('#feats'); if (feats && done.length < 3) feats.innerHTML = featuresGrid();
   const rbox = $('#recent'); if (rbox) rbox.innerHTML = recent;
 
@@ -355,6 +351,7 @@ async function dashboard() {
     try { await api('profile', d); await refreshMe(); dashboard(); } catch (x) { gf.querySelector('.err').textContent = x.message; }
   };
   const eg = $('#editGoal');
-  if (eg) eg.onclick = async () => { me.goal = null; await dashboard(); const f = $('#goalForm'); if (f) { const cur = await api('me'); f.querySelector(`[value="${cur.user.goal}"]`)?.click(); if (cur.user.exam) f.exam.value = cur.user.exam; } };
+  if (eg) eg.onclick = async () => { const g = me.goal; me.goal = null; try { await dashboard(); } finally { me.goal = g; } const f = $('#goalForm'); if (f) { const cur = await api('me'); f.querySelector(`[value="${cur.user.goal}"]`)?.click(); if (cur.user.exam) f.exam.value = cur.user.exam; } };
+  if (store.get('editgoal')) { store.set('editgoal', 0); if (eg) await eg.onclick(); $('#goalForm')?.scrollIntoView({ block: 'center' }); }
 }
 const ieltsRoundC = (x) => Math.round(x * 2) / 2;

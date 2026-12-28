@@ -254,7 +254,9 @@ async function result(id) {
           <div class="res-meta"><span>${ic('clock', 15)} ${mm} daqiqa</span><span>${ic('check', 15)} ${pct}% aniqlik</span>
             <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="${tkt ? '#/tkt' : '#/practice/' + a.skill}">Boshqa testlar</a></span></div></section>
         <div class="panel"><h3 style="margin-top:0">Savol turlari bo'yicha</h3>${Object.entries(types).map(([t, [ok, n]]) => `<div class="trow"><span>${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div>
+        ${tkt ? '' : '<div id="next"></div>'}
         <div class="panel"><h3 style="margin-top:0">Javoblar</h3><div class="answers${R.rows.some((r) => r.explain) ? ' wide' : ''}">${R.rows.map((r) => `<div class="ans ${r.ok ? 'ok' : 'bad'}"><b>${r.n}</b><span>${esc(r.given) || '—'}${r.ok ? '' : `<em>To'g'ri: ${esc(r.answer)}</em>`}${r.explain ? `<small class="why">${esc(r.explain)}</small>` : ''}</span></div>`).join('')}</div></div>`;
+      if (!tkt) nextStep($('#next'));
       return;
     }
     if (a.skill === 'speaking') {
@@ -664,14 +666,14 @@ async function route() {
   scrollTo(0, 0);
   const [page, a, b, c] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
-    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile' }[page || ''] ?? page;
+    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    tkt: tktPage, typing: typingPage, profile: profilePage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: tktPage, typing: typingPage, profile: profilePage, plan: planPage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => { const k = { '': 'listening', 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;

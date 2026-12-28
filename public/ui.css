@@ -204,6 +204,16 @@ body.in-exam .passage .pre,body.in-exam #prompt .pre{font-family:var(--en)}
 body.in-exam main{padding:16px 20px}
 .exam-top,.qnav{border-radius:6px}
 
+/* tavsiya va reja */
+.task.ok .chk,.task.ok .chk .ic{color:#fff!important;stroke:#fff}:root[data-theme=dark] .task.ok .chk .ic{color:#17111f!important;stroke:#17111f}
+.reco{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;align-items:center;border-left:4px solid var(--mark);background:var(--soft);padding:20px 24px;margin:0 0 28px}
+.reco h2{font-size:15px;font-weight:500;color:var(--mute);margin:0 0 4px}.reco-t{display:block;font-size:20px;line-height:1.3;font-weight:700}.reco p{margin:8px 0 0;max-width:62ch}
+.reco-b{display:grid;gap:10px;justify-items:center}.reco-b a:not(.btn){color:var(--accent);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.task small,.pul small{display:block;color:var(--mute);font-size:14px;font-weight:400}.plink{margin:14px 0 0}
+.pday h2 small{display:block;color:var(--mute);font-size:14px;font-weight:400;margin-top:2px}.pday .task:first-child{border-top:0;padding-top:0}.pday .task{text-decoration:none;color:var(--text)}
+.pul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pday.now{border-top:3px solid var(--mark)}
+@media(max-width:820px){.reco{grid-template-columns:1fr;padding:18px 16px}.reco-b{justify-items:start}.reco-b .btn{width:100%;text-align:center}}
 /* tuzatishlar */
 [data-rv]{opacity:1!important;transform:none!important}
 .plans .tarif,:root[data-theme=dark] .plans .tarif{flex-direction:row;justify-content:flex-start}.plans .tarif b{font-weight:600;font-size:17px;text-align:left}
