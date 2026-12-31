@@ -4,7 +4,7 @@ let app = root;
 let me = null, cleanup = null;
 const SECTIONS = [
   ['cd-tests', '💻', 'CD IELTS Tests'], ['collocations', '🔤', 'Collocations with Uzbek Translations'],
-  ['books', '📚', 'TBV Publishing Books'], ['writing-questions', '✍️', 'Real Exam Writing Questions'], ['shadowing', '🎙', 'Shadowing'],
+  ['books', '📚', 'TBV Publishing Books'], ['writing-questions', '✍️', 'Writing Practice Questions'], ['shadowing', '🎙', 'Shadowing'],
   ['articles', '📰', 'Article Challenge'], ['listening', '🎧', 'Listening Stop-Repeat-Write: 27-Day Challenge'], ['bonus', '🎁', 'Bonus'],
 ];
 const linkify = (s) => esc(s).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener"><u>${u}</u></a>`);
@@ -112,7 +112,7 @@ async function practice() {
   const tests = await api('tests');
   app.innerHTML = `
   ${practiceTabs('writing')}
-  ${pHero('writing', 'Writing', "Haqiqiy imtihonda tushgan savollar. Vaqtni ham, so'zlarni ham sayt sanab boradi")}
+  ${pHero('writing', 'Writing', "IELTS uslubidagi mashq savollari. Vaqtni ham, so'zlarni ham sayt sanab boradi")}
   <p class="tylink"><a href="#/typing">Typing trener</a> Klaviaturada tez yozishni o'rganing, imtihonda vaqtingiz tejaladi.</p>
   <div class="pfilters${tests.length < 6 ? ' few1' : ''}"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>

@@ -41,10 +41,10 @@ const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0
 const ib = (n) => `<span class="ib ib-${n}">${ic(n, 20)}</span>`; // ramkadagi belgi katagi
 const href = (k) => '#/' + (k === 'writing' ? 'practice/writing' : k === 'words' ? 'vocabulary' : k === 'club' ? 'club' : 'practice/' + k);
 const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['collocations', 'Collocations', 'words'], ['books', 'TBV Books', 'reading'],
-  ['writing-questions', 'Real Exam Writing', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
+  ['writing-questions', 'Writing savollari', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
 const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kaliti
 const TAB_DESC = { 'cd-tests': '400+ CDI formatidagi test: xuddi imtihondagidek', collocations: "IELTS'da ko'p uchraydigan iboralar, o'zbekcha tarjimasi bilan",
-  books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Haqiqiy imtihonda tushgan savollar. Vaqtni ham, so'zlarni ham sayt sanab boradi", shadowing: '30 kunlik shadowing: talaffuz va ohang ustida ishlaysiz',
+  books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "IELTS uslubidagi mashq savollari. Vaqtni ham, so'zlarni ham sayt sanab boradi", shadowing: '30 kunlik shadowing: talaffuz va ohang ustida ishlaysiz',
   articles: '42 kun, har kuni New Scientist\'dan bitta maqola', 'stop-repeat-write': '27 kunlik mashq: eshitasiz, takrorlaysiz, yozasiz', bonus: "Qo'shimcha materiallar" };
 const empty = (icon, title, text, act = '') => `<div class="empty"><b>${title}</b><span>${text}</span>${act ? `<div class="cta">${act}</div>` : ''}</div>`;
 // bo'sh sahifada ham o'quvchi qiladigan ish bo'lsin
@@ -94,8 +94,8 @@ async function sectionPage(k) {
     $('#mfind').oninput = (e) => items.forEach((p) => (p.hidden = !p.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
   }
 }
-const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'Taymer'], speaking: ['3 part', 'Savol-javob', 'Real savollar'] };
-const DESC = { listening: 'Audio bilan testlar, natijasi darrov chiqadi', reading: "Imtihondagidek matnlar, oxirida bandingizni ko'rasiz", writing: "Haqiqiy imtihonda tushgan savollar", speaking: "Imtihonda so'raladigan savollar, Part 1–3" };
+const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'Taymer'], speaking: ['3 part', 'Savol-javob', 'Mashq savollari'] };
+const DESC = { listening: 'Audio bilan testlar, natijasi darrov chiqadi', reading: "Imtihondagidek matnlar, oxirida bandingizni ko'rasiz", writing: "IELTS uslubidagi mashq savollari", speaking: "Mashq savollari, Part 1–3" };
 const skillHero = (k) => pHero('', SKILLS.find((x) => x[0] === k)[2], DESC[k]);
 
 const MATERIAL_TABS = ['collocations', 'books', 'shadowing', 'articles', 'stop-repeat-write', 'bonus'];
@@ -200,7 +200,7 @@ function materialsPage() {
 // Bosh sahifa: platformadagi ishlab turgan imkoniyatlar
 const FEATURES = [
   ['practice', 'CD IELTS testlar', "Reading va Listening xuddi imtihon kompyuteridagidek", '#/practice/reading'],
-  ['writing', 'Writing mashqi', "Haqiqiy savollarga vaqt bilan yozasiz", '#/practice/writing'],
+  ['writing', 'Writing mashqi', "Mashq savollariga vaqt bilan yozasiz", '#/practice/writing'],
   ['target', 'Mock exam', "Listening, Reading va Writing'ni ketma-ket topshirib, umumiy bandingizni bilasiz", '#/mock'],
   ['notebook', 'Xatolar daftari', "Xato qilgan savollaringiz o'zi yig'iladi, ularni yana ishlab ko'rasiz", '#/mistakes'],
   ['progress', 'Shaxsiy tahlil', "Bandingiz qanday o'syapti, qaysi savollarda qiynalyapsiz", '#/progress'],
@@ -234,7 +234,7 @@ const FAQ = [
   ['Sayt bepulmi?', "Ha, ro'yxatdan o'tish va ayrim testlar bepul. Qolgan testlar va materiallar Premium bilan ochiladi."],
   ['Testlar haqiqiy imtihonga o\'xshaydimi?', "Ha. Reading va Listening kompyuterda topshiriladigan IELTS'ga o'xshatib qilingan: vaqt ketib turadi, matnni belgilab, yoniga izoh yozasiz, savoldan savolga o'tasiz."],
   ['Band qanday chiqadi?', "To'g'ri javoblaringiz sonini IELTS jadvaliga solishtirib, taxminiy bandni chiqaramiz. Har bir savolning to'g'ri javobini ham ko'rasiz."],
-  ['Writing mashqi qanday ishlaydi?', "Imtihonda tushgan savolni tanlab, vaqt bilan yozasiz. Sayt so'zlarni sanab boradi va yozganingizni saqlab qo'yadi, keyin qaytib o'qiysiz. Writing'ga band qo'yilmaydi."],
+  ['Writing mashqi qanday ishlaydi?', "Savolni tanlab, vaqt bilan yozasiz. Sayt so'zlarni sanab boradi va yozganingizni saqlab qo'yadi, keyin qaytib o'qiysiz. Writing'ga band qo'yilmaydi."],
   ['Telefonda ishlaydimi?', "Ha, bemalol. Telegram'ning o'zida ham ochiladi: @tb_vbot ga kirib, tugmani bossangiz bo'ldi."],
   ['Qanday ro\'yxatdan o\'taman?', "Telegram orqali bitta tugma bilan kirasiz. Xohlasangiz, login va parol qo'yasiz. Natijalaringiz saqlanib boradi."],
   ['TKT testlari ham bormi?', "TKT uchun saytning alohida qismi bor. Menyudagi TKT tugmasini bossangiz, modullar va atamalar lug'ati chiqadi. TKT bo'limi hozircha bepul."],
@@ -293,7 +293,7 @@ const secCards = (list, cls = '') => `<div class="prog ${cls}">${list.map(([k, n
   return `<a href="${h}"${soon ? ' class="soon"' : ''}>${ib(k)}<b>${n}</b><span class="pr-d">${d}</span><span class="pr-f">${t ? `<span class="pill">${ic('clock', 14)} ${t}</span>` : c && !soon ? `<span class="pill">${c}</span>` : ''}<span class="pr-go">${soon ? 'Tez orada' : `${t && c ? c : 'Ochish'}${ic('arrow', 15)}`}</span></span></a>`; }).join('')}</div>`;
 const cntOf = (n, w = 'test') => (n ? `${plus(n)} ta ${w}` : 'Tez orada');
 const skillCards = (st) => [['listening', 'Listening', '4 qism, 40 savol', '30 daqiqa', cntOf(st.listening), '#/practice/listening'], ['reading', 'Reading', '3 passage, 40 savol', '60 daqiqa', cntOf(st.reading), '#/practice/reading'],
-  ['writing', 'Writing', 'Task 1 va Task 2', '60 daqiqa', cntOf(st.writing), '#/practice/writing'], ['speaking', 'Speaking', '3 qism, imtihondagi savollar', '11–14 daqiqa', cntOf(st.speaking), '#/practice/speaking']];
+  ['writing', 'Writing', 'Task 1 va Task 2', '60 daqiqa', cntOf(st.writing), '#/practice/writing'], ['speaking', 'Speaking', '3 qism, mashq savollari', '11–14 daqiqa', cntOf(st.speaking), '#/practice/speaking']];
 // "Mashq": hamma bo'limlar bitta sahifada
 async function hubPage() {
   const st = await api('stats').catch(() => ({}));
