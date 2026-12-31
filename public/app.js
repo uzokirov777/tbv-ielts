@@ -64,9 +64,9 @@ function bindExamTools() {
 
 async function api(url, body) {
   const r = await fetch('/api/' + url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    .catch(() => { throw new Error("Internet aloqasi uzildi. Yozganlaringiz shu qurilmada saqlangan, qayta urinib ko'ring."); });
+    .catch(() => { throw new Error("Internet uzildi. Yozganlaringiz yo'qolmadi, birozdan keyin yana urinib ko'ring."); });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || 'Xatolik yuz berdi'), { channel: j.channel });
+  if (!r.ok) throw Object.assign(new Error(j.error || "Nimadir xato ketdi, qayta urinib ko'ring"), { channel: j.channel });
   return j;
 }
 
@@ -91,8 +91,8 @@ async function practice() {
   const tests = await api('tests');
   app.innerHTML = `
   ${practiceTabs('writing')}
-  ${pHero('writing', 'Writing', "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing")}
-  <p class="tylink"><a href="#/typing">Typing trener</a> Kompyuterda yozish tezligingizni oshiring: 30 soniyadan 250 so'zgacha.</p>
+  ${pHero('writing', 'Writing', "Haqiqiy imtihonda tushgan savollar. Vaqtni ham, so'zlarni ham sayt sanab boradi")}
+  <p class="tylink"><a href="#/typing">Typing trener</a> Klaviaturada tez yozishni o'rganing, imtihonda vaqtingiz tejaladi.</p>
   <div class="pfilters${tests.length < 6 ? ' few1' : ''}"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
     <span class="grow"></span><span class="mute" id="count"></span></div>
@@ -129,10 +129,10 @@ function signin() {
     <div class="auth-card">
       <img class="auth-logo" src="/logo.png" alt="">
       <h2>Top Exams'ga kirish</h2>
-      <p class="mute">Natijalaringiz saqlanadi, Premium hisobingizga ulanadi.</p>
+      <p class="mute">Kirsangiz, natijalaringiz saqlanib boradi.</p>
       ${bot ? `<div class="qrlogin"><div id="qr" class="qr"></div>
-          <div class="qrtext"><b>Telegram orqali kirish</b><span class="mute">Telefon kamerasi yoki Telegram bilan QR kodni skanerlang, botda <b>"Ha, saytga kiraman"</b> ni bosing.</span>
-          <a class="btn primary" id="tglink" target="_blank" rel="noopener">Telegram'da ochish</a><span class="mute small" id="qrstate">Tasdiqlashingiz kutilmoqda</span></div></div>` : ''}
+          <div class="qrtext"><b>Telegram orqali kirish</b><span class="mute">QR kodni telefon kamerasiga tuting, botda <b>"Ha, saytga kiraman"</b> ni bosing.</span>
+          <a class="btn primary" id="tglink" target="_blank" rel="noopener">Telegram'da ochish</a><span class="mute small" id="qrstate">Botda tasdiqlashingizni kutyapmiz</span></div></div>` : ''}
       <details ${bot ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
         <form><input name="username" placeholder="Login" autocomplete="username" required>
           <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
@@ -150,12 +150,12 @@ function signin() {
         $('#tglink').href = link;
         const box = $('#qr'); box.innerHTML = '';
         if (window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(link); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
-        else box.innerHTML = '<span class="mute small">QR yuklanmadi — tugmani bosing</span>';
+        else box.innerHTML = '<span class="mute small">QR chiqmadi, tugmani bosing</span>';
         const began = Date.now();
         const poll = async () => {
           if (stop) return;
           const r = await fetch('/api/qr-login/' + code);
-          if (r.status === 410 || Date.now() - began > 540000) { $('#qrstate').textContent = 'Kod yangilanmoqda...'; return start(); }
+          if (r.status === 410 || Date.now() - began > 540000) { $('#qrstate').textContent = 'Kod yangilanyapti...'; return start(); }
           const j = await r.json();
           if (j.ok) { $('#qrstate').textContent = 'Kirdingiz!'; return done(); }
           timer = setTimeout(poll, 2000);
@@ -212,7 +212,7 @@ async function exam(id, part, arg) {
   $('#submit').onclick = async (e) => {
     const short = tasks.filter((n) => words(draft['answer' + n]) < (n === 1 ? 150 : 250));
     const now = e.target.dataset.now; delete e.target.dataset.now;
-    if (!now && !(await ask(short.length ? `Task ${short.join(' va ')} da so'z soni yetarli emas. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?'))) return;
+    if (!now && !(await ask(short.length ? `Task ${short.join(' va ')} da so'zlar kam. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?'))) return;
     e.target.disabled = true;
     try {
       const r = await api('attempts', { testId: id, part, answer1: draft.answer1, answer2: draft.answer2, seconds: clock.spent(), mock });
@@ -224,10 +224,10 @@ async function exam(id, part, arg) {
 
 // ---------- Natija ----------
 const STATUS = {
-  pending: 'Javobingiz tekshirilmoqda. Bu odatda bir necha daqiqagacha vaqt oladi...',
-  error: "Tekshirishda xatolik bo'ldi. Javobingiz saqlangan.",
-  limit: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, javobingizni istalgan payt qayta o'qiy olasiz.",
-  nokey: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, javobingizni istalgan payt qayta o'qiy olasiz.",
+  pending: 'Javobingizni tekshiryapmiz, bir necha daqiqa kuting...',
+  error: "Tekshirib bo'lmadi, lekin javobingiz saqlanib qoldi.",
+  limit: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, lekin yozganingizni xohlagan payt qaytib o'qiysiz.",
+  nokey: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, lekin yozganingizni xohlagan payt qaytib o'qiysiz.",
 };
 // Reading, Listening, TKT natijasi: band, javoblar varaqasi (har savol bitta doiracha), savol turlari, xatolar, keyingi mashq
 function quizResult(a, quiz, all) {
@@ -238,15 +238,15 @@ function quizResult(a, quiz, all) {
   const blank = rows.filter((r) => !r.given).length, wrong = R.total - R.correct, prev = all.find((x) => x.id < a.id && x.title === a.snapshot.title && x.status === 'done');
   const was = prev && (tkt ? (prev.rows ? Math.round((prev.rows.filter((x) => x[1]).length / prev.rows.length) * 100) : null) : prev.band);
   const diff = was == null ? 0 : Math.round(((tkt ? pct : a.band) - was) * 10) / 10, u = tkt ? '%' : ' band';
-  const say = [was == null ? '' : diff > 0 ? `Oldingi natijangizdan ${diff}${u} yuqori.` : diff < 0 ? `Oldingi natijangiz ${was}${tkt ? '%' : ''} edi.` : 'Oldingi natijangiz bilan bir xil.',
-    a.next ? `Yana ${a.next.more} ta to'g'ri javob bo'lsa, band ${a.next.band} bo'lardi.` : '',
+  const say = [was == null ? '' : diff > 0 ? `O'tgan safargidan ${diff}${u} yuqori.` : diff < 0 ? `O'tgan safar ${was}${tkt ? '%' : ''} edi.` : 'O\'tgan safargidek chiqdi.',
+    a.next ? `Yana ${a.next.more} ta to'g'ri topsangiz, band ${a.next.band} bo'lardi.` : '',
     !tkt && me.goal ? (a.band >= me.goal ? `Maqsadingizga yetdingiz: ${me.goal.toFixed(1)}.` : `Maqsadingiz: ${me.goal.toFixed(1)}.`) : ''].filter(Boolean).join(' ');
   const st = (r) => (r.ok ? 'ok' : r.given ? 'bad' : 'nil'), NM = { ok: "to'g'ri", bad: 'xato', nil: 'javob berilmagan' };
   app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
     <section class="res-head"><div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
         <div class="rs-num"><span class="band">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
         ${say ? `<p>${say}</p>` : ''}
-        <div class="rs-btns">${wrong ? '<a class="btn primary" href="#/mistakes">Xatolarni qayta ishlash</a>' : ''}<a class="btn${wrong ? '' : ' primary'}" href="#/quiz/${a.test_id}">Testni qaytadan ishlash</a></div></div>
+        <div class="rs-btns">${wrong ? '<a class="btn primary" href="#/mistakes">Xatolar ustida ishlash</a>' : ''}<a class="btn${wrong ? '' : ' primary'}" href="#/quiz/${a.test_id}">Yana bir marta ishlash</a></div></div>
       <div class="sheet"><div class="sh-dots">${rows.map((r, i) => `<button type="button" class="${st(r)}" data-go="${i}" aria-label="${r.n}-savol: ${NM[st(r)]}">${r.n}</button>`).join('')}</div>
         <p><span class="k-ok">${R.correct} to'g'ri</span>${wrong - blank ? `<span class="k-bad">${wrong - blank} xato</span>` : ''}${blank ? `<span class="k-nil">${blank} javobsiz</span>` : ''}<span class="k-t">${a.seconds ? min + ' daqiqa' : ''}</span></p></div></section>
     <section class="psec"><h2>Savol turlari</h2><div>${Object.entries(types).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).map(([t, [ok, n]]) => `<div class="trow"><span lang="en">${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div></section>
@@ -352,9 +352,9 @@ async function progress() {
   list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
   const chart = bandChart(list);
-  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
+  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Ishlagan testlarim</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
-    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || empty('reading', 'Hali test ishlamagansiz', "Birinchi testdan keyin band, savol turlari bo'yicha tahlil va xatolaringiz shu yerda ko'rinadi.", go('reading')));
+    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || empty('reading', 'Hali test ishlamagansiz', "Bitta test ishlang, bandingiz va xatolaringiz shu yerda chiqadi.", go('reading')));
   typeAnalysis($('#tanalysis'), list);
 }
 
@@ -468,10 +468,10 @@ const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'wor
 const perkList = () => `<ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
 function offerHTML() {
   return `<div class="offer"><header><h1>Premium obuna</h1>
-      <p class="of-lead">Barcha testlar va materiallar bitta obunada. Muddat davomida yangi qo'shilganlari ham ochiladi.</p></header>
+      <p class="of-lead">Hamma testlar va materiallar ochiladi. Yangilari qo'shilsa, ular ham sizniki.</p></header>
     <div class="buy" id="paybox"></div>
-    <section class="of-l"><h2>Obunaga kiradi</h2>${perkList()}
-      <p class="mute">Muddat tugashidan 3 kun oldin bot eslatadi. Uzaytirsangiz, yangi muddat qolgan kunlar ustiga qo'shiladi. <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari</a></p></section>
+    <section class="of-l"><h2>Obuna bilan nimalar ochiladi</h2>${perkList()}
+      <p class="mute">Muddat tugashiga 3 kun qolganda bot eslatadi. Oldinroq uzaytirsangiz, qolgan kunlaringiz kuyib ketmaydi. <a href="${REVIEWS}" target="_blank" rel="noopener">O'quvchilar fikri</a></p></section>
     </div>`;
 }
 // Tarif narxi oyiga qancha tushadi va eng qisqa tarifga nisbatan qancha tejaladi
@@ -495,8 +495,8 @@ async function payBox() {
   const mine = info.mine;
   if (mine?.status === 'pending') {
     const t = new Date(mine.created), hm = `${t.getDate()}.${String(t.getMonth() + 1).padStart(2, '0')}, ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-    box.innerHTML = `<div class="paystate wait" role="status"><h2>Chekingiz tekshirilmoqda</h2><p>${planName(mine.plan_days ?? 0)}${mine.amount ? `, ${som(mine.amount)} so'm` : ''}. Odatda 1–2 soat ichida javob beramiz.</p>
-      <ol class="pay-line"><li class="ok"><b>Chek yuborildi</b><span>${hm}</span></li><li class="now"><b>Admin tekshiradi</b><span>To'lov summasi va vaqti solishtiriladi</span></li><li><b>Premium yoqiladi</b><span>${me?.premium ? "Yangi muddat hozirgisining ustiga qo'shiladi" : "O'zi yoqiladi, botga xabar keladi"}</span></li></ol></div>${help}`;
+    box.innerHTML = `<div class="paystate wait" role="status"><h2>Chekingizni tekshiryapmiz</h2><p>${planName(mine.plan_days ?? 0)}${mine.amount ? `, ${som(mine.amount)} so'm` : ''}. Odatda 1–2 soatda javob beramiz.</p>
+      <ol class="pay-line"><li class="ok"><b>Chek yuborildi</b><span>${hm}</span></li><li class="now"><b>Admin tekshiradi</b><span>Pul tushganini ko'rib chiqadi</span></li><li><b>Premium yoqiladi</b><span>${me?.premium ? "Yangi kunlar qolganining ustiga qo'shiladi" : "O'zi yoqiladi, botda xabar beramiz"}</span></li></ol></div>${help}`;
     const was = me?.until || 0; clearInterval(payBox.t);
     payBox.t = setInterval(async () => { // tasdiqlangan zahoti sahifa o'zi yangilanadi
       if (!box.isConnected) return clearInterval(payBox.t);
@@ -508,13 +508,13 @@ async function payBox() {
   }
   if (!plans.some((x) => x.d === payPlan)) payPlan = (plans.find((x) => x.d === 90) || plans[0]).d;
   const cur = () => plans.find((x) => x.d === payPlan), one = plans.length === 1;
-  box.innerHTML = `${mine?.status === 'rejected' ? `<div class="paystate bad" role="status"><b>Oldingi chek tasdiqlanmadi${mine.note ? ': ' + esc(mine.note) : ''}.</b> To'g'ri chekni qayta yuborishingiz mumkin.</div>` : ''}
+  box.innerHTML = `${mine?.status === 'rejected' ? `<div class="paystate bad" role="status"><b>Oldingi chek o'tmadi${mine.note ? ': ' + esc(mine.note) : ''}.</b> To'g'ri chekni qayta yuboring.</div>` : ''}
     <section class="pay-s"><h2><i>1</i>${one ? 'Tarif' : 'Tarifni tanlang'}</h2>${planCards(plans, payPlan, !one)}</section>
     ${me ? `<div class="pay-two"><section class="pay-s"><h2><i>2</i>Pulni o'tkazing</h2>
         <div class="paycard"><span>Summa</span><b class="pc-sum"><span id="paysum">${som(cur().p)}</span> so'm</b>
           <span>Karta raqami</span><div class="cardno"><b id="cardno">${esc(info.card)}</b><button type="button" id="copy">Nusxa olish</button></div>
           ${info.holder ? `<span>Karta egasi</span><b>${esc(info.holder)}</b>` : ''}</div>
-        <p class="mute">Payme, Click, Paynet yoki bank ilovangiz orqali.</p></section>
+        <p class="mute">Payme, Click, Paynet yoki bank ilovasidan.</p></section>
       <section class="pay-s"><h2><i>3</i>Chekni yuboring</h2>
         <label class="upload" id="up"><input type="file" id="receipt" accept="image/*,.pdf"><span class="up-t"><b>Chek rasmini tanlang</b><small>Skrinshot yoki PDF, 8 MB gacha</small></span></label>
         <button class="btn primary lg" id="sendpay">Chekni yuborish</button><div class="err" role="alert"></div></section></div>`
@@ -534,7 +534,7 @@ async function payBox() {
     if (f.size > 8e6) return err('Fayl 8 MB dan katta. Kichikroq skrinshot yuboring.');
     send.disabled = true; send.textContent = 'Yuborilmoqda...'; err('');
     const r = await fetch(`/api/payments?plan=${payPlan}&ext=` + encodeURIComponent(f.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).catch(() => null);
-    if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, qayta urinib ko'ring."); send.disabled = false; send.textContent = 'Chekni yuborish'; return; }
+    if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, yana bir urinib ko'ring."); send.disabled = false; send.textContent = 'Chekni yuborish'; return; }
     await payBox(); $('.paystate')?.scrollIntoView({ block: 'center' });
   };
 }
@@ -542,9 +542,9 @@ async function premium() {
   await refreshMe().catch(() => {});
   if (me?.premium) {
     const forever = me.admin || me.until > 4e12, dl = daysLeft(me.until);
-    app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Barcha materiallar doimiy ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
-      ${forever ? '' : `<section class="renew"><h2 class="sec">Obunani uzaytirish</h2><p class="mute">Yangi muddat hozirgisining ustiga qo'shiladi, qolgan ${dl} kuningiz saqlanadi.</p><div class="buy" id="paybox"></div></section>`}
-      <h2 class="sec">Obunangizga kiradi</h2>${perkList()}`;
+    app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Hamma narsa siz uchun doim ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
+      ${forever ? '' : `<section class="renew"><h2 class="sec">Obunani uzaytirish</h2><p class="mute">Hozir uzaytirsangiz, qolgan ${dl} kuningiz ham saqlanib qoladi.</p><div class="buy" id="paybox"></div></section>`}
+      <h2 class="sec">Sizga ochiq</h2>${perkList()}`;
     if (!forever) payBox();
     return;
   }
@@ -696,11 +696,11 @@ async function adminUsers() {
 // ---------- marshrut ----------
 const fail = (e) => (app.innerHTML = e.channel
   ? `<div class="auth"><div class="auth-card"><h2>Kanalga a'zo bo'ling</h2>
-      <p class="mute">Bepul testlarni ishlash uchun <b>${esc(e.channel)}</b> kanaliga a'zo bo'ling. Kanalda har kuni foydali materiallar chiqadi.</p>
+      <p class="mute">Bepul testlar <b>${esc(e.channel)}</b> kanali a'zolari uchun. Kanalda har kuni foydali narsalar chiqadi.</p>
       <a class="btn primary lg wide" href="https://t.me/${esc(e.channel.replace(/^@/, ''))}" target="_blank" rel="noopener">Kanalga o'tish</a>
       <button class="wide" onclick="route()">A'zo bo'ldim, tekshirish</button>
-      <p class="mute small">Premium a'zolar uchun bu shart yo'q.</p></div></div>`
-  : `<div class="empty"><b>${esc(e.message)}</b><span>Havola eskirgan bo'lishi mumkin. Qayta yuklab ko'ring yoki bosh sahifadan davom eting.</span><div class="cta"><a class="btn primary" href="#/">Bosh sahifa</a><button type="button" onclick="route()">Qayta yuklash</button></div></div>`);
+      <p class="mute small">Premium olganlarga bu shart emas.</p></div></div>`
+  : `<div class="empty"><b>${esc(e.message)}</b><span>Balki havola eskirgandir. Sahifani yangilang yoki bosh sahifaga o'ting.</span><div class="cta"><a class="btn primary" href="#/">Bosh sahifa</a><button type="button" onclick="route()">Qayta yuklash</button></div></div>`);
 async function route() {
   cleanup?.(); cleanup = null;
   if (TG?.BackButton) { if (location.hash.length > 2) TG.BackButton.show(); else TG.BackButton.hide(); }

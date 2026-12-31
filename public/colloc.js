@@ -17,15 +17,15 @@ async function collocPage() {
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
     const fresh = items.filter((x) => !x.seen).length, learned = items.filter((x) => x.box >= 3).length;
     app.innerHTML = `${tabHero('collocations')}
-      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Collocations trener tayyor: iboralar qo'shilishi bilan kartochkalar va mashqlar shu yerda ochiladi.", go('typing')) : `
+      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Iboralarni tayyorlayapmiz. Qo'shilishi bilan kartochka va mashqlar shu yerda chiqadi.", go('typing')) : `
       <div class="cstats"><div><b>${items.length}</b><span>ibora</span></div><div><b>${learned}</b><span>o'rganilgan</span></div><div><b>${due}</b><span>bugun takrorlash</span></div><div><b>${fresh}</b><span>yangi</span></div></div>
       ${d.topics.length > 1 ? `<div class="tabs ctopics">${[['', `Hammasi (${d.items.length})`], ...d.topics.map((t) => [t.name, `${t.name} (${t.n})`])].map(([k, n]) => `<button data-t="${esc(k)}" class="${k === topic ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
       <div class="cmodes">
-        <button class="cmode" data-m="cards"><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora va tarjimasi, misollar bilan'}</small></button>
-        <button class="cmode" data-m="quiz"><b>Bo'sh joyni to'ldirish</b><small>10 ta savol, IELTS uslubidagi gaplar</small></button>
+        <button class="cmode" data-m="cards"><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora, tarjimasi va misollari'}</small></button>
+        <button class="cmode" data-m="quiz"><b>Bo'sh joyni to'ldirish</b><small>IELTS'dagidek gaplar, 10 ta savol</small></button>
         ${d.ai ? `<button class="cmode" data-m="write"><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></button>` : ''}
       </div>
-      ${d.locked ? `<a class="pmini" href="#/practice/premium"><span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Barcha mavzular va cheksiz mashq</small></span><span class="go">Batafsil</span></a>` : ''}
+      ${d.locked ? `<a class="pmini" href="#/practice/premium"><span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Hamma mavzular ochiladi, xohlagancha mashq qilasiz</small></span><span class="go">Batafsil</span></a>` : ''}
       <div class="tools" style="margin-top:18px"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
       <div class="clist">${items.map((x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b lang="en">${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
         ${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>`}`;
@@ -64,7 +64,7 @@ function collocCards(items) {
     const x = list[i];
     if (!x) return cdone(`${list.length} ta iboradan ${known} tasini bildingiz. Bilmaganlaringiz ertaga yana chiqadi.`, () => collocCards(items));
     app.innerHTML = `${cframe('Kartochkalar', i, list.length)}
-      <div class="fcard" id="fc"><div class="front"><small class="mute">${esc(x.topic)}</small><h2>${esc(x.phrase)}</h2><p class="mute">Ma'nosini eslang, keyin kartani oching</p></div>
+      <div class="fcard" id="fc"><div class="front"><small class="mute">${esc(x.topic)}</small><h2>${esc(x.phrase)}</h2><p class="mute">Avval ma'nosini eslab ko'ring, keyin oching</p></div>
         <div class="back" hidden><h2>${esc(x.phrase)}</h2><p class="uz">${esc(x.uz || '')}</p>${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : ''}</div></div>
       <div class="cta fbtns"><button class="primary wide" id="flip">Kartani ochish</button></div>`;
     const flip = () => { $('#fc').classList.add('open'); flipCard($('#fc'), () => { if (!$('#fc .front')) return; $('#fc .front').hidden = true; $('#fc .back').hidden = false; });

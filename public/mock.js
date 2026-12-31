@@ -3,15 +3,15 @@
 // ---------- Savol turlari: nom, maslahat ----------
 const typeKey = (t) => String(t || 'Other').toLowerCase().replace(/\s+/g, ' ').trim();
 const TYPE_TIPS = [
-  [/not given/, "Matndagi fikrni savol bilan so'zma-so'z solishtiring. Matnda umuman gap yo'q bo'lsa — NOT GIVEN, teskari aytilgan bo'lsa — FALSE/NO."],
-  [/heading/, "Avval har bir paragrafning birinchi va oxirgi gapini o'qing: asosiy g'oya shu yerda bo'ladi. Detalga emas, umumiy mavzuga qarang."],
-  [/matching|match/, "Kalit so'zlarning sinonimlarini qidiring: matnda savoldagi so'zning o'zi kamdan-kam takrorlanadi."],
-  [/multiple|choice/, "Har bir variantni matn bilan tekshiring. Matndagi so'z bor, lekin ma'nosi boshqa bo'lgan variantlar — eng ko'p uchraydigan tuzoq."],
-  [/completion|gap|fill|note|summary|sentence|table|form|flow|diagram/, "So'z chegarasini (NO MORE THAN TWO WORDS) va grammatikani tekshiring: bo'sh joyga qaysi so'z turkumi (ot, fe'l) kerakligini oldindan aniqlang."],
+  [/not given/, "Savolni matndagi gap bilan solishtiring. Matnda bu haqda hech narsa yo'q bo'lsa, NOT GIVEN. Teskarisi aytilgan bo'lsa, FALSE yoki NO."],
+  [/heading/, "Avval har bir paragrafning birinchi va oxirgi gapini o'qing, asosiy fikr ko'pincha o'sha yerda bo'ladi. Mayda tafsilotga berilib ketmang."],
+  [/matching|match/, "Savoldagi so'zning o'zini emas, ma'nodoshini qidiring. Matnda aynan o'sha so'z kamdan-kam keladi."],
+  [/multiple|choice/, "Har bir variantni matndan tekshiring. Matndagi so'zni ishlatib, ma'nosini o'zgartirgan variantlarga ehtiyot bo'ling."],
+  [/completion|gap|fill|note|summary|sentence|table|form|flow|diagram/, "Nechta so'z yozish mumkinligiga qarang (masalan, NO MORE THAN TWO WORDS). Bo'sh joyga ot kerakmi yoki fe'l, oldindan o'ylab oling."],
   [/map|plan/, "Audio boshlanishidan oldin xaritadagi kirish joyi va yo'nalishlarni belgilab oling: left, right, opposite, next to."],
-  [/short answer|question/, "Savoldagi so'roq so'zga (who, when, how many) qarab javob turini oldindan biling."],
+  [/short answer|question/, "So'roq so'ziga qarang: who bo'lsa odam, when bo'lsa vaqt, how many bo'lsa son qidirasiz."],
 ];
-const tipFor = (t) => (TYPE_TIPS.find(([re]) => re.test(typeKey(t))) || [0, "Xatolar daftarida shu turdagi savollarni qayta ishlab, to'g'ri javob nima uchun to'g'ri ekanini o'qing."])[1];
+const tipFor = (t) => (TYPE_TIPS.find(([re]) => re.test(typeKey(t))) || [0, "Xatolar daftaridan shu savollarni yana ishlab ko'ring va to'g'ri javobning izohini o'qing."])[1];
 
 // Natijalarim sahifasidagi tahlil bloki
 async function typeAnalysis(box, attempts) {
@@ -26,13 +26,13 @@ async function typeAnalysis(box, attempts) {
   const level = (p) => (p >= 75 ? ['good', 'Kuchli'] : p >= 50 ? ['mid', "O'rtacha"] : ['weak', 'Zaif']);
   const weak = rows.find((x) => x.n >= 3 && x.pct < 70);
   const strong = rows.filter((x) => x.n >= 3 && x.pct >= 75).sort((a, b) => b.pct - a.pct)[0];
-  box.innerHTML = `<div class="panel ta"><div class="row"><h3 style="margin:0">Savol turlari bo'yicha tahlil</h3><a class="link" href="#/mistakes">${ic('notebook', 15)} Xatolar daftari</a></div>
-    <p class="mute small" style="margin:6px 0 12px">Barcha Reading va Listening testlaringiz bo'yicha. Eng zaif tomoningiz yuqorida.</p>
-    ${rows.map((x) => { const [c, l] = level(x.pct); return `<div class="trow2"><span class="tn">${esc(x.name)}${x.n < 3 ? ' <small class="mute">(kam ma\'lumot)</small>' : ''}</span>
+  box.innerHTML = `<div class="panel ta"><div class="row"><h3 style="margin:0">Qaysi savollarda qiynalyapsiz</h3><a class="link" href="#/mistakes">${ic('notebook', 15)} Xatolar daftari</a></div>
+    <p class="mute small" style="margin:6px 0 12px">Hamma Reading va Listening testlaringizdan yig'ildi. Eng qiyini yuqorida.</p>
+    ${rows.map((x) => { const [c, l] = level(x.pct); return `<div class="trow2"><span class="tn">${esc(x.name)}${x.n < 3 ? ' <small class="mute">(hali kam ishlangan)</small>' : ''}</span>
       <span class="bar ${c}"><i style="width:${Math.max(x.pct, 3)}%"></i></span><b>${x.pct}%</b><small class="lvl ${c}">${l}</small><small class="mute cnt">${x.ok}/${x.n}</small></div>`; }).join('')}
     <div id="trec"></div></div>`;
   if (!weak) {
-    if (strong) $('#trec').innerHTML = `<div class="tip good">${ic('check', 18)}<div><b>Ajoyib!</b> Barcha savol turlarida natijangiz yaxshi. Eng kuchli tomoningiz — ${esc(strong.name)} (${strong.pct}%).</div></div>`;
+    if (strong) $('#trec').innerHTML = `<div class="tip good">${ic('check', 18)}<div><b>Ajoyib!</b> Hamma savol turida yaxshi ishlayapsiz. Eng zo'ri ${esc(strong.name)}: ${strong.pct}%.</div></div>`;
     return;
   }
   const quizzes = await api('quizzes').catch(() => []);
@@ -40,9 +40,9 @@ async function typeAnalysis(box, attempts) {
   const recs = quizzes.filter((t) => (t.types || []).some((y) => typeKey(y) === typeKey(weak.name)))
     .sort((a, b) => done.has(a.title) - done.has(b.title) || a.locked - b.locked).slice(0, 3);
   if (!$('#trec')) return;
-  $('#trec').innerHTML = `<div class="tip">${ic('target', 20)}<div><b>Eng zaif tomoningiz: ${esc(weak.name)} — ${weak.pct}%</b>
+  $('#trec').innerHTML = `<div class="tip">${ic('target', 20)}<div><b>Ko'proq ${esc(weak.name)} ustida ishlang: ${weak.pct}% to'g'ri</b>
     <p>${esc(tipFor(weak.name))}</p>
-    <div class="cta"><a class="btn primary" href="#/mistakes" data-type="${esc(typeKey(weak.name))}">Shu turdagi xatolarni qayta ishlash</a>
+    <div class="cta"><a class="btn primary" href="#/mistakes" data-type="${esc(typeKey(weak.name))}">Shu xatolar ustida ishlash</a>
     ${recs.map((t) => `<a class="btn" href="${t.locked ? '#/practice/premium' : '#/quiz/' + t.id}">${ic(t.skill, 15)} ${esc(t.title)}${done.has(t.title) ? '' : ' <span class="badge">yangi</span>'}</a>`).join('')}</div></div></div>`;
   $$('#trec [data-type]').forEach((a) => (a.onclick = () => store.set('mfilter', a.dataset.type)));
 }
@@ -67,7 +67,7 @@ async function resumeBlock() {
   const [quizzes, mocks] = await Promise.all([items.length ? api('quizzes').catch(() => []) : [], api('mocks').catch(() => ({ runs: [] }))]);
   const cards = [];
   (mocks.runs || []).filter((r) => r.next).slice(0, 1).forEach((r) => cards.push(`<a class="resume" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><small class="mute">Mock exam, keyingi bosqich: ${SKILL_UZ[r.next]}</small></span><span class="btn primary">Davom ettirish</span></a>`));
-  items.forEach((x) => { const t = quizzes.find((q) => q.id === x.id); if (t) cards.push(`<a class="resume" href="#/quiz/${t.id}"><span><b>${esc(t.title)}</b><small class="mute">Tugallanmagan test, javoblaringiz saqlangan</small></span><span class="btn primary">Davom ettirish</span></a>`); });
+  items.forEach((x) => { const t = quizzes.find((q) => q.id === x.id); if (t) cards.push(`<a class="resume" href="#/quiz/${t.id}"><span><b>${esc(t.title)}</b><small class="mute">Oxirigacha ishlamagansiz, javoblaringiz turibdi</small></span><span class="btn primary">Davom ettirish</span></a>`); });
   if (!box.isConnected || !cards.length) return;
   box.innerHTML = `<h2 class="sec" style="margin-top:0">Davom ettirish</h2>${cards.slice(0, 3).join('')}`;
 }
@@ -82,15 +82,15 @@ async function mistakesPage(mode) {
   const draw = () => {
     const items = list.filter((x) => !filter || typeKey(x.type) === filter);
     app.innerHTML = `${meTabs('mistakes')}
-      <p class="mute">Reading, Listening va TKT testlarida xato qilgan savollaringiz shu yerga avtomatik yig'iladi. To'g'ri topgan savolingiz daftardan o'chadi.</p>
+      <p class="mute">Testlarda xato qilgan savollaringiz shu yerga yig'iladi. Keyin to'g'ri topsangiz, daftardan o'chadi.</p>
       ${list.length ? `<div class="mk-top"><div class="tabs">${[['', `Hammasi (${list.length})`], ...types.map(([k, n]) => [k, `${n} (${list.filter((x) => typeKey(x.type) === k).length})`])]
         .map(([k, n]) => `<button data-f="${esc(k)}" class="${k === filter ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
-        <a class="btn primary" href="#/mistakes/practice"> Xatolarimni qayta ishlash (${items.length})</a></div>
+        <a class="btn primary" href="#/mistakes/practice"> Xatolar ustida ishlash (${items.length})</a></div>
       ${items.map((x) => `<div class="panel mk"><div class="mk-meta mute">${((k) => (k && !x.title.includes(k) ? k + ', ' : ''))({ reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill])}${esc(x.title)}, ${x.n}-savol</div>
         <p class="mk-q" lang="en">${esc(x.q)}</p>
         <div class="mk-ans"><span class="bad">${x.given ? `Sizning javobingiz: <b>${esc(x.given)}</b>` : 'Javob berilmagan'}</span></div>
         <details><summary>To'g'ri javobni ko'rish</summary><p class="good">${ic('check', 14)} <b>${esc(fullAns(x.answer, x.options))}</b></p>${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</details></div>`).join('')}`
-      : empty('check', "Xatolar daftari bo'sh", "Reading yoki Listening test ishlang, xato qilgan savollaringiz shu yerga tushadi.", go('reading'))}`;
+      : empty('check', "Xatolar daftari bo'sh", "Bitta test ishlang, xato qilgan savollaringiz shu yerda chiqadi.", go('reading'))}`;
     $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; store.set('mfilter', filter); draw(); }));
   };
   draw();
@@ -107,8 +107,8 @@ async function mistakesPractice(all) {
   const draw = async () => {
     const x = list[i];
     if (!x) {
-      app.innerHTML = `<div class="panel mk-done"><span class="tile">${ic('check', 28)}</span><h2>Mashq tugadi!</h2>
-        <p>${fixedN} / ${list.length} ta savolni to'g'ri topdingiz${fixedN ? " — ular daftardan o'chirildi" : ''}.</p>
+      app.innerHTML = `<div class="panel mk-done"><span class="tile">${ic('check', 28)}</span><h2>Bo'ldi, tugatdingiz!</h2>
+        <p>${fixedN} / ${list.length} ta savolni to'g'ri topdingiz${fixedN ? ", ular daftardan o'chdi" : ''}.</p>
         <div class="cta"><a class="btn primary" href="#/mistakes">Xatolar daftari</a><a class="btn" href="#/practice/reading">Yangi test ishlash</a></div></div>`;
       return;
     }
@@ -159,17 +159,17 @@ const stageHref = (s, run) => (s.skill === 'writing' ? `#/test/${s.test}/0/mock-
 
 async function mockPage() {
   const { sets, runs } = await api('mocks');
-  app.innerHTML = `${pHero('', 'Mock exam', "Listening, Reading va Writing imtihondagidek ketma-ket, vaqt bilan. Oxirida umumiy band va ulashish uchun natija rasmini olasiz.")}
+  app.innerHTML = `${pHero('', 'Mock exam', "Imtihon kunidagidek: Listening, Reading va Writing ketma-ket, vaqt bilan. Oxirida umumiy bandingiz chiqadi, rasmini do'stlaringizga yuborsangiz ham bo'ladi.")}
     ${sets.length ? `<div class="tlist">${sets.map((m) => `<div class="trw tcard sk-mock"><div class="tr-n"><b>${esc(m.title)}</b><small>${m.skills.map((s) => `${SKILL_UZ[s]} ${SKILL_MIN[s]}`).join(', ')}</small></div>
       <span class="tr-c"></span><span class="tr-c"></span><span class="tr-r"></span><span class="tr-p ${m.premium || m.locked ? 'is-p' : ''}">${m.premium || m.locked ? 'Premium' : 'Bepul'}</span>
       <button class="btn go" data-start="${m.id}" data-locked="${m.locked ? 1 : ''}">${m.locked ? 'Ochish' : 'Boshlash'}</button></div>`).join('')}</div>`
-      : empty('target', "Hozircha mock exam yo'q", "Tez orada qo'shiladi. Hozircha alohida testlarni ishlab turing.", go('reading'))}
-    ${runs.length ? `<h2 class="sec">Mening mock'larim</h2>${runs.map((r) => `<a class="panel row" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><br><span class="mute">${new Date(r.created).toLocaleDateString('uz-UZ')}, ${r.stages.map((s) => `${SKILL_UZ[s.skill][0]}: ${s.band ?? '—'}`).join(', ')}</span></span>
+      : empty('target', "Hozircha mock exam yo'q", "Tayyorlanyapti. Hozircha testlarni bittalab ishlab turing.", go('reading'))}
+    ${runs.length ? `<h2 class="sec">Topshirganlarim</h2>${runs.map((r) => `<a class="panel row" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><br><span class="mute">${new Date(r.created).toLocaleDateString('uz-UZ')}, ${r.stages.map((s) => `${SKILL_UZ[s.skill][0]}: ${s.band ?? '—'}`).join(', ')}</span></span>
       <b>${r.finished ? 'Band ' + (r.overall ?? '—') : r.waiting ? 'tekshirilmoqda' : 'Davom etish'}</b></a>`).join('')}` : ''}`;
   $$('[data-start]').forEach((b) => (b.onclick = async () => {
     if (!me) return (location.hash = '#/signin');
     if (b.dataset.locked) return (location.hash = '#/practice/premium');
-    if (!(await ask("Mock exam boshlansinmi? Har bir bo'limdan keyin shu sahifaga qaytasiz va keyingisini boshlaysiz."))) return;
+    if (!(await ask("Boshlaymizmi? Har bir bo'lim tugagach shu yerga qaytib, keyingisini boshlaysiz."))) return;
     b.disabled = true;
     try { const r = await api(`mocks/${b.dataset.start}/start`, {}); location.hash = '#/mock/run/' + r.id; }
     catch (x) { b.disabled = false; fail(x); }
@@ -190,14 +190,14 @@ async function mockRun(id) {
       ${s.attempt ? `<a class="link small" href="#/result/${s.attempt}">batafsil</a>` : ''}</div>`).join('');
     let main = '';
     if (next) main = `<div class="panel mnext"><span class="mute">Keyingi bosqich</span><h2>${ic(next.skill, 22)} ${SKILL_UZ[next.skill]}</h2><p class="mute">${esc(next.title)}, ${SKILL_MIN[next.skill]}</p>
-      <ul class="mute small"><li>Tinch joy toping, telefon bildirishnomalarini o'chiring.</li><li>Vaqt tugaganda ham javoblaringiz saqlanadi — "Topshirish"ni bosing.</li>${next.skill === 'listening' ? '<li>Quloqchin taqing. Haqiqiy imtihonda audio faqat bir marta eshittiriladi.</li>' : ''}${next.skill === 'writing' ? "<li>Task 1 — kamida 150, Task 2 — kamida 250 so'z.</li>" : ''}</ul>
+      <ul class="mute small"><li>Tinch joyga o'tiring, telefonni ovozsiz qiling.</li><li>Vaqt tugasa ham javoblaringiz yo'qolmaydi.</li>${next.skill === 'listening' ? '<li>Quloqchin taqing. Imtihonda audio bir marta qo\'yiladi, siz ham bir marta eshiting.</li>' : ''}${next.skill === 'writing' ? "<li>Task 1 da kamida 150, Task 2 da kamida 250 so'z yozing.</li>" : ''}</ul>
       <a class="btn primary wide" href="${stageHref(next, v.id)}">${SKILL_UZ[next.skill]}ni boshlash</a></div>`;
     else if (v.waiting) main = `<div class="panel mnext"><div class="loading"><span></span><span></span><span></span></div><h3>Writing javobingiz tekshirilmoqda</h3><p class="mute">Odatda 1–2 daqiqa. Sahifa o'zi yangilanadi.</p></div>`;
     else main = `<div class="panel mres"><span class="mute">Umumiy band${v.stages.some((s) => s.band == null) ? ' (baholangan bo\'limlar bo\'yicha)' : ''}</span><div class="band big">${v.overall ?? '—'}</div>
-      <p class="mute small">Taxminiy natija, Speaking kirmagan, rasmiy IELTS bahosi emas</p>
+      <p class="mute small">Bu taxminiy band, Speaking kirmagan. Rasmiy IELTS natijasi emas</p>
       <canvas id="cert" width="1080" height="1350"></canvas>
       <div class="cta" id="certbtns"><button class="primary" id="tg">${ic('send', 16)} Telegram'ga yuborish</button><button id="dl">Rasmni yuklab olish</button>${navigator.canShare ? '<button id="sh">Ulashish</button>' : ''}</div>
-      <p class="mute small" id="certmsg">Rasmni Instagram story yoki Telegram'ga joylang — do'stlaringiz ham sinab ko'rsin!</p></div>`;
+      <p class="mute small" id="certmsg">Story'ga qo'ying yoki do'stlaringizga yuboring, ular ham sinab ko'rsin.</p></div>`;
     app.innerHTML = `<a class="link" href="#/mock">← Mock exam</a><h2>${esc(v.title)}</h2><div class="msteps">${steps}</div>${main}`;
     if (v.finished && v.overall != null) certificate(v);
     if (v.waiting) timer = setTimeout(() => load().catch(fail), 5000);
@@ -257,7 +257,7 @@ async function certificate(v) {
   $('#dl').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'top-exams-mock-natija.png'; a.click(); };
   if ($('#sh')) $('#sh').onclick = async () => {
     const f = new File([await blob()], 'top-exams-mock-natija.png', { type: 'image/png' });
-    if (!navigator.canShare({ files: [f] })) return msg("Bu qurilmada rasm ulashib bo'lmaydi — yuklab oling.");
+    if (!navigator.canShare({ files: [f] })) return msg("Bu qurilmadan yuborib bo'lmadi, rasmni yuklab oling.");
     try { await navigator.share({ files: [f], text: `IELTS Mock exam: umumiy band ${v.overall} 🎓 @topic_based_vocabulary` }); } catch {}
   };
   $('#tg').onclick = async (e) => {
@@ -265,7 +265,7 @@ async function certificate(v) {
     try {
       const r = await fetch(`/api/mock-runs/${v.id}/cert`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: await blob() });
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
-      msg('✓ Rasm botga yuborildi — Telegram chatini oching va do\'stlaringizga forward qiling!');
+      msg('Rasm botga ketdi. Telegram\'ni ochib, do\'stlaringizga yuborsangiz bo\'ladi.');
     } catch (x) { msg(x.message); e.target.disabled = false; }
   };
 }
@@ -312,11 +312,11 @@ async function dashboard() {
   const nDone = tasks.filter((t) => t.done).length, all = tasks.length > 0 && nDone === tasks.length;
   const DOWS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
   const week = (me.week || []).map((on, i) => `<span class="wd${on ? ' on' : ''}${i === 6 ? ' now' : ''}" >${DOWS[new Date(Date.now() - (6 - i) * 864e5).getDay()]}</span>`).join('');
-  const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><div><h3>${all ? 'Bugungi reja bajarildi!' : 'Bugungi reja'}</h3>
-      <div class="pstreak"><span class="fire">Streak: ${me.streak || 0} kun</span><span class="wds">${week}</span>${me.best > 1 ? `<small class="mute">rekord ${me.best}</small>` : ''}${me.time ? `<a class="ptime" href="#/leaderboard" onclick="lbMode='time'">Bugun ${fmtT(me.time.today)} mashq</a>` : ''}</div></div>
+  const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><div><h3>${all ? 'Bugungi reja tayyor!' : 'Bugungi reja'}</h3>
+      <div class="pstreak"><span class="fire">Streak: ${me.streak || 0} kun</span><span class="wds">${week}</span>${me.best > 1 ? `<small class="mute">rekord ${me.best}</small>` : ''}${me.time ? `<a class="ptime" href="#/leaderboard" onclick="lbMode='time'">Bugun ${fmtT(me.time.today)} shug'ullandingiz</a>` : ''}</div></div>
       ${tasks.length ? `<span class="pring"><b>${nDone}/${tasks.length}</b></span>` : ''}</div>
-    ${today.exam ? "<p><b>Bugun imtihon kuni.</b> Yangi mashq yo'q, omad!</p>" : tasks.map((t) => taskRow(t, p)).join('')}
-    <p class="plink"><a href="#/plan">Haftalik rejani ko'rish</a></p></div>`;
+    ${today.exam ? "<p><b>Bugun imtihon.</b> Dars yo'q, omad!</p>" : tasks.map((t) => taskRow(t, p)).join('')}
+    <p class="plink"><a href="#/plan">Haftalik reja</a></p></div>`;
 
   // Maqsad va imtihon sanasi
   let goal;
@@ -326,10 +326,10 @@ async function dashboard() {
       <div class="gnums"><div><b>${me.goal.toFixed(1)}</b><small>maqsad band</small></div><div><b>${current != null ? current.toFixed(1) : '—'}</b><small>hozirgi daraja</small></div>
         <div><b>${left == null ? '—' : left > 0 ? left : left === 0 ? 'Bugun' : '✓'}</b><small>${left == null ? 'imtihon sanasi yo\'q' : left > 0 ? 'kun qoldi' : left === 0 ? 'imtihon kuni!' : 'imtihon o\'tdi'}</small></div></div>
       <div class="gbar"><i style="width:${pct}%"></i></div>
-      <p class="mute small" style="margin:8px 0 0">${current == null ? "Hozirgi darajani bilish uchun bitta test ishlang." : current >= me.goal ? "Maqsadga yetdingiz! Natijani mustahkamlang yoki maqsadni oshiring" : `Maqsadgacha ${(me.goal - current).toFixed(1)} band. Xatolar daftari va zaif savol turlariga e'tibor bering.`}
+      <p class="mute small" style="margin:8px 0 0">${current == null ? "Bitta test ishlang, hozirgi darajangizni bilib olamiz." : current >= me.goal ? "Maqsadga yetdingiz! Endi kattaroq maqsad qo'ysangiz ham bo'ladi" : `Maqsadgacha ${(me.goal - current).toFixed(1)} band. Xatolar daftari va zaif savol turlariga e'tibor bering.`}
       ${!me.exam || left < 0 ? ` <a href="#/idp">IELTS imtihon sanalarini ko'rish</a>` : ''}</p></div>`;
   } else {
-    goal = `<form class="panel goal" id="goalForm"><h3>Maqsadingizni belgilang</h3><p class="mute small">Platforma sizga mos reja va sanoq ko'rsatadi.</p>
+    goal = `<form class="panel goal" id="goalForm"><h3>Maqsadingizni belgilang</h3><p class="mute small">Shunga qarab sizga reja tuzamiz.</p>
       <label>Maqsad band</label><div class="bandpick">${BANDS.map((b) => `<label><input type="radio" name="goal" value="${b}"${b === 6.5 ? ' checked' : ''}><span>${b.toFixed(1)}</span></label>`).join('')}</div>
       <label>Imtihon sanasi <span class="mute">(ixtiyoriy)</span></label><input type="date" name="exam" min="${new Date().toISOString().slice(0, 10)}">
       <button class="primary wide">Saqlash</button><div class="err"></div></form>`;

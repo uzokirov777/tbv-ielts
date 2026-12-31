@@ -149,7 +149,7 @@ function decidePayment(id, approve, note) {
   if (approve) {
     q("UPDATE payments SET status='approved', decided=? WHERE id=?").run(Date.now(), id);
     const until = extendPremium(p.user_id, p.plan_days ?? 0);
-    botSend(tgIdOf(p.username), `✅ To'lovingiz tasdiqlandi! Top Exams Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
+    botSend(tgIdOf(p.username), `✅ To'lovingiz tasdiqlandi! Top Exams Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Endi hamma narsa siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
   } else {
     note = note || "Chek tasdiqlanmadi";
     q("UPDATE payments SET status='rejected', note=?, decided=? WHERE id=?").run(note, Date.now(), id);
@@ -275,7 +275,7 @@ function rateLimit(req) {
   const ip = ((IS_CF || process.env.RAILWAY_ENVIRONMENT_ID) && req.headers['x-real-ip']) || req.socket.remoteAddress, now = Date.now();
   if (hits.size > 5000) for (const [k, v] of hits) if (now - v.at(-1) > 600000) hits.delete(k);
   const list = (hits.get(ip) || []).filter((t) => now - t < 600000);
-  if (list.length >= 30) fail(429, "Juda ko'p urinish. 10 daqiqadan keyin qayta urinib ko'ring.");
+  if (list.length >= 30) fail(429, "Ko'p urindingiz. 10 daqiqadan keyin yana bir ko'ring.");
   list.push(now); hits.set(ip, list);
 }
 
@@ -443,9 +443,9 @@ const adminBtn = () => ({ inline_keyboard: [[{ text: '💬 Adminga yozish', url:
 async function payStart(chatId, tg) {
   const me = q('SELECT * FROM users WHERE username=?').get('tg_' + tg.id);
   const say = (text, markup, html) => botCall('sendMessage', { chat_id: chatId, text, reply_markup: markup, ...(html ? { parse_mode: 'HTML' } : {}) });
-  if (!me) return say("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
+  if (!me) return say("Avval saytga bir marta kiring, hisobingiz o'zi ochiladi.", openBtn('📚 Platformani ochish', '#/'));
   if (me.is_admin || me.premium_until >= FOREVER) return say("Sizda doimiy Premium bor ✅");
-  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳ Biroz kuting, tasdiqlanishi bilan xabar beraman.");
+  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳ Ozgina kuting, tayyor bo'lishi bilan yozaman.");
   if (!getSetting('card')) return say("Karta raqami hozircha kiritilmagan. Iltimos, admin bilan bog'laning 👇", adminBtn());
   const ps = plans();
   if (ps.length === 1) return payCard(chatId, tg, ps[0].d);
@@ -456,7 +456,7 @@ async function payCard(chatId, tg, d) {
   if (!plan) return;
   payWait.set(tg.id, { d, t: Date.now() });
   return botCall('sendMessage', { chat_id: chatId, parse_mode: 'HTML', text:
-    `💳 <b>Premium — ${hesc(planName(plan.d))}</b>\n\nTo'lanadigan summa: <b>${plan.p.toLocaleString('ru-RU')} so'm</b>\n\nKarta raqami (bosib nusxalang):\n<code>${hesc(getSetting('card'))}</code>${getSetting('holder') ? `\nKarta egasi: <b>${hesc(getSetting('holder'))}</b>` : ''}\n\n1️⃣ Summani shu kartaga o'tkazing.\n2️⃣ <b>Chekning rasmini (skrinshotini) shu chatga yuboring</b> 📎\n\nChek tekshirilib, odatda 1–2 soat ichida Premium yoqiladi.` });
+    `💳 <b>Premium — ${hesc(planName(plan.d))}</b>\n\nTo'lanadigan summa: <b>${plan.p.toLocaleString('ru-RU')} so'm</b>\n\nKarta raqami (bosib nusxalang):\n<code>${hesc(getSetting('card'))}</code>${getSetting('holder') ? `\nKarta egasi: <b>${hesc(getSetting('holder'))}</b>` : ''}\n\n1️⃣ Summani shu kartaga o'tkazing.\n2️⃣ <b>Chekning rasmini (skrinshotini) shu chatga yuboring</b> 📎\n\nChekni ko'rib chiqamiz, odatda 1–2 soatda Premium yoqiladi.` });
 }
 async function payReceipt(m) {
   const w = payWait.get(m.from.id);
@@ -494,31 +494,31 @@ async function onUpdate(u) {
     const code = /^\/start login_([A-Za-z0-9_-]{20,64})$/.exec(m.text.trim())?.[1];
     if (code && loginCodes.has(code)) {
       return botCall('sendMessage', { chat_id: m.chat.id,
-        text: "Top Exams saytiga kirishni tasdiqlaysizmi?\n\nAgar bu QR kod yoki havolani o'zingiz ochmagan bo'lsangiz, tasdiqlamang.",
+        text: "Top Exams saytiga kirishni tasdiqlaysizmi?\n\nBuni siz so'ramagan bo'lsangiz, tasdiqlamang.",
         reply_markup: { inline_keyboard: [[{ text: '✅ Ha, saytga kiraman', callback_data: 'login:' + code }]] } });
     }
-    if (code) return botCall('sendMessage', { chat_id: m.chat.id, text: "Kod eskirgan. Saytdagi kirish sahifasini yangilab, qayta urinib ko'ring." });
+    if (code) return botCall('sendMessage', { chat_id: m.chat.id, text: "Kod eskiribdi. Saytdagi kirish sahifasini yangilab, yana urinib ko'ring." });
     // taklif havolasi: /start ref_<id> (faqat hali ro'yxatdan o'tmaganlar uchun hisoblanadi)
     const ref = /^\/start ref_(\d+)$/.exec(m.text.trim())?.[1];
     if (ref && Number(ref) && !q('SELECT 1 FROM users WHERE username=?').get('tg_' + m.from.id) && q('SELECT 1 FROM users WHERE id=?').get(Number(ref)) && 'tg_' + m.from.id !== q('SELECT username FROM users WHERE id=?').get(Number(ref)).username)
       q('INSERT OR IGNORE INTO ref_pending VALUES(?,?,?)').run(m.from.id, Number(ref), Date.now());
-    return botCall('sendMessage', { chat_id: m.chat.id, text: "Top Exams platformasiga xush kelibsiz! 🎓\n\n📚 CD IELTS testlar, TKT, Collocations va Premium materiallar.\nQuyidagi tugma orqali oching 👇\n\n/kunlik — har kuni 1 ta foydali ibora\n/taklif — do'stlarni taklif qilib Premium oling",
+    return botCall('sendMessage', { chat_id: m.chat.id, text: "Assalomu alaykum! Top Exams'ga xush kelibsiz 👋\n\nBu yerda IELTS va TKT'ga tayyorlanasiz: testlar, mock imtihon va foydali iboralar bor.\nPastdagi tugmani bosib kiring 👇\n\n/kunlik — har kuni bitta foydali ibora yuboraman\n/taklif — do'stlaringizni chaqirib, Premium oling",
       reply_markup: menuKb() || openBtn('📚 Platformani ochish', '#/') });
   }
   if (m && (m.photo || m.document) && m.chat?.type === 'private') return payReceipt(m);
   if (m?.text) {
     const cmd = m.text.trim().split(/[\s@]/)[0].toLowerCase();
     if (m.text.includes("Premium to'lov")) return payStart(m.chat.id, m.from);
-    if (m.text.includes("Adminga bog'lanish")) return botCall('sendMessage', { chat_id: m.chat.id, text: "Savol, to'lov yoki texnik muammo bo'yicha adminga yozing 👇", reply_markup: { inline_keyboard: [[{ text: '💬 Adminga yozish', url: 'https://t.me/' + (ADMIN_TG[0] || 'murojaat_u') }]] } });
+    if (m.text.includes("Adminga bog'lanish")) return botCall('sendMessage', { chat_id: m.chat.id, text: "Savolingiz bormi yoki nimadir ishlamayaptimi? Adminga yozing 👇", reply_markup: { inline_keyboard: [[{ text: '💬 Adminga yozish', url: 'https://t.me/' + (ADMIN_TG[0] || 'murojaat_u') }]] } });
     const me = q('SELECT * FROM users WHERE username=?').get('tg_' + m.from.id);
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
-    const needAcc = () => reply("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
+    const needAcc = () => reply("Avval saytga bir marta kiring, hisobingiz o'zi ochiladi.", openBtn('📚 Platformani ochish', '#/'));
     if (cmd === '/menu') return reply('📚 Bo\'limni tanlang 👇', menuKb() || openBtn('📚 Platformani ochish', '#/'));
     if (cmd === '/premium') return reply(`⭐ Top Exams Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm${saveText(x)}`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
     if (cmd === '/natijalarim') {
       if (!me) return needAcc();
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
-      if (!list.length) return reply("Hali test ishlamagansiz. Birinchi testni boshlang! 💪", openBtn('Test ishlash', '#/practice/reading'));
+      if (!list.length) return reply("Hali test ishlamagansiz. Birinchisidan boshlaymizmi? 💪", openBtn('Test ishlash', '#/practice/reading'));
       const st = streakOf(me.id);
       const tm = timeOf(me.id);
       return reply(`🔥 Streak: ${st.streak} kun (rekord: ${st.best})\n⏱ Mashq vaqti: bugun ${fmtTime(tm.today)}, bu hafta ${fmtTime(tm.week)}\n\n📈 Oxirgi natijalaringiz:\n\n` + list.map((a) => `• ${JSON.parse(a.snapshot).title} — band ${a.band}`).join('\n'), openBtn("Batafsil ko'rish", '#/progress'));
@@ -526,22 +526,22 @@ async function onUpdate(u) {
     if (cmd === '/reyting') {
       const top = leaderboard(weekStart(), Date.now(), 10), tops = timeBoard(weekStart(), Date.now() + 864e5, 5);
       if (tops.length) return reply("🏆 Haftalik reyting (dushanbadan beri)\n\n📝 Testlar:\n" + (top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n') || '—') + "\n\n⏱ Mashq vaqti:\n" + tops.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
-      if (!top.length) return reply("Bu hafta hali hech kim test ishlamadi — birinchi bo'ling! 🏆", openBtn('Test ishlash', '#/practice/reading'));
+      if (!top.length) return reply("Bu hafta hali hech kim test ishlamadi. Birinchi siz bo'ling! 🏆", openBtn('Test ishlash', '#/practice/reading'));
       return reply("🏆 Haftalik reyting (dushanbadan beri):\n\n" + top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
     }
     if (cmd === '/kunlik') {
       if (!me) return needAcc();
       const on = me.daily_opt ? 0 : 1;
       q('UPDATE users SET daily_opt=? WHERE id=?').run(on, me.id);
-      return reply(on ? "✅ Kunlik ibora yoqildi. Har kuni ertalab soat 9 da 1 ta foydali ibora yuboraman.\nO'chirish uchun yana /kunlik yozing." : "Kunlik ibora o'chirildi. Qayta yoqish: /kunlik");
+      return reply(on ? "✅ Kelishdik! Har kuni ertalab soat 9 da bitta foydali ibora yuboraman.\nKerak bo'lmay qolsa, yana /kunlik deb yozing." : "Endi ibora yubormayman. Fikringiz o'zgarsa, /kunlik deb yozing.");
     }
     if (cmd === '/taklif') {
-      if (!REF_ON) return reply("Taklif aksiyasi hozircha to'xtatilgan. Yangiliklar uchun kanalni kuzatib boring: @topic_based_vocabulary");
+      if (!REF_ON) return reply("Taklif aksiyasi hozircha to'xtatilgan. Qachon boshlanishini kanalda aytamiz: @topic_based_vocabulary");
       if (!me) return needAcc();
       const n = q('SELECT COUNT(*) n FROM users WHERE ref_by=?').get(me.id).n;
-      return reply(`🎁 Do'stlaringizni taklif qiling!\n\n${REF_GOAL} ta do'stingiz shu havola orqali qo'shilsa, Top Exams Premium sizga bepul.\nHozircha: ${n}/${REF_GOAL}\n\nSizning havolangiz:\nhttps://t.me/${BOT_USERNAME}?start=ref_${me.id}`);
+      return reply(`🎁 Do'stlaringizni taklif qiling!\n\n${REF_GOAL} ta do'stingiz shu havoladan kirsa, sizga Premium bepul.\nHozircha: ${n}/${REF_GOAL}\n\nSizning havolangiz:\nhttps://t.me/${BOT_USERNAME}?start=ref_${me.id}`);
     }
-    if (cmd === '/yordam') return reply("Savollar, to'lov yoki texnik muammo bo'yicha: @murojaat_u\nKanal: @topic_based_vocabulary");
+    if (cmd === '/yordam') return reply("Savolingiz bo'lsa, @murojaat_u ga yozing.\nKanalimiz: @topic_based_vocabulary");
   }
   if (cb?.data?.startsWith('plan:')) {
     await botCall('answerCallbackQuery', { callback_query_id: cb.id });
@@ -563,7 +563,7 @@ async function onUpdate(u) {
     if (!entry || entry.tg) return botCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Kod eskirgan yoki ishlatilgan', show_alert: true });
     entry.tg = cb.from; loginCodes.set(cb.data.slice(6), entry);
     await botCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Tasdiqlandi' });
-    return botCall('editMessageText', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: '✅ Tasdiqlandi. Saytga qayting — kirdingiz.' });
+    return botCall('editMessageText', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: '✅ Bo\'ldi, saytga kirdingiz. Brauzerga qaytsangiz bo\'ladi.' });
   }
 }
 async function pollBot() {
@@ -835,7 +835,7 @@ every(60000, () => {
   const once = (key, fn) => { if (getSetting(key) !== day) { q('INSERT OR REPLACE INTO settings VALUES(?,?)').run(key, day); fn(); } };
   if (hour === 9) once('daily_sent', () => {
     const p = dailyPhrase();
-    if (p) broadcast(q('SELECT username FROM users WHERE daily_opt=1').all(), `📌 Kunlik ibora\n\n${p}\n\nShu ibora bilan bitta gap tuzib ko'ring! ✍️\n(O'chirish: /kunlik)`, openBtn('Collocations', '#/practice/collocations'));
+    if (p) broadcast(q('SELECT username FROM users WHERE daily_opt=1').all(), `📌 Kunlik ibora\n\n${p}\n\nShu ibora bilan bitta gap tuzib ko'ring ✍️\n(O'chirish: /kunlik)`, openBtn('Collocations', '#/practice/collocations'));
   });
   if (hour === 18) once('remind_sent', () => {
     const rows = q('SELECT id, username FROM users WHERE last_seen < ? AND (reminded IS NULL OR reminded < last_seen)').all(Date.now() - 3 * 864e5);
@@ -848,7 +848,7 @@ every(60000, () => {
     const rows = q('SELECT DISTINCT u.id, u.username FROM attempts a JOIN users u ON u.id=a.user_id WHERE a.created>=? AND a.created<? AND u.id NOT IN (SELECT user_id FROM attempts WHERE created>=?)').all(y0, t0, t0);
     for (const r of rows) {
       const s = streakOf(r.id).streak;
-      if (s >= 1) sendQueue.push([tgIdOf(r.username), `🔥 ${s} kunlik streak'ingiz yo'qolmasin!\nBugun yarim tungacha bitta test yoki mashq ishlang 💪`, openBtn('Test ishlash', '#/practice/reading')]);
+      if (s >= 1) sendQueue.push([tgIdOf(r.username), `🔥 ${s} kundan beri uzmay kelyapsiz, bugun ham uzilib qolmasin!\nYarim tungacha bitta test ishlasangiz bo'ldi 💪`, openBtn('Test ishlash', '#/practice/reading')]);
     }
     pumpQueue();
   });
@@ -856,9 +856,9 @@ every(60000, () => {
   if (hour >= 11 && hour < 21) {
     const now = Date.now(), note = (r, kind) => q('INSERT OR IGNORE INTO prem_notes VALUES(?,?,?)').run(r.id, r.premium_until, kind).changes;
     for (const r of q('SELECT id, username, premium_until FROM users WHERE is_admin=0 AND premium_until>? AND premium_until<?').all(now, now + 3 * 864e5))
-      if (note(r, 3)) sendQueue.push([tgIdOf(r.username), `⏳ Top Exams Premium muddatingiz ${fmtDate(r.premium_until)} kuni tugaydi.\nUzaytirsangiz, yangi muddat hozirgisining ustiga qo'shiladi — bir kun ham yo'qolmaydi.`, openBtn('Uzaytirish', '#/practice/premium')]);
+      if (note(r, 3)) sendQueue.push([tgIdOf(r.username), `⏳ Top Exams Premium muddatingiz ${fmtDate(r.premium_until)} kuni tugaydi.\nHozir uzaytirsangiz, qolgan kunlaringiz ham kuyib ketmaydi.`, openBtn('Uzaytirish', '#/practice/premium')]);
     for (const r of q('SELECT id, username, premium_until FROM users WHERE is_admin=0 AND premium_until>0 AND premium_until<=? AND premium_until>?').all(now, now - 7 * 864e5))
-      if (note(r, 0)) sendQueue.push([tgIdOf(r.username), `🔒 Top Exams Premium muddatingiz tugadi. Premium materiallar yopildi, natijalaringiz va streak saqlanib qoladi.\nDavom ettirish uchun obunani yangilang 👇`, openBtn('Premiumni yangilash', '#/practice/premium')]);
+      if (note(r, 0)) sendQueue.push([tgIdOf(r.username), `🔒 Top Exams Premium muddatingiz tugadi. Premium bo'limlar yopildi, lekin natijalaringiz joyida.\nDavom etmoqchi bo'lsangiz, obunani yangilang 👇`, openBtn('Premiumni yangilash', '#/practice/premium')]);
     pumpQueue();
   }
   const dow = new Date(Date.now() + TZ).getUTCDay();
@@ -950,7 +950,7 @@ async function api(req, res, url) {
     loginCodes.delete(code);
     return startSession(res, tgUser({ id: entry.tg.id, username: entry.tg.username, first_name: entry.tg.first_name, last_name: entry.tg.last_name }));
   }
-  const need = () => user || fail(401, 'Avval tizimga kiring');
+  const need = () => user || fail(401, 'Avval saytga kiring');
   const admin = () => (need().is_admin ? user : fail(403, 'Faqat admin uchun'));
   const route = req.method + ' ' + url.pathname.replace(/\/\d+(?=\/|$)/, '/:id');
   const id = Number(url.pathname.match(/\/(\d+)/)?.[1]);
@@ -991,7 +991,7 @@ async function api(req, res, url) {
       rateLimit(req);
       const b = await readJson(req);
       const u = q('SELECT * FROM users WHERE username=?').get(str(b.username, 30).toLowerCase());
-      if (!u || !verify(String(b.password ?? ''), u.pass)) fail(401, "Login yoki parol noto'g'ri");
+      if (!u || !verify(String(b.password ?? ''), u.pass)) fail(401, "Login yoki parol to'g'ri kelmadi");
       return startSession(res, u.id);
     }
     case 'POST /api/tg-login': {
@@ -1242,7 +1242,7 @@ async function api(req, res, url) {
       } else if (days === 0) { until = 0; q('UPDATE users SET premium_until=0 WHERE id=?').run(id); }
       else if ([30, 90, 180, 365, -1].includes(days)) until = extendPremium(id, days === -1 ? 0 : days);
       else fail(400, "Noto'g'ri muddat");
-      if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ Top Exams Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
+      if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ Top Exams Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Endi hamma narsa siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
       return send(res, 200, { ok: true, until });
     }
     case 'GET /api/quizzes':
@@ -1255,7 +1255,7 @@ async function api(req, res, url) {
     case 'GET /api/quizzes/:id': {
       need();
       const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
-      if (t.premium && !isPremium(user)) fail(403, "Bu test faqat Premium a'zolar uchun");
+      if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
       await needChannel(user);
       return send(res, 200, { id: t.id, skill: t.skill, title: t.title, ...publicData(JSON.parse(t.data)) });
     }
@@ -1263,7 +1263,7 @@ async function api(req, res, url) {
       need();
       const b = await readJson(req);
       const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
-      if (t.premium && !isPremium(user)) fail(403, "Bu test faqat Premium a'zolar uchun");
+      if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
       const data = JSON.parse(t.data);
       const given = (Array.isArray(b.answers) ? b.answers : []).slice(0, 100).map((x) => str(x, 2000));
       const speaking = t.skill === 'speaking';
@@ -1502,7 +1502,7 @@ async function api(req, res, url) {
     case 'POST /api/mocks/:id/start': {
       need(); await readJson(req);
       const m = q('SELECT * FROM mocks WHERE id=?').get(id) || fail(404, 'Mock topilmadi');
-      if (mockLocked(m, user)) fail(403, "Bu mock exam faqat Premium a'zolar uchun");
+      if (mockLocked(m, user)) fail(403, "Bu mock Premium bilan ochiladi");
       await needChannel(user);
       const r = q('INSERT INTO mock_runs(user_id, mock_id, created) VALUES(?,?,?)').run(user.id, m.id, Date.now());
       return send(res, 200, { id: Number(r.lastInsertRowid) });
@@ -1706,7 +1706,7 @@ async function handler(req, res) {
     if (IS_CF && url.pathname === '/api/enter') return enter(res, url);
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     const au = AUDIO.exec(url.pathname);
-    if (au) { if (!currentUser(req)) fail(401, 'Avval tizimga kiring'); return sendFile(req, res, path.join(FILES, au[1]), au[1]); }
+    if (au) { if (!currentUser(req)) fail(401, 'Avval saytga kiring'); return sendFile(req, res, path.join(FILES, au[1]), au[1]); }
     let file = STATIC[url.pathname] && path.join(__dirname, 'public', STATIC[url.pathname]);
     const up = /^\/uploads\/([a-f0-9]+\.(png|jpg|webp))$/.exec(url.pathname);
     if (up) file = path.join(UPLOADS, up[1]);
