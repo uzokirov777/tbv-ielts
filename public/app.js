@@ -21,19 +21,19 @@ const store = {
 };
 
 // Chiroyli tasdiqlash oynasi (brauzer confirm() o'rniga)
-function ask(text, ok = 'Ha', cancel = 'Bekor qilish') {
+function ask(text, ok = 'Ha', cancel = 'Bekor qilish', careful = false) { // careful: Enter bosilsa, tasdiqlanib ketmaydi (yozayotgan paytda chiqadigan oyna)
   return new Promise((resolve) => {
     const d = document.createElement('div');
     d.className = 'modal-bg';
     d.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><p>${esc(text)}</p><div class="cta"><button class="m-no">${esc(cancel)}</button><button class="primary m-ok">${esc(ok)}</button></div></div>`;
     const done = (v) => { d.classList.add('out'); setTimeout(() => d.remove(), 150); removeEventListener('keydown', key); resolve(v); };
-    const key = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
+    const key = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter' && !careful) done(true); };
     d.onclick = (e) => { if (e.target === d) done(false); };
     d.querySelector('.m-no').onclick = () => done(false);
     d.querySelector('.m-ok').onclick = () => { TG?.HapticFeedback?.impactOccurred('light'); done(true); };
     addEventListener('keydown', key);
     document.body.append(d);
-    d.querySelector('.m-ok').focus();
+    d.querySelector(careful ? '.m-no' : '.m-ok').focus();
   });
 }
 // Telegram Mini App
@@ -63,7 +63,8 @@ function bindExamTools() {
 }
 
 async function api(url, body) {
-  const r = await fetch('/api/' + url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const r = await fetch('/api/' + url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .catch(() => { throw new Error("Internet aloqasi uzildi. Yozganlaringiz shu qurilmada saqlangan, qayta urinib ko'ring."); });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || 'Xatolik yuz berdi'), { channel: j.channel });
   return j;
@@ -178,12 +179,12 @@ async function exam(id, part, arg) {
   const tasks = [1, 2].filter((n) => t['task' + n] && (!part || part === n));
   if (!tasks.length) throw new Error('Bu testda bunday task yo\'q');
   const limit = (tasks.length === 2 ? 60 : tasks[0] === 1 ? 20 : 40) * 60;
-  const key = `draft:${me.username}:${id}:${part}`;
-  const draft = store.get(key) || { start: Date.now(), answer1: '', answer2: '' };
+  const key = `draft:${me.username}:${mock ? 'm' + mock + '-' : ''}${id}:${part}`;
+  const draft = store.get(key) || { answer1: '', answer2: '' }, clock = examClock(key);
   let cur = tasks[0];
   app.innerHTML = `
   <div class="exam-top">
-    <a class="btn" href="${mock ? '#/mock/run/' + mock : '#/'}">←<span class="hide-m"> Chiqish</span></a>
+    <a class="btn" href="${mock ? '#/mock/run/' + mock : '#/practice/writing'}">←<span class="hide-m"> Chiqish</span></a>
     <div class="tabs">${tasks.map((n) => `<button data-t="${n}">Task ${n}</button>`).join('')}</div>
     ${examTools()}<span class="timer"></span>
     <button class="primary" id="submit">Topshirish</button>
@@ -204,44 +205,36 @@ async function exam(id, part, arg) {
   };
   area.oninput = () => { draft['answer' + cur] = area.value; store.set(key, draft); count(); };
   $$('[data-t]').forEach((b) => (b.onclick = () => show(+b.dataset.t)));
-  const elapsed = () => Math.round((Date.now() - draft.start) / 1000);
-  const tick = () => {
-    const left = limit - elapsed(), a = Math.abs(left);
-    const el = $('.timer');
-    el.textContent = (left < 0 ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0');
-    el.classList.toggle('over', left < 60);
-    el.classList.toggle('warn', left >= 60 && left <= 300);
-  };
-  store.set(key, draft);
-  const timer = setInterval(tick, 1000);
+  clock.run(limit);
   document.body.classList.add('in-exam');
   const offTools = bindExamTools(), offMain = tgMain('Topshirish', () => $('#submit').click());
-  cleanup = () => { clearInterval(timer); offTools(); offMain(); document.body.classList.remove('in-exam'); };
+  cleanup = () => { clock.stop(); offTools(); offMain(); document.body.classList.remove('in-exam'); };
   $('#submit').onclick = async (e) => {
     const short = tasks.filter((n) => words(draft['answer' + n]) < (n === 1 ? 150 : 250));
-    if (!(await ask(short.length ? `Task ${short.join(' va ')} da so'z soni yetarli emas. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?'))) return;
+    const now = e.target.dataset.now; delete e.target.dataset.now;
+    if (!now && !(await ask(short.length ? `Task ${short.join(' va ')} da so'z soni yetarli emas. Baribir topshirasizmi?` : 'Javoblarni topshirasizmi?'))) return;
     e.target.disabled = true;
     try {
-      const r = await api('attempts', { testId: id, part, answer1: draft.answer1, answer2: draft.answer2, seconds: elapsed(), mock });
-      store.del(key); await refreshMe(); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id;
+      const r = await api('attempts', { testId: id, part, answer1: draft.answer1, answer2: draft.answer2, seconds: clock.spent(), mock });
+      store.del(key); clock.clear(); await refreshMe(); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id;
     } catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
   };
-  show(cur); tick();
+  show(cur);
 }
 
 // ---------- Natija ----------
 const STATUS = {
   pending: 'Javobingiz tekshirilmoqda. Bu odatda bir necha daqiqagacha vaqt oladi...',
   error: "Tekshirishda xatolik bo'ldi. Javobingiz saqlangan.",
-  limit: 'Javobingiz saqlangan.',
-  nokey: '✅ Javobingiz saqlandi.',
+  limit: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, javobingizni istalgan payt qayta o'qiy olasiz.",
+  nokey: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, javobingizni istalgan payt qayta o'qiy olasiz.",
 };
 // Reading, Listening, TKT natijasi: band, javoblar varaqasi (har savol bitta doiracha), savol turlari, xatolar, keyingi mashq
 function quizResult(a, quiz, all) {
   const tkt = a.skill === 'tkt', R = a.result, rows = R.rows, types = {};
   rows.forEach((r) => { types[r.type] ||= [0, 0]; types[r.type][0] += r.ok; types[r.type][1]++; });
   const pct = Math.round((R.correct / R.total) * 100), min = Math.max(1, Math.round((a.seconds || 0) / 60));
-  const qs = quiz ? quiz.parts.flatMap((p) => p.items.filter((i) => !i.note)) : [], text = (i) => (qs.length === rows.length ? qs[i].q : '');
+  const qs = quiz ? quiz.parts.flatMap((p) => p.items.filter((i) => !i.note)) : [], same = qs.length === rows.length, text = (i) => (same ? qs[i].q : ''), full = (i, v) => (same ? fullAns(v, qs[i].options) : v);
   const blank = rows.filter((r) => !r.given).length, wrong = R.total - R.correct, prev = all.find((x) => x.id < a.id && x.title === a.snapshot.title && x.status === 'done');
   const was = prev && (tkt ? (prev.rows ? Math.round((prev.rows.filter((x) => x[1]).length / prev.rows.length) * 100) : null) : prev.band);
   const diff = was == null ? 0 : Math.round(((tkt ? pct : a.band) - was) * 10) / 10, u = tkt ? '%' : ' band';
@@ -260,7 +253,7 @@ function quizResult(a, quiz, all) {
     <div id="next"></div>
     <section class="rs-ans"><header><h2>Javoblar</h2>${wrong && R.correct ? `<div class="seg"><button data-only="1">Xatolar</button><button data-only="">Hammasi</button></div>` : ''}</header>
       <div class="alist">${rows.map((r, i) => `<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${esc(text(i))}</p>` : ''}
-        <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(r.answer)}</b>`}</span>${r.explain ? `<small>${esc(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
+        <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(full(i, r.answer))}</b>`}</span>${r.explain ? `<small>${esc(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
   const list = $('.alist'), only = (on) => { list.classList.toggle('only', !!on); $$('[data-only]').forEach((b) => b.classList.toggle('on', !!b.dataset.only === !!on)); };
   only(wrong && R.correct);
   $$('[data-only]').forEach((b) => (b.onclick = () => only(b.dataset.only)));
@@ -286,13 +279,13 @@ async function result(id) {
     }
     if (a.skill === 'speaking') {
       const r = a.result?.speaking, said = JSON.parse(a.answer1);
-      app.innerHTML = `<a class="btn" href="#/progress">← Natijalar</a><h2>${esc(a.snapshot.title)}</h2>
+      app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a><h1 class="rt-h">${esc(a.snapshot.title)}</h1>
         ${r ? `<div class="panel"><div class="mute">AI taxmini (talaffuz baholanmaydi)</div><div class="band">${Number(r.band)}</div><p>${esc(r.summary)}</p>
           <div class="scores">${['fluency', 'lexis', 'grammar'].map((k) => `<div><b>${esc(r.criteria[k])}</b><span class="mute">${k}</span></div>`).join('')}</div>
           ${list('Yaxshi tomonlari', r.strengths)}${list('Nimani yaxshilash kerak', r.improvements)}
           ${(r.corrections || []).map((c) => `<div class="fix"><s>${esc(c.original)}</s><br><b>${esc(c.better)}</b><div class="mute">${esc(c.why)}</div></div>`).join('')}</div>`
-          : `<div class="panel">${STATUS[a.status] || ''}${a.status === 'error' ? ' <button id="retry">Qayta urinish</button>' : ''}</div>`}
-        ${a.snapshot.questions.map((x, i) => `<div class="panel"><b>${esc(x)}</b><p class="pre">${esc(said[i]) || '—'}</p></div>`).join('')}`;
+          : `<p class="rt-st">${STATUS[a.status] || ''}${a.status === 'error' ? ' <button id="retry">Qayta urinish</button>' : ''}</p><p class="rs-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Yana bir marta gapirish</a><a class="btn" href="#/practice/speaking">Boshqa savollar</a></p>`}
+        <div class="rt-l">${a.snapshot.questions.map((x, i) => `<section><h2 lang="en">${esc(x)}</h2><p class="pre" lang="en">${esc(said[i]) || '<span class="mute">Javob berilmagan</span>'}</p></section>`).join('')}</div>`;
       const again = $('#retry');
       if (again) again.onclick = async () => { await api(`attempts/${id}/grade`, {}); load(); };
       if (a.status === 'pending') timer = setTimeout(() => load().catch(fail), 4000);
@@ -301,7 +294,8 @@ async function result(id) {
     const block = (n) => {
       const prompt = a.snapshot['task' + n];
       if (!prompt) return '';
-      const r = a.result?.['task' + n];
+      const r = a.result?.['task' + n], mine = a['answer' + n], min = n === 1 ? 150 : 250, wn = words(mine);
+      if (!r) return `<section class="rt-w"><h2>Task ${n}<small class="${wn < min ? 'low' : ''}">${wn} so'z${wn < min ? `, kamida ${min} kerak` : ''}</small></h2><details><summary>Savol matni</summary><p class="pre mute" lang="en">${esc(prompt)}</p></details><p class="pre" lang="en">${esc(mine) || '<span class="mute">Javob yozilmagan</span>'}</p></section>`;
       return `<div class="panel"><div class="row"><h3>Task ${n}</h3>${r ? `<span class="band">${Number(r.band)}</span>` : ''}</div>
         ${r ? `<p>${esc(r.summary)}</p>
           <div class="scores">${Object.entries(names).map(([k, v]) => `<div><b>${esc(r.criteria?.[k] ?? '—')}</b><span class="mute">${v}</span></div>`).join('')}</div>
@@ -310,10 +304,10 @@ async function result(id) {
         <details><summary>Savol va javobingiz</summary><p class="pre mute">${esc(prompt)}</p><p class="pre">${esc(a['answer' + n]) || '—'}</p><p class="mute">${words(a['answer' + n])} so'z</p></details></div>`;
     };
     const open = $$('details').map((d) => d.open);
-    app.innerHTML = `<a class="btn" href="#/progress">← Natijalar</a>
-      <h2>${esc(a.snapshot.title)}</h2>
+    app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
+      <h1 class="rt-h">${esc(a.snapshot.title)}</h1>
       ${a.status === 'done' ? `<div class="panel"><div class="mute">Umumiy Writing band (AI taxmini, rasmiy IELTS bahosi emas)</div><div class="band">${Number(a.band)}</div></div>`
-        : `<div class="panel">${STATUS[a.status] || ''}${a.status !== 'pending' ? ' <button id="retry">Tekshirish</button>' : ''}</div>`}
+        : `<p class="rt-st">${STATUS[a.status] || ''}${window.AI && a.status !== 'pending' ? ' <button id="retry">Tekshirish</button>' : ''}</p>${a.status === 'pending' ? '' : `<p class="rs-btns"><a class="btn primary" href="#/test/${a.test_id}/0">Qaytadan yozish</a><a class="btn" href="#/practice/writing">Boshqa savollar</a></p>`}`}
       ${block(1)}${block(2)}`;
     $$('details').forEach((d, i) => (d.open = !!open[i]));
     const retry = $('#retry');
@@ -706,7 +700,7 @@ const fail = (e) => (app.innerHTML = e.channel
       <a class="btn primary lg wide" href="https://t.me/${esc(e.channel.replace(/^@/, ''))}" target="_blank" rel="noopener">Kanalga o'tish</a>
       <button class="wide" onclick="route()">A'zo bo'ldim, tekshirish</button>
       <p class="mute small">Premium a'zolar uchun bu shart yo'q.</p></div></div>`
-  : `<p class="err">${esc(e.message)}</p><a class="btn" href="#/">Bosh sahifa</a>`);
+  : `<div class="empty"><b>${esc(e.message)}</b><span>Havola eskirgan bo'lishi mumkin. Qayta yuklab ko'ring yoki bosh sahifadan davom eting.</span><div class="cta"><a class="btn primary" href="#/">Bosh sahifa</a><button type="button" onclick="route()">Qayta yuklash</button></div></div>`);
 async function route() {
   cleanup?.(); cleanup = null;
   if (TG?.BackButton) { if (location.hash.length > 2) TG.BackButton.show(); else TG.BackButton.hide(); }
@@ -760,10 +754,10 @@ start().catch(fail);
   let acc = 0, lastAct = Date.now();
   const act = () => { lastAct = Date.now(); };
   ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach((e) => addEventListener(e, act, { passive: true, capture: true }));
-  const examPage = () => /^#\/(quiz|test|mock)\//.test(location.hash) || !!document.querySelector('audio:not([paused]), video:not([paused])') && [...document.querySelectorAll('audio,video')].some((m) => !m.paused);
+  const examPage = () => /^#\/(quiz|test|mock)\//.test(location.hash), playing = () => [...document.querySelectorAll('audio,video')].some((m) => !m.paused);
   setInterval(() => {
     if (!me || document.hidden) return;
-    if (Date.now() - lastAct < 120000 || examPage()) acc++;
+    if (Date.now() - lastAct < (examPage() ? 600000 : 120000) || playing()) acc++;
   }, 1000);
   const flush = (keep) => {
     if (!me || acc < 5) return;

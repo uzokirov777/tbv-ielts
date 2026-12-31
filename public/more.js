@@ -461,6 +461,29 @@ function highlighter(root) {
   return () => { pop.remove(); document.removeEventListener('mousedown', away); document.removeEventListener('touchstart', away); };
 }
 
+// Test vaqti: faqat test ochiq turganda yuradi va saqlanadi, sahifa yangilansa ham davom etadi
+function examClock(key) {
+  const k = key + ':t'; let base = store.get(k) || 0, from = Date.now(), timer, rang = false;
+  const spent = () => base + Math.round((Date.now() - from) / 1000), keep = () => store.set(k, spent());
+  const bye = () => { if (document.hidden) keep(); };
+  return {
+    spent,
+    run(limit) {
+      const tick = () => {
+        const s = spent(), left = limit - s, a = Math.abs(left), el = $('.timer'); if (s % 5 === 0) keep();
+        if (!limit || !el) return;
+        el.textContent = (left < 0 ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0');
+        el.classList.toggle('over', left <= 60); el.classList.toggle('warn', left > 60 && left <= 300);
+        if (left <= 0 && !rang) { rang = true; if (left > -5) ask("Vaqt tugadi. Haqiqiy imtihonda javoblar shu payt yig'ib olinadi. Topshirasizmi yoki qolganini vaqtdan tashqari ishlaysizmi?", 'Topshirish', 'Davom ettirish', true).then((ok) => { const b = $('#submit'); if (ok && b) { b.dataset.now = 1; b.click(); } }); }
+      };
+      timer = setInterval(tick, 1000); tick(); addEventListener('visibilitychange', bye); addEventListener('pagehide', keep);
+    },
+    stop() { clearInterval(timer); removeEventListener('visibilitychange', bye); removeEventListener('pagehide', keep); if (timer) store.get(key) ? keep() : store.del(k); },
+    clear() { clearInterval(timer); timer = null; removeEventListener('pagehide', keep); removeEventListener('visibilitychange', bye); store.del(k); },
+  };
+}
+// "B" o'rniga variantning to'liq matni
+const fullAns = (a, options) => (/^[a-z]$/i.test(a || '') && (options || []).find((o) => o.toLowerCase().startsWith(a.toLowerCase() + ')'))) || a;
 async function quiz(id, arg) {
   const mock = /^mock-(\d+)$/.exec(arg || '')?.[1];
   const t = await api('quizzes/' + id);
@@ -488,11 +511,10 @@ async function quiz(id, arg) {
   const show = (i) => { $$('[data-body]').forEach((x) => (x.hidden = +x.dataset.body !== i)); $$('[data-p]').forEach((x) => x.classList.toggle('on', +x.dataset.p === i)); };
   $$('[data-p]').forEach((b) => (b.onclick = () => show(+b.dataset.p)));
   show(0);
-  const start = Date.now(), limit = (tkt ? Math.max(10, qPart.length) : listening ? 32 : 20 * t.parts.length) * 60;
-  const tick = () => { const left = Math.max(limit - Math.round((Date.now() - start) / 1000), 0); $('.timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); $('.timer').classList.toggle('over', left <= 60); $('.timer').classList.toggle('warn', left > 60 && left <= 300); };
-  const timer = setInterval(tick, 1000); tick();
+  const key = `quiz:${me.username}:${mock ? 'm' + mock + '-' : ''}${id}`;
+  const clock = examClock(key), limit = (tkt ? Math.max(10, qPart.length) : listening ? 32 : 20 * t.parts.length) * 60;
+  clock.run(limit);
   const stopMarks = highlighter($('#form'));
-  const key = `quiz:${me.username}:${id}`;
   const saved = store.get(key) || {};
   const form = $('#form');
   Object.entries(saved).forEach(([k, v]) => { const el = form.elements[k]; if (!el) return; if (el.length !== undefined && !el.tagName) [...el].forEach((r) => (r.checked = r.value === v)); else el.value = v; });
@@ -500,7 +522,8 @@ async function quiz(id, arg) {
     const data = new FormData(form); let done = 0;
     $$('[data-q]').forEach((b) => { const has = !!data.get('a' + b.dataset.q); b.classList.toggle('done', has); done += has; });
     $('.qcount').textContent = `${done} / ${n} javob`;
-    store.set(key, Object.fromEntries(data));
+    if (done || store.get(key)) store.set(key, Object.fromEntries(data)); // hech narsa yozilmagan test "tugallanmagan" bo'lib qolmaydi
+    if (!done) store.del(key);
   };
   form.addEventListener('input', refresh); form.addEventListener('change', refresh);
   // mobil: Matn | Savollar
@@ -515,52 +538,56 @@ async function quiz(id, arg) {
   $$('[data-q]').forEach((b) => (b.onclick = () => { view('qs'); show(qPart[+b.dataset.q]); $('#q' + b.dataset.q).scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
   refresh();
   const offTools = bindExamTools(), offMain = tgMain('Topshirish', () => $('#submit').click());
-  cleanup = () => { clearInterval(timer); stopMarks(); offTools(); offMain(); document.body.classList.remove('in-exam'); };
+  cleanup = () => { clock.stop(); stopMarks(); offTools(); offMain(); document.body.classList.remove('in-exam'); };
   $('#form').onsubmit = (e) => e.preventDefault();
   $('#submit').onclick = async (e) => {
     const data = new FormData($('#form'));
     const answers = Array.from({ length: n }, (_, i) => data.get('a' + i) || '');
     const empty = answers.filter((a) => !a).length;
-    if (!(await ask((empty ? `${empty} ta savol javobsiz.` : 'Barcha savollarga javob berdingiz.') + (flags.size ? ` ${flags.size} ta savol belgilangan.` : '') + ' Topshirasizmi?', 'Topshirish'))) return;
+    const now = e.target.dataset.now; delete e.target.dataset.now;
+    if (!now && !(await ask((empty ? `${empty} ta savol javobsiz.` : 'Barcha savollarga javob berdingiz.') + (flags.size ? ` ${flags.size} ta savol belgilangan.` : '') + ' Topshirasizmi?', 'Topshirish'))) return;
     e.target.disabled = true;
-    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: Math.round((Date.now() - start) / 1000), mock }); store.del(key); store.del(fkey); TG?.HapticFeedback?.notificationOccurred('success'); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id; }
+    try { const r = await api(`quizzes/${id}/submit`, { answers, seconds: clock.spent(), mock }); store.del(key); store.del(fkey); clock.clear(); TG?.HapticFeedback?.notificationOccurred('success'); location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id; }
     catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
   };
 }
 
 function speaking(t) {
   const qs = t.parts.flatMap((p) => p.items.map((i) => ({ part: p.title, q: i.q })));
-  const answers = qs.map(() => '');
+  const key = `speak:${me.username}:${t.id}`, clock = examClock(key), was = store.get(key);
+  const answers = qs.map((_, n) => (Array.isArray(was) && was.length === qs.length && was[n]) || '');
+  const save = () => (answers.some((x) => x.trim()) ? store.set(key, answers) : store.del(key));
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let i = 0, rec = null;
+  let i = 0, rec = null; clock.run(0);
   const stop = () => { rec?.stop(); rec = null; };
   document.body.classList.add('in-exam');
-  cleanup = () => { stop(); window.speechSynthesis?.cancel(); document.body.classList.remove('in-exam'); };
+  cleanup = () => { stop(); clock.stop(); window.speechSynthesis?.cancel(); document.body.classList.remove('in-exam'); };
   const draw = () => {
     stop();
     app.innerHTML = `<div class="exam-top"><a class="btn" href="#/practice/speaking">← Chiqish</a><b>${esc(t.title)}</b><span>${i + 1} / ${qs.length}</span></div>
-      <div class="panel"><div class="mute">${esc(qs[i].part)}</div><h2>${esc(qs[i].q)}</h2><button id="say">🔊 Savolni eshitish</button> <button class="primary" id="mic">🎙 Gapirishni boshlash</button>
-      <p class="mute">${Rec ? "Gapirganingiz matnga aylanadi (Chrome/Edge). Kerak bo'lsa tuzating." : 'Bu brauzer ovozni matnga aylantira olmaydi: Chrome ishlating yoki javobni yozing.'}</p>
-      <textarea rows="7" id="ans">${esc(answers[i])}</textarea></div>
-      <div class="err"></div><button id="prev" ${i ? '' : 'hidden'}>← Oldingi</button> <button class="primary" id="next">${i === qs.length - 1 ? 'Topshirish' : 'Keyingi →'}</button>`;
-    $('#ans').oninput = (e) => (answers[i] = e.target.value);
+      <div class="panel"><div class="mute">${esc(qs[i].part)}</div><h2>${esc(qs[i].q)}</h2><div class="cta"><button id="say">Savolni eshitish</button>${Rec ? '<button class="primary" id="mic">Gapirishni boshlash</button>' : ''}</div>
+      <p class="mute">${Rec ? "Gapirganingiz matnga aylanadi, kerak bo'lsa tuzating." : "Bu brauzer ovozni matnga aylantira olmaydi. Chrome'da oching yoki javobni yozing."}</p>
+      <textarea rows="7" id="ans" aria-label="Javobingiz" placeholder="Javobingiz">${esc(answers[i])}</textarea></div>
+      <div class="err"></div><div class="cta sp-nav"><button id="prev" ${i ? '' : 'hidden'}>← Oldingi</button><button class="primary" id="next">${i === qs.length - 1 ? 'Topshirish' : 'Keyingi savol'}</button></div>`;
+    $('#ans').oninput = (e) => { answers[i] = e.target.value; save(); };
     $('#say').onclick = () => { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(qs[i].q); u.lang = 'en-GB'; speechSynthesis.speak(u); };
-    $('#mic').onclick = (e) => {
-      if (rec) { stop(); e.target.textContent = '🎙 Davom etish'; return; }
-      if (!Rec) return;
+    if (Rec) $('#mic').onclick = (e) => {
+      if (rec) { stop(); e.target.textContent = 'Davom etish'; return; }
       const base = answers[i], n = i;
       rec = new Rec(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
-      rec.onresult = (ev) => { answers[n] = (base + ' ' + [...ev.results].map((r) => r[0].transcript).join(' ')).trim(); if (n === i) $('#ans').value = answers[n]; };
-      rec.onerror = (ev) => ($('.err').textContent = 'Mikrofon xatosi: ' + ev.error);
-      rec.onend = () => { rec = null; if (n === i && $('#mic')) $('#mic').textContent = '🎙 Davom etish'; };
-      rec.start(); e.target.textContent = "⏹ To'xtatish";
+      rec.onresult = (ev) => { answers[n] = (base + ' ' + [...ev.results].map((r) => r[0].transcript).join(' ')).trim(); if (n === i && $('#ans')) $('#ans').value = answers[n]; save(); };
+      rec.onerror = (ev) => { if ($('.err')) $('.err').textContent = ev.error === 'not-allowed' ? "Mikrofonga ruxsat berilmagan. Brauzer sozlamasidan ruxsat bering yoki javobni yozing." : ev.error === 'no-speech' ? "Ovoz eshitilmadi, qayta urinib ko'ring." : "Mikrofon ishlamadi. Javobni yozib qoldirishingiz mumkin."; };
+      rec.onend = () => { rec = null; if (n === i && $('#mic')) $('#mic').textContent = 'Davom etish'; };
+      rec.start(); e.target.textContent = "To'xtatish";
     };
     $('#prev').onclick = () => { i--; draw(); };
     $('#next').onclick = async (e) => {
       if (i < qs.length - 1) { i++; return draw(); }
-      if (!(await ask('Javoblarni topshirasizmi?'))) return;
+      const blank = answers.filter((x) => !x.trim()).length;
+      if (blank === qs.length) return ($('.err').textContent = 'Hali birorta savolga javob bermadingiz.');
+      if (!(await ask(blank ? `${blank} ta savol javobsiz. Topshirasizmi?` : 'Javoblarni topshirasizmi?', 'Topshirish'))) return;
       stop(); e.target.disabled = true;
-      try { const r = await api(`quizzes/${t.id}/submit`, { answers }); await refreshMe(); location.hash = '#/result/' + r.id; }
+      try { const r = await api(`quizzes/${t.id}/submit`, { answers, seconds: clock.spent() }); store.del(key); clock.clear(); await refreshMe(); location.hash = '#/result/' + r.id; }
       catch (x) { $('.err').textContent = x.message; e.target.disabled = false; }
     };
   };
@@ -706,7 +733,7 @@ async function examPage() {
       <a class="btn primary" href="${p.url}" target="_blank" rel="noopener">${p.name} orqali ro'yxatdan o'tish</a></div>`).join('')}</div>
     <h2 class="sec">Imtihon sanalari</h2>
     <div class="tools"><div class="tabs">${Object.entries(PROVIDERS).map(([k, p]) => `<button data-p="${k}">${p.name}</button>`).join('')}</div>
-      <select id="city">${CITIES.map((c) => `<option ${c === city ? 'selected' : ''}>${c}</option>`).join('')}</select>
+      <select id="city" aria-label="Shahar">${CITIES.map((c) => `<option ${c === city ? 'selected' : ''}>${c}</option>`).join('')}</select>
       <div class="tabs">${[['', 'Hammasi'], ...Object.entries(SLOT_NAME)].map(([k, n]) => `<button data-slot="${k}">${n}</button>`).join('')}</div></div>
     <div class="panel"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><div id="day"></div></div>
     <p class="mute">${updated ? 'Yangilangan: ' + new Date(updated).toLocaleString('uz-UZ') + '. ' : ''}Aniq sana va joylarni ro'yxatdan o'tish sahifasida tekshiring.</p>`;

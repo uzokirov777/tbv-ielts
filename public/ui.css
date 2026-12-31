@@ -483,3 +483,33 @@ body.in-start .site-foot,body.in-start .tabbar{display:none}
 .plans .tarif small{font-weight:400}
 @media(max-width:820px){.plans .tarif .tf-p{justify-self:end}.plans .tarif small{font-size:14px;white-space:nowrap}.plans .tarif,:root[data-theme=dark] .plans .tarif{column-gap:12px;padding:16px}.plans .tarif em{font-size:12.5px;padding:3px 7px;white-space:nowrap}}
 .tf-c{font-style:normal;font-size:14px;font-weight:700;color:var(--green);margin-left:6px;white-space:nowrap}
+
+/* ===== Tekshiruvdan keyingi tuzatishlar ===== */
+.recent,.flinks{grid-template-columns:repeat(2,minmax(0,1fr))}.rc,.rc>span:first-child{min-width:0}.rc b,.recent b{white-space:normal;overflow-wrap:anywhere}.rc .badge{flex:none}
+@media(max-width:900px){.recent,.flinks{grid-template-columns:minmax(0,1fr)}}
+.pstreak{flex-wrap:wrap}.pstreak .ptime{margin-left:0}
+.bandpick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}.bandpick span{padding:8px 0;text-align:center}
+@media(min-width:821px) and (max-width:1180px){.dash2{grid-template-columns:1fr}.dash2 .panel+.panel{border-left:0;border-top:1px solid var(--line);padding:22px 0}}
+.who{min-height:36px}.account .link{min-height:36px;display:inline-flex;align-items:center}
+@media(min-width:821px){aside .account{flex-wrap:nowrap;gap:6px}aside .who b{max-width:104px}}
+/* tungi rejimda o'qilishi */
+:root[data-theme=dark] :is(.ty-modes,.ty-size,.mswitch) button.on{color:#20142f}
+:root[data-theme=dark] :is(.mk .bad,.mk-ans .bad,.err){color:var(--red)}:root[data-theme=dark] .mk .good{color:var(--green)}:root[data-theme=dark] .badge.bad{color:var(--red)}.plock small{color:var(--mute)}
+.tb em{color:var(--mute)}
+/* yozma va og'zaki javob sahifasi */
+.rt-h{margin:18px 0 8px}.rt-st{font-size:17px;color:var(--mute);max-width:60ch;margin:0 0 20px}
+.rt-l{margin-top:36px}.rt-l section,.rt-w{border-top:1px solid var(--line);padding:22px 0}.rt-l h2{font-size:18px;margin:0 0 6px}.rt-l p,.rt-w p{margin:0;font-size:17px;line-height:1.65;max-width:72ch}
+.rt-w{margin-top:28px}.rt-w+.rt-w{margin-top:0}.rt-w h2{display:flex;align-items:baseline;gap:14px;margin:0 0 8px}.rt-w h2 small{font-size:15px;font-weight:500;color:var(--mute)}.rt-w h2 .low{color:var(--red)}.rt-w details{margin:0 0 14px}.rt-w summary{color:var(--accent);font-weight:500;cursor:pointer}.rt-w details p{margin-top:10px}
+/* speaking */
+.sp-nav{justify-content:space-between;margin:18px 0}.sp-nav #next{margin-left:auto}
+/* admin: telefonda statistika va bo'limlar bir qatordan */
+.stats b{font-size:24px}.stats div{padding:14px 18px}
+@media(max-width:820px){
+  .stats{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:0 16px}.stats div,:root[data-theme=dark] .stats div{flex:none;border:0;padding:0;background:none}.stats b{font-size:21px}.stats span{font-size:13px;display:block;white-space:nowrap;overflow:visible}
+  .stats+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 20px;padding:0 16px}.stats+.tabs>*{flex:none}
+}
+.ptime,.panel a.ptime,.panel .link,.reco-b a:not(.btn){min-height:32px;display:inline-flex;align-items:center}
+.ustats{color:var(--mute)}.ustats b{color:var(--text)}
+@media(min-width:821px){body:not(.guest) aside .account{flex-wrap:wrap;gap:0 8px}body:not(.guest) aside .who{flex:1 0 100%;min-height:26px}aside .who b{max-width:130px}body:not(.guest) aside .account .link{min-height:24px;padding:0}aside .account .admin-m{display:none}}
+@media(max-width:520px){.account:has(.admin-m) .badge{display:none}}
+#app>div>.empty:first-child{border-top:0;padding-top:8px}

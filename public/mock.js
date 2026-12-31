@@ -61,7 +61,7 @@ async function resumeBlock() {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       const pre = `quiz:${me.username}:`, m = k && k.startsWith(pre) && /^\d+$/.test(k.slice(pre.length)) ? [0, k.slice(pre.length)] : null;
-      if (m) items.push({ kind: 'quiz', id: +m[1] });
+      if (m && Object.values(store.get(k) || {}).some(Boolean)) items.push({ kind: 'quiz', id: +m[1] });
     }
   } catch {}
   const [quizzes, mocks] = await Promise.all([items.length ? api('quizzes').catch(() => []) : [], api('mocks').catch(() => ({ runs: [] }))]);
@@ -89,7 +89,7 @@ async function mistakesPage(mode) {
       ${items.map((x) => `<div class="panel mk"><div class="mk-meta mute">${((k) => (k && !x.title.includes(k) ? k + ', ' : ''))({ reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill])}${esc(x.title)}, ${x.n}-savol</div>
         <p class="mk-q" lang="en">${esc(x.q)}</p>
         <div class="mk-ans"><span class="bad">${x.given ? `Sizning javobingiz: <b>${esc(x.given)}</b>` : 'Javob berilmagan'}</span></div>
-        <details><summary>To'g'ri javobni ko'rish</summary><p class="good">${ic('check', 14)} <b>${esc(x.answer)}</b></p>${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</details></div>`).join('')}`
+        <details><summary>To'g'ri javobni ko'rish</summary><p class="good">${ic('check', 14)} <b>${esc(fullAns(x.answer, x.options))}</b></p>${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</details></div>`).join('')}`
       : empty('check', "Xatolar daftari bo'sh", "Reading yoki Listening test ishlang, xato qilgan savollaringiz shu yerga tushadi.", go('reading'))}`;
     $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; store.set('mfilter', filter); draw(); }));
   };
@@ -141,7 +141,7 @@ async function mistakesPractice(all) {
         const r = await api('mistakes/check', { quiz: x.quiz, idx: x.idx, answer: ans });
         if (r.ok) fixedN++;
         $('#fb').innerHTML = `<div class="fb ${r.ok ? 'ok' : 'no'}">${ic(r.ok ? 'check' : 'x', 18)}<div><b>${r.ok ? "To'g'ri! Daftardan o'chirildi." : "Yana xato."}</b>
-          ${r.ok ? '' : `<div>To'g'ri javob: <b>${esc(r.answer)}</b></div>`}${r.explain ? `<div class="mute">${esc(r.explain)}</div>` : ''}</div></div>`;
+          ${r.ok ? '' : `<div>To'g'ri javob: <b>${esc(fullAns(r.answer, x.options))}</b></div>`}${r.explain ? `<div class="mute">${esc(r.explain)}</div>` : ''}</div></div>`;
         form.querySelectorAll('input').forEach((el) => (el.disabled = true));
         $('#chk').hidden = true;
         $('#skip').textContent = i === list.length - 1 ? 'Yakunlash' : 'Keyingi →';
@@ -337,7 +337,7 @@ async function dashboard() {
 
   // Yangi qo'shilganlar
   const link = (r) => r.locked ? '#/practice/premium' : r.kind === 'quiz' ? '#/quiz/' + r.id : r.kind === 'test' ? '#/test/' + r.id : '#/practice/' + tabOfSection(r.section);
-  const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}"><span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
+  const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}"><span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || { speaking: 'Speaking', tkt: 'TKT' }[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
       ${r.locked ? `<span class="badge gold">Premium</span>` : ''}</a>`).join('')}</div>` : '';
 
   box.innerHTML = `${recCard(p)}<div class="dash2">${plan}${goal}</div>`; bindRec(p);
