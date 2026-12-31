@@ -719,3 +719,29 @@ body.in-html main{padding:0!important;max-width:none}body.in-html .site-foot,bod
 .rs-pts{display:inline-flex;align-items:center;gap:7px;margin:2px 0 12px;padding:5px 14px;border-radius:20px;background:#fdc741;color:#20142f;font-weight:600;text-decoration:none}
 @media(max-width:760px){.lb-me{grid-template-columns:1fr;gap:18px;padding:18px}.lb-how ul{grid-template-columns:1fr}.pod{gap:6px}.lb-av.big{width:54px;height:54px;font-size:18px}.p1 .lb-av.big{width:66px;height:66px;font-size:21px}.pd-nm{font-size:14.5px}.pd-w small{font-size:12.5px}.pd-pt b{font-size:21px}.lbr{grid-template-columns:22px 34px minmax(0,1fr) auto;gap:10px;padding:11px 4px}.lbr .lb-av{width:34px;height:34px}.lb-t{display:none}}
 .pd-s{transform-origin:bottom;animation:mkup .6s cubic-bezier(.2,.8,.2,1) both}.p1 .pd-s{animation-delay:.12s}.lb-bar i{animation:lbgrow .8s cubic-bezier(.2,.8,.2,1) both}@keyframes lbgrow{from{width:0}}@media(prefers-reduced-motion:reduce){.pd-s,.lb-bar i{animation:none}}
+
+/* ===== IELTS ro'yxat: tanlangan narsa chiziladi va ajralib turadi ===== */
+.rg{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:36px;align-items:start}.rg h2{margin:26px 0 12px;font-size:19px}.rg-l>h2:first-child{margin-top:0}
+.rg button{margin:0}.rg-p,.rg-c,.rg-s{display:grid;gap:12px}.rg-p{grid-template-columns:1fr 1fr}.rg-c{grid-template-columns:repeat(6,1fr)}.rg-s{grid-template-columns:repeat(4,1fr)}
+:is(.rg-p,.rg-c,.rg-s) button{position:relative;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);transition:transform .22s var(--ez),background-color .22s,border-color .22s,color .22s,box-shadow .22s,opacity .22s}
+:is(.rg-p,.rg-c,.rg-s) button:active{transform:scale(.95)}
+@media(hover:hover){:is(.rg-p,.rg-c,.rg-s) button:not(.on):hover{border-color:var(--accent);transform:translateY(-3px)}}
+.rg-p button{display:grid;place-items:center;height:104px;background:#fff}.rg-p img{height:46px;width:auto;opacity:.5;filter:grayscale(1);transition:opacity .25s,filter .25s,transform .35s var(--ez)}.rg-p .on img,.rg-p button:hover img{opacity:1;filter:none}.rg-p .on img{transform:scale(1.1)}.rg-p .on{border-color:#552583;box-shadow:0 0 0 3px #fdc741}
+.rg-ok{position:absolute;top:-11px;right:-11px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#552583;color:#fff;transform:scale(0);transition:transform .35s cubic-bezier(.3,1.7,.5,1)}.rg-ok .ic{margin:0}.on .rg-ok{transform:none}.rg-ok path{stroke-dasharray:24;stroke-dashoffset:24}.on .rg-ok path{stroke-dashoffset:0;transition:stroke-dashoffset .3s .18s}
+.rg-c button{display:grid;justify-items:center;gap:6px;padding:14px 4px 11px;font-size:14.5px;font-weight:500}.rg-c .art{color:var(--accent);transition:color .22s}.rg-c .no{opacity:.45}
+.rg-s button{display:flex;align-items:center;justify-content:center;gap:9px;padding:13px 8px;font-size:15px;font-weight:500}.rg-s .art{flex:none;color:var(--accent)}
+:is(.rg-c,.rg-s) button.on,:root[data-theme=dark] :is(.rg-c,.rg-s) button.on{background:#3d1a68;border-color:#3d1a68;color:#fff;box-shadow:0 10px 22px -12px #3d1a68;opacity:1}:is(.rg-c,.rg-s) .on .art{color:#fdc741}.rg-c .on{transform:translateY(-4px)}
+.on .art path{stroke-dasharray:1;animation:artdraw .55s var(--ez) both;animation-delay:calc(var(--i)*90ms)}@keyframes artdraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.rg-k{margin:0;box-shadow:none}.rg-k.empty .cals{opacity:.45}.rg-k #none:empty{display:none}.rg-k button.d.on{transition:transform .16s,background-color .16s}.rg-k button.d.on:hover{transform:scale(1.08)}.rg-k button.d.pick,.rg-k button.d.pick:hover{display:block;text-align:center;background:#fdc741;border-color:#fdc741;color:#20142f;animation:dpop .38s cubic-bezier(.3,1.7,.5,1)}@keyframes dpop{from{transform:scale(.7)}}
+/* varaqa */
+section.tk{position:sticky;top:24px;filter:drop-shadow(0 14px 26px #3d1a6826)}.tk-t,.tk-b{background:#fff;color:#20142f;border-radius:18px}.tk-t{padding:20px 22px 18px;display:grid;gap:10px;justify-items:start}.tk-t img{height:38px}.tk small{color:#65597a;font-size:13.5px}
+.tk-b{display:grid;gap:14px;padding:20px 22px 22px;background:#3d1a68;color:#fff;position:relative}.tk-b::before{content:"";position:absolute;left:18px;right:18px;top:0;border-top:2.500px dotted #ffffff70}.tk-b small{display:block;color:#d9cbe9}.tk-b b{display:block;font-size:20px;line-height:1.3;letter-spacing:-.01em}.tk-b b i{font-style:normal;font-weight:400;font-size:16px;color:#b9a5d3}.tk-b b.new{animation:tkin .4s var(--ez)}@keyframes tkin{from{opacity:0;transform:translateY(9px)}}
+.tk .btn.primary,.tk .btn.primary:hover,:root[data-theme=dark] .tk .btn.primary{margin-top:4px;justify-content:center;background:#fdc741;border-color:#fdc741;color:#20142f}.tk.full .btn{animation:dpop .45s cubic-bezier(.3,1.7,.5,1)}
+@media(max-width:1080px){.rg{grid-template-columns:minmax(0,1fr)}section.tk{position:static}.rg-c{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:760px){.rg{gap:22px}.rg-c{grid-template-columns:repeat(3,1fr);gap:9px}.rg-s{grid-template-columns:1fr 1fr;gap:9px}.rg-p button{height:84px}.rg-p img{height:36px}.rg-k{padding:14px 12px}}
+/* menyu va bo'limlar: tanlanganda belgi jonlanadi */
+aside nav a.on .ic,.tabbar a.on .ic{animation:icpop .45s cubic-bezier(.3,1.7,.5,1)}@keyframes icpop{0%{transform:scale(.6) rotate(-14deg)}}
+.ptabs a.on,.tabs button.on{animation:tabpop .3s var(--ez)}@keyframes tabpop{from{transform:scale(.93)}}
+@media(hover:hover){a:hover>.ib .ic,button:hover>.ib .ic,.card:hover .ib .ic{animation:icwag .5s var(--ez)}}@keyframes icwag{30%{transform:rotate(-13deg) scale(1.14)}65%{transform:rotate(9deg) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.on .art path,.rg-k button.d.pick,.tk-b b.new,.tk.full .btn,aside nav a.on .ic,.tabbar a.on .ic,.ptabs a.on,.tabs button.on,.ib .ic{animation:none!important}}
+.rg-k .row b{font-size:15.5px;text-align:center}.tk-b .btn{display:flex}

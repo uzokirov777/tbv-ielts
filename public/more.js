@@ -774,22 +774,48 @@ const SLOT_NAME = { morning: 'Ertalab', afternoon: 'Kunduzi', evening: 'Kechquru
 const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+const CITY_UZ = { Tashkent: 'Toshkent', Samarkand: 'Samarqand', Namangan: 'Namangan', Fergana: "Farg'ona", Urgench: 'Urganch', Andijan: 'Andijon', Bukhara: 'Buxoro', Jizzakh: 'Jizzax', Navoi: 'Navoiy', Termez: 'Termiz', Nukus: 'Nukus', Karshi: 'Qarshi' };
+// shahar belgilari (48x48): teleminora, Registon, Minorai Kalon, Kalta Minor, Fayoztepa, o'tov, eski ko'prik ...
+const CITY_ART = {
+  Tashkent: ['M24 4v14', 'M21 18h6l1.5 5h-9z', 'M22 23v20M26 23v20', 'M22 29 13 43M26 29l9 14', 'M8 43h32'],
+  Samarkand: ['M14 43V15h20v28', 'M18.5 43V29c0-4 2.500-6.500 5.500-8.500 3 2 5.500 4.500 5.500 8.500v14', 'M6 43V15h4v28M38 43V15h4v28', 'M5 15h6M37 15h6', 'M3 43h42'],
+  Bukhara: ['M19.500 43 21 15h6l1.500 28', 'M19 15h10M20 15V9h8v6', 'M20 9c1-4 7-4 8 0M24 6V3', 'M20.800 23h6.400M20.400 31h7.200', 'M19.500 35H7v8M28.500 35H41v8', 'M4 43h40'],
+  Urgench: ['M13 43l3-27h16l3 27', 'M15 16h18', 'M15.200 23h17.600M14.500 30h19M13.700 37h20.600', 'M6 43h36'],
+  Termez: ['M8 43v-6h32v6', 'M12 37v-6h24v6', 'M15 31c0-8 4-12 9-12s9 4 9 12', 'M24 19v-5M24 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6', 'M5 43h38'],
+  Nukus: ['M10 43V29h28v14', 'M8 29c4-8 10-12 16-12s12 4 16 12z', 'M19 17c1-4 9-4 10 0M14 23.500h20', 'M20.500 43V33h7v10', 'M5 43h38'],
+  Karshi: ['M4 19h40v6H4z', 'M7 43V35a5.500 5.500 0 0 1 11 0v8', 'M18.500 43V35a5.500 5.500 0 0 1 11 0v8', 'M30 43V35a5.500 5.500 0 0 1 11 0v8', 'M4 43h40'],
+  Namangan: ['M24 13a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9', 'M20 14c-3-7 11-7 8 0M28 14c7-3 7 10 0 7M28 21c3 7-11 7-8 0M20 21c-7 3-7-10 0-7', 'M24 26v17', 'M24 38c-6 0-9-3-9-7 6 0 9 3 9 7M24 41c5 0 8-2 8-6-5 0-8 2-8 6'],
+  Andijan: ['M6 34v-7l7-3 5-8h13l6 8 5 3v7h-4M10 34H6M18 34h12', 'M13 24h24M24 16v8', 'M14 30a4 4 0 1 0 0 8 4 4 0 0 0 0-8', 'M34 30a4 4 0 1 0 0 8 4 4 0 0 0 0-8'],
+  Fergana: ['M3 41 17 17l8 13 5-7 15 18z', 'M12.500 25l4.500 3 4-4', 'M35 7a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9'],
+  Jizzakh: ['M4 43 12 14l5 6 4 23z', 'M27 43l4-26 5-5 8 31z', 'M24 43v-5M24 33v-5M24 23v-4'],
+  Navoi: ['M24 14c-4-4-11-4-18-3v26c7-1 14-1 18 3 4-4 11-4 18-3V11c-7-1-14-1-18 3z', 'M24 14v26', 'M12 19c3-.3 5 0 7 1M12 26c3-.3 5 0 7 1M36 19c-3-.3-5 0-7 1M36 26c-3-.3-5 0-7 1'],
+};
+const SLOT_ART = { '': ['M12 5v14M5 12h14'], morning: ['M3 19h18', 'M7 19a5 5 0 0 1 10 0', 'M12 10V6M5.500 12.500 4 11M18.500 12.500 20 11'], afternoon: ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', 'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M19 5l-1.400 1.400M6.400 17.600 5 19'], evening: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9'] };
+SLOT_ART[''] = ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 'M12 7v5l3 2'];
+const art = (ps, box, s) => `<svg class="art" width="${s}" height="${s}" viewBox="0 0 ${box} ${box}" fill="none" stroke="currentColor" stroke-width="${box === 48 ? 2.4 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ps.map((d, i) => `<path pathLength="1" style="--i:${i}" d="${d}"/>`).join('')}</svg>`;
+
 async function examPage() {
   const { dates, updated } = await api('dates');
   let prov = 'idp', city = store.get('exam:city') || 'Tashkent', slot = '', shift = 0, picked = '';
-  app.innerHTML = `${pHero('idp', "IELTS'ga ro'yxatdan o'tish", "IDP yoki British Council: o'zingizga qulayini tanlang")}
-    <div class="reg">${Object.entries(PROVIDERS).map(([k, p]) => `<div class="panel regcard"><img class="orglogo" src="${LOGO[k]}" alt="${p.name}">
-      <p class="mute">${k === 'idp' ? 'IDP\'ning rasmiy sahifasida sana va markazni tanlaysiz.' : 'British Council sahifasida sana va markazni tanlaysiz.'}</p>
-      <a class="btn primary" href="${p.url}" target="_blank" rel="noopener">${p.name} orqali ro'yxatdan o'tish</a></div>`).join('')}</div>
-    <h2 class="sec">Imtihon sanalari</h2>
-    <div class="tools"><div class="tabs">${Object.entries(PROVIDERS).map(([k, p]) => `<button data-p="${k}">${p.name}</button>`).join('')}</div>
-      <select id="city" aria-label="Shahar">${CITIES.map((c) => `<option ${c === city ? 'selected' : ''}>${c}</option>`).join('')}</select>
-      <div class="tabs">${[['', 'Hammasi'], ...Object.entries(SLOT_NAME)].map(([k, n]) => `<button data-slot="${k}">${n}</button>`).join('')}</div></div>
-    <div class="panel"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><div id="day"></div></div>
-    <p class="mute">${updated ? 'Yangilangan: ' + new Date(updated).toLocaleString('uz-UZ') + '. ' : ''}Joy bor-yo'qligini ro'yxatdan o'tish sahifasida ko'rib oling.</p>`;
+  app.innerHTML = `${pHero('idp', "IELTS'ga ro'yxatdan o'tish", "Tashkilot, shahar va kunni tanlang, qolganini rasmiy sahifada to'ldirasiz")}
+    <div class="rg"><div class="rg-l">
+      <h2>Tashkilot</h2>
+      <div class="rg-p">${Object.entries(PROVIDERS).map(([k, p]) => `<button type="button" data-p="${k}"><img src="${LOGO[k]}" alt="${p.name}"><span class="rg-ok">${ic('check', 15)}</span></button>`).join('')}</div>
+      <h2>Shahar</h2>
+      <div class="rg-c">${CITIES.map((c) => `<button type="button" data-city="${c}">${art(CITY_ART[c], 48, 44)}<span>${CITY_UZ[c]}</span></button>`).join('')}</div>
+      <h2>Vaqt</h2>
+      <div class="rg-s">${[['', 'Farqi yo\'q'], ...Object.entries(SLOT_NAME)].map(([k, n]) => `<button type="button" data-slot="${k}">${art(SLOT_ART[k], 24, 24)}<span>${n}</span></button>`).join('')}</div>
+      <h2>Kun</h2>
+      <div class="panel rg-k"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><p class="mute" id="none"></p></div>
+      <p class="mute small">${updated ? 'Sanalar yangilangan: ' + new Date(updated).toLocaleDateString('ru-RU') + '. ' : ''}Joy bor-yo'qligini ro'yxatdan o'tish sahifasida ko'rib oling.</p>
+    </div><section class="tk" id="day" aria-live="polite"></section></div>`;
+  const set = (box, h) => { if (box && box.innerHTML !== h) { box.innerHTML = h; box.classList.remove('new'); void box.offsetWidth; box.classList.add('new'); } };
+  $('#day').innerHTML = `<div class="tk-t"><img id="tkl" alt=""><small>Imtihon varaqangiz</small></div><div class="tk-b"><div><small>Shahar</small><b id="tkc"></b></div><div><small>Kun</small><b id="tkd"></b></div><div><small>Vaqt</small><b id="tks"></b></div><a class="btn primary" id="tkgo" target="_blank" rel="noopener"></a></div>`;
   const draw = () => {
-    $$('[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === prov));
-    $$('[data-slot]').forEach((b) => b.classList.toggle('on', b.dataset.slot === slot));
+    const mark = (sel, k, v) => $$(sel).forEach((b) => { b.classList.toggle('on', b.dataset[k] === v); b.setAttribute('aria-pressed', b.dataset[k] === v); });
+    mark('[data-p]', 'p', prov); mark('[data-slot]', 'slot', slot); mark('[data-city]', 'city', city);
+    const has = new Set(dates.filter((d) => d.provider === prov && d.day >= ymd(new Date())).map((d) => d.city));
+    $$('[data-city]').forEach((b) => b.classList.toggle('no', has.size > 0 && !has.has(b.dataset.city)));
     const open = {};
     dates.filter((d) => d.provider === prov && d.city === city).forEach((d) => {
       const s = d.slots.split(',').filter((x) => !slot || x === slot);
@@ -809,14 +835,17 @@ async function examPage() {
       return `<div class="cal"><b>${MONTHS[m.getMonth()]} ${m.getFullYear()}</b><div class="wk">${['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((d) => `<span>${d}</span>`).join('')}${cells.join('')}</div></div>`;
     }).join('');
     $$('[data-day]').forEach((b) => (b.onclick = () => { picked = b.dataset.day; draw(); }));
-    const p = PROVIDERS[prov];
-    $('#day').innerHTML = picked && open[picked]
-      ? `<div class="pickinfo"><b>${+picked.slice(8)} ${MONTHS[+picked.slice(5, 7) - 1]}, ${esc(city)}</b>, ${open[picked].map((x) => SLOT_NAME[x]).join(', ')}<a class="btn primary" href="${p.url}" target="_blank" rel="noopener">Ro'yxatdan o'tish</a></div>`
-      : `<p class="mute">${Object.keys(open).length ? "Rangli kunlardan birini tanlang." : "Bu shaharda hozircha sana yo'q."}</p>`;
+    const p = PROVIDERS[prov], good = picked && open[picked], n = Object.keys(open).length;
+    $('#none').innerHTML = n ? (good ? '' : 'Rangli kunlardan birini tanlang.') : has.size ? `${CITY_UZ[city]}da hozircha sana yo'q. Boshqa shaharni ko'ring.` : `${p.name} sanalarini uning o'z sahifasida ko'rasiz.`;
+    $('.rg-k').classList.toggle('empty', !n);
+    if ($('#tkl').getAttribute('src') !== LOGO[prov]) $('#tkl').src = LOGO[prov];
+    set($('#tkc'), CITY_UZ[city]); set($('#tkd'), good ? `${+picked.slice(8)}-${MONTHS[+picked.slice(5, 7) - 1].toLowerCase()}` : '<i>tanlanmagan</i>');
+    set($('#tks'), slot ? SLOT_NAME[slot] : good ? open[picked].map((x) => SLOT_NAME[x]).join(', ') : '<i>farqi yo\'q</i>');
+    $('#tkgo').href = p.url; $('#tkgo').textContent = "Ro'yxatdan o'tish"; $('.tk').classList.toggle('full', !!good);
   };
   $$('[data-p]').forEach((b) => (b.onclick = () => { prov = b.dataset.p; picked = ''; draw(); }));
   $$('[data-slot]').forEach((b) => (b.onclick = () => { slot = b.dataset.slot; picked = ''; draw(); }));
-  $('#city').onchange = (e) => { city = e.target.value; store.set('exam:city', city); picked = ''; draw(); };
+  $$('[data-city]').forEach((b) => (b.onclick = () => { city = b.dataset.city; store.set('exam:city', city); picked = ''; draw(); }));
   $('#prev').onclick = () => { shift = Math.max(0, shift - 1); draw(); };
   $('#next').onclick = () => { shift = Math.min(10, shift + 1); draw(); };
   draw();
