@@ -114,7 +114,7 @@ async function practice() {
   ${practiceTabs('writing')}
   ${pHero('writing', 'Writing', "IELTS uslubidagi mashq savollari. Vaqtni ham, so'zlarni ham sayt sanab boradi")}
   <p class="tylink"><a href="#/typing">Typing trener</a> Klaviaturada tez yozishni o'rganing, imtihonda vaqtingiz tejaladi.</p>
-  <div class="pfilters${tests.length < 6 ? ' few1' : ''}"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
+  <div class="pfilters${tests.length < 6 ? ' few1' : ''}" ${tests.length ? '' : 'hidden'}><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
     <span class="grow"></span><span class="mute" id="count"></span></div>
   <div class="tlist wlist" id="grid"></div><div id="mat"></div>`;
@@ -136,7 +136,7 @@ async function practice() {
       return testRow({ icon: 'writing', cls: 'sk-writing', title: t.title, sub: `${show1 && show2 ? 'Full test' : show1 ? 'Task 1' : 'Task 2'}${types ? ', ' + types : ''}`, cols: [`${n} ta task`, `${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa`], res: '', premium: t.premium, lock,
         href: !me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`, act: me && t.locked ? 'Ochish' : 'Boshlash' })
         .replace('<a class="btn go"', `<div class="tr-q">${show1 ? `<p lang="en">${esc(t.task1)}</p>` : ''}${show2 ? `<p lang="en">${esc(t.task2)}</p>` : ''}</div><a class="btn go"`);
-    }).join('') || empty('writing', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
+    }).join('') || (!tests.length ? empty('writing', 'Tez orada', "Writing savollari tayyorlanyapti. Hozircha Typing trenerda tez yozishni mashq qiling.", go('typing')) : empty('writing', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring."));
   };
   $('#q').oninput = (e) => { filters.q = e.target.value; draw(); };
   $$('[data-part]').forEach((b) => (b.onclick = () => { filters.part = +b.dataset.part; draw(); }));

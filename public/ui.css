@@ -687,3 +687,4 @@ body.in-html main{padding:0!important;max-width:none}body.in-html .site-foot,bod
 .auth .err:empty{display:none}
 @media(min-width:821px){.hx-top{padding:5px 14px}.hx-top .btn,.hx-top button{padding:5px 12px;font-size:14px}.hx-top b{font-size:14px}}
 .fulln{margin:0 0 14px}.fulln a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:821px) and (max-width:960px){body.guest aside,:root[data-theme=dark] body.guest aside{gap:12px!important}body.guest aside .logo span{display:none}body.guest aside nav a{padding:8px 9px}body.guest:not(.in-exam) .trk{width:128px}}

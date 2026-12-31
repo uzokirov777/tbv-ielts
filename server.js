@@ -230,6 +230,8 @@ if (!q('SELECT 1 FROM tests LIMIT 1').get()) {
 
 // boshlang'ich testlar: nomi bo'yicha bir marta qo'shiladi
 {
+  q("UPDATE attempts SET snapshot=json_set(snapshot,'$.title','Renewable Energy') WHERE json_extract(snapshot,'$.title')='Reading Passage 2: Renewable Energy'").run();
+  q("UPDATE quizzes SET title='Renewable Energy' WHERE title='Reading Passage 2: Renewable Energy'").run();
   const f = path.join(__dirname, 'seed-quizzes.json');
   if (fs.existsSync(f)) for (const t of JSON.parse(fs.readFileSync(f, 'utf8'))) {
     if (q('SELECT 1 FROM quizzes WHERE title=?').get(t.title)) continue;
@@ -696,7 +698,42 @@ function autoMocks() {
   }
   q("INSERT OR REPLACE INTO settings(key,value) VALUES('auto_mocks',?)").run(JSON.stringify(used));
 }
-try { splitReading(); autoMocks(); } catch (e) { console.error('Passage:', e.message); }
+// Bir testning takrori (javoblari bir xil) yashiriladi, birinchisi qoladi. `dup` belgisi: o'sha fayl qayta tanlansa, "avval yuklangan" hisoblanadi
+function hideDupes() {
+  const seen = [], sig = (d) => d.parts.flatMap((p) => p.items.map((x) => String(x.answers?.[0] ?? '').toLowerCase().replace(/[^\p{L}\d]/gu, '')));
+  for (const t of q("SELECT id, skill, data FROM quizzes WHERE hidden=0 AND json_extract(data,'$.html') IS NOT NULL AND json_extract(data,'$.of') IS NULL ORDER BY id").all()) {
+    const d = JSON.parse(t.data), a = sig(d); if (d.parts.length < 3) continue;
+    if (seen.some((s) => s.skill === t.skill && s.a.length === a.length && a.filter((x, i) => x === s.a[i]).length >= a.length * 0.85)) q('UPDATE quizzes SET hidden=1, data=? WHERE id=?').run(JSON.stringify({ ...d, dup: 1 }), t.id);
+    else seen.push({ skill: t.skill, a });
+  }
+  // yashirilgan testli avtomatik mocklar olib tashlanadi, qolganlari ketma-ket raqamlanadi
+  const st = q("SELECT value FROM settings WHERE key='auto_mocks'").get(); if (!st) return;
+  const used = JSON.parse(st.value), gone = (id) => q('SELECT hidden FROM quizzes WHERE id=?').get(id)?.hidden !== 0, keep = used.filter(([l, r]) => !gone(l) && !gone(r)); let n = 0;
+  if (keep.length === used.length) return;
+  for (const [l, r] of used) {
+    const m = q('SELECT id, title FROM mocks WHERE listening_id=? AND reading_id=? AND writing_id IS NULL').get(l, r);
+    if (gone(l) || gone(r)) { if (m) q('DELETE FROM mocks WHERE id=?').run(m.id); } else { n++; if (m && /^Mock exam \d+$/.test(m.title)) q('UPDATE mocks SET title=? WHERE id=?').run('Mock exam ' + n, m.id); }
+  }
+  q("UPDATE settings SET value=? WHERE key='auto_mocks'").run(JSON.stringify(keep));
+}
+// bir martalik tuzatishlar (qayta ishga tushsa ham zarari yo'q)
+function repair() {
+  for (const t of q("SELECT id, data FROM quizzes WHERE data LIKE '%\"options\":[\"on\"]%'").all()) { // variant matnlari HTML faylning o'zidan o'qiladi
+    const d = JSON.parse(t.data), h = fs.readFileSync(path.join(FILES, d.html), 'utf8');
+    for (const x of d.parts.flatMap((p) => p.items)) if (x.options?.length === 1 && x.options[0] === 'on') {
+      const o = [...h.matchAll(new RegExp(`<input(?=[^>]*type="radio")(?=[^>]*name="q${x.n}")[^>]*>\\s*([^<]+)`, 'g'))].map((m) => m[1].trim().replace(/^([A-Z])[.)]\s*/, '$1) ')).filter(Boolean); if (o.length > 1) x.options = o;
+    }
+    q('UPDATE quizzes SET data=? WHERE id=?').run(JSON.stringify(d), t.id);
+  }
+  for (const t of q("SELECT id, data FROM quizzes WHERE data LIKE '%\"title\":\"Passage 2: Question 26\"%'").all()) q('UPDATE quizzes SET data=? WHERE id=?').run(t.data.replace('Passage 2: Question 26', 'Passage 2: Honeybees, Flowers and the Economics of Pollination'), t.id);
+  if (!getSetting('price_fix')) { // 6 oylik (99 000) ikkita 3 oylikdan (98 000) qimmat edi, kelishilgan narx 89 000
+    let ps = null; try { ps = JSON.parse(getSetting('plans')); } catch {}
+    if (Array.isArray(ps) && ps.some((x) => x.d === 180 && x.p === 99000)) q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('plans', JSON.stringify(ps.map((x) => (x.d === 180 && x.p === 99000 ? { ...x, p: 89000 } : x))));
+    q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('price_fix', '1');
+  }
+  q("UPDATE tests SET hidden=1 WHERE title LIKE 'Namuna test (o_chirib tashlang)'").run();
+}
+try { repair(); splitReading(); hideDupes(); autoMocks(); } catch (e) { console.error('Passage:', e.message); }
 const importTokens = kvStore('import', 15 * 60000);
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
@@ -1419,17 +1456,17 @@ async function api(req, res, url) {
       const parts = (Array.isArray(b.parts) ? b.parts : []).slice(0, 6).map((p) => ({ title: str(p.title, 140) || 'Part', text: '', items: (Array.isArray(p.items) ? p.items : []).slice(0, 60).map((i) => ({ n: Number(i.n) || 0, q: str(i.q, 400), type: str(i.type, 40) || 'Other',
         options: (Array.isArray(i.options) ? i.options : []).slice(0, 14).map((o) => str(o, 300)).filter(Boolean), answers: (Array.isArray(i.answers) ? i.answers : []).slice(0, 12).map((o) => str(o, 200)).filter(Boolean), explain: str(i.explain, 600) || undefined })) })).filter((p) => p.items.length);
       if (!parts.length) fail(400, 'Birorta savol topilmadi');
-      const old = q("SELECT id FROM quizzes WHERE hidden=0 AND json_extract(data,'$.src')=?").get(src); if (src && old) fail(409, 'Bu fayl avval yuklangan');
+      const old = q("SELECT id FROM quizzes WHERE (hidden=0 OR json_extract(data,'$.dup')=1) AND json_extract(data,'$.src')=?").get(src); if (src && old) fail(409, 'Bu fayl avval yuklangan');
       const data = { html: b.file, src, start: parts[0].items[0].n || 1, parts };
       const r = q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, 0, Date.now());
       if (b.skill === 'reading') splitReading();
-      autoMocks();
+      hideDupes(); autoMocks();
       statsCache = null;
       return send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
     }
     case 'GET /api/admin/quizzes/src':
       admin();
-      return send(res, 200, q("SELECT id, title, json_extract(data,'$.src') src FROM quizzes WHERE hidden=0 AND json_extract(data,'$.src') IS NOT NULL").all());
+      return send(res, 200, q("SELECT id, title, json_extract(data,'$.src') src FROM quizzes WHERE (hidden=0 OR json_extract(data,'$.dup')=1) AND json_extract(data,'$.src') IS NOT NULL").all());
     case 'POST /api/admin/quizzes/:id/rename': {
       admin(); const b = await readJson(req);
       if (!str(b.title, 120)) fail(400, 'Nomini yozing');

@@ -66,7 +66,7 @@
   }
   const optsOf = (own) => own.flatMap((e) => {
     if (e.tagName === 'SELECT') return [...e.options].filter((o) => o.value).map((o) => ({ v: o.value, text: clean(o.textContent) }));
-    if (e.type === 'radio' || e.type === 'checkbox') { const l = e.closest('label') || document.querySelector(`label[for="${CSS.escape(e.id || '-')}"]`) || e.parentElement; return [{ v: e.value, text: words(l) }]; }
+    if (e.type === 'radio' || e.type === 'checkbox') { const l = e.closest('label') || document.querySelector(`label[for="${CSS.escape(e.id || '-')}"]`) || e.parentElement; const t = words(l) || clean(e.nextSibling?.textContent); return [{ v: e.value === 'on' ? clean(e.nextSibling?.textContent || t).charAt(0) : e.value, text: t }]; }
     return e.dataset?.value ? [{ v: e.dataset.value, text: words(e) }] : [];
   });
   const typeOf = (own, opts, multi) => { const v = opts.map((o) => o.v.toUpperCase()); if (v.includes('NOT GIVEN')) return v.includes('YES') ? 'Yes/No/Not Given' : 'True/False/Not Given'; if (multi) return 'Multiple choice'; if (own[0]?.tagName === 'SELECT' || own[0]?.classList?.contains('slot')) return 'Matching'; return opts.length ? 'Multiple choice' : 'Note completion'; };
@@ -154,7 +154,7 @@
 
   // ---- oddiy test
   const inputs = () => $$('input,select,textarea').filter((e) => (e.name || e.id) && !/gate|taker|search|note/i.test((e.name || '') + e.id) && e.type !== 'button');
-  const snap = () => (A.state ? A.state() : inputs().filter((e) => (['radio', 'checkbox'].includes(e.type) ? e.checked : e.value)).map((e) => [e.name || '#' + e.id, e.value]));
+  const snap = () => (A.state ? A.state() : inputs().filter((e) => (['radio', 'checkbox'].includes(e.type) ? e.checked : e.value)).map((e) => [e.value === 'on' && e.id ? '#' + e.id : e.name || '#' + e.id, e.value]));
   const put = (s) => { if (A.restore) return A.restore(s); (s || []).forEach(([n, v]) => { const l = n[0] === '#' ? [document.getElementById(n.slice(1))].filter(Boolean) : inputs().filter((e) => e.name === n); const e = l.find((x) => ['radio', 'checkbox'].includes(x.type) && x.value === v) || l[0]; if (!e) return; if (['radio', 'checkbox'].includes(e.type)) e.checked = true; else e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }); };
   // to'liq testdan bitta passage: qolganlari yashiriladi, vaqt 20 daqiqa
   let focused = false;
