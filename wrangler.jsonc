@@ -1,0 +1,17 @@
+{
+  "name": "tbv",
+  "main": "cf/worker.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "node cf/build.mjs" },
+  "assets": { "directory": "./dist" },
+  "alias": { "node:fs": "./cf/fs.js", "node:sqlite": "./cf/sqlite.js" },
+  "define": { "__dirname": "\"/app\"" },
+  "durable_objects": { "bindings": [{ "name": "APP", "class_name": "App" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["App"] }],
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true },
+  // Sir: BOT_TOKEN — faqat Cloudflare panelida kiritiladi, bu faylga yozilmaydi
+  "keep_vars": true,
+  "vars": { "COOKIE_SECURE": "1", "DATA_DIR": "/data", "BOT_USERNAME": "tb_vbot", "ADMIN_TELEGRAM": "murojaat_u" }
+}

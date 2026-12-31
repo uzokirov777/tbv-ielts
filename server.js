@@ -8,6 +8,13 @@ const { pipeline } = require('node:stream/promises');
 const { parseQuiz, score, publicData, isCorrect } = require('./features');
 const { DatabaseSync } = require('node:sqlite');
 
+// Cloudflare'da (cf/worker.js) shu kod Durable Object ichida ishlaydi; Railway/Node'da oddiy server
+const CF = () => globalThis.__CF;
+const IS_CF = !!CF();
+const bg = (p) => { if (IS_CF) CF().bg(p); return p; };
+const every = (ms, fn) => { if (IS_CF) jobs.push(fn); else setInterval(fn, ms).unref(); };
+const jobs = [];
+
 const ENV_FILE = path.join(__dirname, '.env');
 if (fs.existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
@@ -38,7 +45,7 @@ fs.mkdirSync(FILES, { recursive: true });
 const OPEN = ['free-articles', 'podcasts', 'idp']; // premiumsiz bo'limlar
 const SECTIONS = [...OPEN, 'lessons', 'cd-tests', 'support', 'collocations', 'books', 'writing-questions', 'shadowing', 'articles', 'listening', 'bonus'];
 const FILE_TYPES = { '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.zip': 'application/zip' };
-const MAX_FILE = 200e6;
+const MAX_FILE = IS_CF ? 95e6 : 200e6; // Cloudflare bir so'rovda 100 MB gacha qabul qiladi
 const isPremium = (u) => !!u && (!!u.is_admin || u.premium_until > Date.now());
 db.exec(`
 CREATE TABLE IF NOT EXISTS quizzes(id INTEGER PRIMARY KEY, skill TEXT NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL, premium INTEGER DEFAULT 0, real_exam INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, created INTEGER);
@@ -57,6 +64,15 @@ CREATE TABLE IF NOT EXISTS mock_runs(id INTEGER PRIMARY KEY, user_id INTEGER NOT
 db.exec(`CREATE TABLE IF NOT EXISTS colloc(id INTEGER PRIMARY KEY, topic TEXT, phrase TEXT NOT NULL, uz TEXT, examples TEXT, gap TEXT, created INTEGER);
 CREATE TABLE IF NOT EXISTS colloc_prog(user_id INTEGER, cid INTEGER, box INTEGER DEFAULT 0, due INTEGER DEFAULT 0, PRIMARY KEY(user_id, cid));`);
 db.exec('CREATE TABLE IF NOT EXISTS study(user_id INTEGER NOT NULL, day TEXT NOT NULL, sec INTEGER DEFAULT 0, PRIMARY KEY(user_id, day))');
+db.exec('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT, exp INTEGER)');
+db.exec('CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, chat TEXT, text TEXT, markup TEXT)');
+// Vaqtinchalik qiymatlar (kirish kodi, to'lov bosqichi): server qayta ishga tushsa ham saqlanadi
+const kvStore = (space, ttl) => ({
+  get(k) { const r = q('SELECT v FROM kv WHERE k=? AND exp>?').get(space + ':' + k, Date.now()); return r && JSON.parse(r.v); },
+  has(k) { return !!this.get(k); },
+  set(k, v) { q('INSERT OR REPLACE INTO kv VALUES(?,?,?)').run(space + ':' + k, JSON.stringify(v), Date.now() + ttl); },
+  delete(k) { q('DELETE FROM kv WHERE k=?').run(space + ':' + k); },
+});
 db.exec('CREATE TABLE IF NOT EXISTS ref_pending(tg_id INTEGER PRIMARY KEY, ref_by INTEGER, created INTEGER)');
 db.exec('CREATE TABLE IF NOT EXISTS colloc_days(user_id INTEGER, day TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(user_id, day))');
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
@@ -97,7 +113,8 @@ function extendPremium(uid, days) {
   return Math.min(until, FOREVER);
 }
 // Telegram bot orqali xabar (xatolar saytni to'xtatmaydi)
-async function botSend(chatId, text, photoFile, markup) {
+function botSend(...a) { return bg(botSend0(...a)); }
+async function botSend0(chatId, text, photoFile, markup) {
   if (!BOT_TOKEN || !chatId) return;
   try {
     const url = `${process.env.TG_API || "https://api.telegram.org"}/bot${BOT_TOKEN}/${photoFile ? 'sendPhoto' : 'sendMessage'}`;
@@ -252,7 +269,7 @@ function startSession(res, userId) {
 const hits = new Map();
 function rateLimit(req) {
   // Railway (va Cloudflare) ortida socket manzili hammaga bir xil; haqiqiy IP ni X-Real-IP beradi, uni Railway o'zi yozadi
-  const ip = (process.env.RAILWAY_ENVIRONMENT_ID && req.headers['x-real-ip']) || req.socket.remoteAddress, now = Date.now();
+  const ip = ((IS_CF || process.env.RAILWAY_ENVIRONMENT_ID) && req.headers['x-real-ip']) || req.socket.remoteAddress, now = Date.now();
   if (hits.size > 5000) for (const [k, v] of hits) if (now - v.at(-1) > 600000) hits.delete(k);
   const list = (hits.get(ip) || []).filter((t) => now - t < 600000);
   if (list.length >= 30) fail(429, "Juda ko'p urinish. 10 daqiqadan keyin qayta urinib ko'ring.");
@@ -409,15 +426,15 @@ const str = (v, max) => String(v ?? '').trim().slice(0, max);
 // ---------- QR / bot havolasi orqali kirish ----------
 // Sayt bir martalik kod yaratadi -> foydalanuvchi botda /start login_<kod> ni ochadi
 // -> botda "Tasdiqlash"ni bosadi -> sayt kodni tekshirib sessiya ochadi.
-const loginCodes = new Map(); // kod -> { created, tg }
+const loginCodes = kvStore('login', 600000); // kod -> { created, tg }
 const SITE_URL = process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
-setInterval(() => { for (const [k, v] of loginCodes) if (Date.now() - v.created > 600000) loginCodes.delete(k); }, 60000).unref();
+every(60000, () => { q('DELETE FROM kv WHERE exp<?').run(Date.now()); });
 async function botCall(method, payload) {
   const r = await fetch(`${process.env.TG_API || "https://api.telegram.org"}/bot${BOT_TOKEN}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(60000) });
   return r.json();
 }
 // --- Botda to'lov: tarif -> karta raqami -> chek rasmi
-const payWait = new Map(); // tg id -> { d, t }
+const payWait = kvStore('pay', 2 * 3600e3); // tg id -> { d, t }
 const hesc = (x) => String(x).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const adminBtn = () => ({ inline_keyboard: [[{ text: '💬 Adminga yozish', url: 'https://t.me/' + (ADMIN_TG[0] || 'murojaat_u') }]] });
 async function payStart(chatId, tg) {
@@ -541,13 +558,13 @@ async function onUpdate(u) {
   if (cb?.data?.startsWith('login:')) {
     const entry = loginCodes.get(cb.data.slice(6));
     if (!entry || entry.tg) return botCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Kod eskirgan yoki ishlatilgan', show_alert: true });
-    entry.tg = cb.from;
+    entry.tg = cb.from; loginCodes.set(cb.data.slice(6), entry);
     await botCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Tasdiqlandi' });
     return botCall('editMessageText', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: '✅ Tasdiqlandi. Saytga qayting — kirdingiz.' });
   }
 }
 async function pollBot() {
-  if (!BOT_TOKEN) return;
+  if (!BOT_TOKEN || IS_CF) return; // Cloudflare'da xabarlar webhook orqali keladi
   let offset = 0;
   try { await botCall('deleteWebhook', {}); } catch {}
   for (;;) {
@@ -559,7 +576,7 @@ async function pollBot() {
   }
 }
 pollBot();
-if (BOT_TOKEN) botCall('setMyCommands', { commands: [
+const setCommands = () => botCall('setMyCommands', { commands: [
   { command: 'start', description: 'Platformani ochish' },
   { command: 'menu', description: "Bo'limlar menyusi" },
   { command: 'premium', description: "Premium haqida va to'lov" },
@@ -569,15 +586,25 @@ if (BOT_TOKEN) botCall('setMyCommands', { commands: [
   ...(REF_ON ? [{ command: 'taklif', description: "Do'stlarni taklif qilish" }] : []),
   { command: 'yordam', description: 'Yordam' },
 ] }).catch(() => {});
+if (BOT_TOKEN && !IS_CF) setCommands();
 
 // ommaviy xabar: sekin navbat (Telegram limiti ~30 xabar/soniya)
-const sendQueue = [];
-let sending = false;
-async function pumpQueue() {
-  if (sending) return; sending = true;
-  while (sendQueue.length) { const [id, text, markup] = sendQueue.shift(); await botSend(id, text, null, markup); await new Promise((ok) => setTimeout(ok, 60)); }
-  sending = false;
+// Navbat bazada turadi. Cloudflare bir ishga tushishda 50 ta tashqi so'rov beradi, shuning uchun 40 tadan yuboriladi
+const sendQueue = { push: ([id, text, markup]) => { if (id) q('INSERT INTO outbox(chat,text,markup) VALUES(?,?,?)').run(String(id), text, markup ? JSON.stringify(markup) : null); } };
+let sending = null; // Cloudflare obyekt qayta yaratilsa, eski belgi to'sib qolmasin
+async function drain() {
+  const me = IS_CF ? CF().ctx : db;
+  if (sending === me) return; sending = me;
+  try {
+    for (let n = 0; !IS_CF || n < 40; n++) {
+      const r = q('SELECT * FROM outbox ORDER BY id LIMIT 1').get(); if (!r) return;
+      q('DELETE FROM outbox WHERE id=?').run(r.id);
+      await botSend0(r.chat, r.text, null, r.markup ? JSON.parse(r.markup) : undefined); await new Promise((ok) => setTimeout(ok, 60));
+    }
+    CF().later(1000);
+  } finally { if (sending === me) sending = null; }
 }
+const pumpQueue = () => { if (IS_CF) CF().later(100); else drain(); };
 function broadcast(rows, text, markup) {
   let n = 0;
   for (const r of rows) { const id = tgIdOf(r.username); if (id) { sendQueue.push([id, text, markup]); n++; } }
@@ -612,7 +639,7 @@ function leaderboard(from, to, limit = 10) {
 // --- saytda o'tkazilgan faol vaqt (soniya, Toshkent kunlari)
 const lastPing = new Map();
 let statsCache = null;
-const importTokens = new Map();
+const importTokens = kvStore('import', 15 * 60000);
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
   // bir so'rovda 60 soniyadan ko'p emas va oldingi so'rovdan beri o'tgan vaqtdan ko'p emas (aldashning oldini olish)
@@ -791,8 +818,8 @@ function dailyPhrase() {
   if (!lines.length) return null;
   return lines[Math.floor(Date.now() / 864e5) % lines.length];
 }
-setInterval(() => {
-  if (!BOT_TOKEN) return;
+every(60000, () => {
+  if (!BOT_TOKEN || !botLive()) return;
   const now = new Date(Date.now() + 5 * 3600000), day = now.toISOString().slice(0, 10), hour = now.getUTCHours();
   const once = (key, fn) => { if (getSetting(key) !== day) { q('INSERT OR REPLACE INTO settings VALUES(?,?)').run(key, day); fn(); } };
   if (hour === 9) once('daily_sent', () => {
@@ -825,7 +852,73 @@ setInterval(() => {
   }
   const dow = new Date(Date.now() + TZ).getUTCDay();
   if (dow === 1 && hour === 10) once('weekly_sent', () => { postWeeklyWinners(); });
-}, 60000).unref();
+});
+
+// Cloudflare'ga ko'chish tugamaguncha bot Railway'da ishlaydi: ikki joydan bir xil eslatma ketmasin
+const botLive = () => !IS_CF || !!getSetting('bot_live');
+const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
+// ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
+const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates'];
+const migSign = (ts, body) => crypto.createHmac('sha256', BOT_TOKEN).update(`migrate.${ts}.`).update(crypto.createHash('sha256').update(body).digest('hex')).digest('hex');
+const enterSign = (uid, ts) => crypto.createHmac('sha256', BOT_TOKEN).update(`enter.${uid}.${ts}`).digest('hex');
+async function migrateOut(to, user, dry) {
+  if (IS_CF || !BOT_TOKEN) fail(400, "Ko'chirish faqat eski serverdan boshlanadi");
+  if (!/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(to) && !(process.env.MIGRATE_LOCAL === '1' && to.startsWith('http://localhost:'))) fail(400, "Manzil noto'g'ri");
+  const post = async (step, body, extra = {}) => {
+    const buf = Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body)), ts = String(Date.now());
+    const head = Buffer.from(JSON.stringify({ step, ...extra })), full = Buffer.concat([head, Buffer.from('\n'), buf]);
+    const r = await fetch(to + '/api/migrate', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-ts': ts, 'x-sign': migSign(ts, full) }, body: full, signal: AbortSignal.timeout(120000) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) fail(502, `Yangi server (${step}): ${j.error || r.status}`); return j;
+  };
+  const ts = Date.now(), enterUrl = () => `${to}/api/enter?u=${user.id}&ts=${ts}&s=${enterSign(user.id, ts)}`;
+  if (dry) return { ok: true, ...(await post('ping', {})), enter: enterUrl() };
+  await post('begin', {});
+  const sent = {};
+  for (const t of MIG_TABLES) {
+    const rows = q(`SELECT * FROM ${t}`).all(); sent[t] = rows.length;
+    for (let i = 0; i < rows.length;) { let n = 0, size = 0; while (i + n < rows.length && n < 500 && size < 1.5e6) size += JSON.stringify(rows[i + n++]).length; await post('rows', rows.slice(i, i + n), { table: t }); i += n; }
+  }
+  let files = 0, bytes = 0; const skipped = [];
+  for (const dir of ['uploads', 'files']) for (const name of fs.readdirSync(path.join(DATA, dir))) {
+    const b = fs.readFileSync(path.join(DATA, dir, name)); if (b.length > 90e6) { skipped.push(name); continue; }
+    await post('file', b, { dir, name }); files++; bytes += b.length;
+  }
+  const end = await post('end', {}), diff = MIG_TABLES.filter((t) => end.counts[t] !== sent[t]);
+  return { ok: !diff.length && end.files === files && !skipped.length, sent, got: end.counts, diff, files, gotFiles: end.files, bytes, gotBytes: end.bytes, skipped, enter: enterUrl() };
+}
+async function migrateIn(req, res) {
+  if (!BOT_TOKEN) fail(503, 'BOT_TOKEN kiritilmagan');
+  if (botLive()) fail(409, "Bu server allaqachon ishlayapti, ustiga yozib bo'lmaydi");
+  const chunks = []; let size = 0; for await (const c of req) { if ((size += c.length) > 95e6) fail(413, 'Juda katta'); chunks.push(c); }
+  const full = Buffer.concat(chunks), ts = String(req.headers['x-ts'] || '');
+  if (!(Math.abs(Date.now() - Number(ts)) < 300000) || !sameHex(String(req.headers['x-sign'] || ''), migSign(ts, full))) fail(403, "Imzo noto'g'ri");
+  const nl = full.indexOf(10), h = JSON.parse(full.subarray(0, nl).toString()), body = full.subarray(nl + 1);
+  const counts = () => Object.fromEntries(MIG_TABLES.map((t) => [t, q(`SELECT COUNT(*) n FROM ${t}`).get().n]));
+  fs.existsSync('-'); // fayl jadvallari yaratilgan bo'lsin
+  const names = () => q('SELECT name, size FROM _files').all();
+  if (h.step === 'begin') { for (const t of [...MIG_TABLES].reverse()) q(`DELETE FROM ${t}`).run(); for (const f of names()) fs.rmSync(f.name); statsCache = null; return send(res, 200, { ok: true }); }
+  if (h.step === 'rows') {
+    if (!MIG_TABLES.includes(h.table)) fail(400, 'Jadval');
+    const cols = db.prepare(`SELECT name FROM pragma_table_info('${h.table}')`).all().map((c) => c.name);
+    for (const r of JSON.parse(body.toString())) {
+      const k = Object.keys(r); if (k.some((c) => !cols.includes(c))) fail(400, `Ustun mos emas: ${h.table}`);
+      q(`INSERT INTO ${h.table}(${k.join(',')}) VALUES(${k.map(() => '?').join(',')})`).run(...k.map((c) => r[c]));
+    }
+    return send(res, 200, { ok: true });
+  }
+  if (h.step === 'file') { if (!['uploads', 'files'].includes(h.dir) || !/^[\w.-]+$/.test(h.name)) fail(400, 'Fayl nomi'); fs.writeFileSync(path.join(DATA, h.dir, h.name), body); return send(res, 200, { ok: true }); }
+  if (h.step === 'end' || h.step === 'ping') return send(res, 200, { counts: counts(), files: names().length, bytes: names().reduce((n, f) => n + f.size, 0) });
+  fail(400, 'Qadam');
+}
+// ko'chirish paytida admin yangi saytni ko'rishi uchun bir martalik havola (bot hali eski saytda)
+function enter(res, url) {
+  const uid = Number(url.searchParams.get('u')), ts = Number(url.searchParams.get('ts')), s = url.searchParams.get('s') || '';
+  if (!BOT_TOKEN || botLive() || !(Math.abs(Date.now() - ts) < 3600000) || !sameHex(s, enterSign(uid, ts)) || getSetting('enter_used') === s) fail(403, 'Havola eskirgan');
+  if (!q('SELECT 1 FROM users WHERE id=?').get(uid)) fail(404, 'Topilmadi');
+  q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('enter_used', s);
+  const token = crypto.randomBytes(32).toString('hex'); q('INSERT INTO sessions VALUES(?,?,?)').run(token, uid, Date.now() + 30 * 864e5);
+  res.writeHead(302, { Location: '/', 'Set-Cookie': `sid=${token}; HttpOnly; Path=/; Max-Age=2592000${SECURE ? '; SameSite=None; Secure' : '; SameSite=Lax'}` }); res.end();
+}
 
 async function api(req, res, url) {
   const user = currentUser(req);
@@ -851,6 +944,14 @@ async function api(req, res, url) {
   const id = Number(url.pathname.match(/\/(\d+)/)?.[1]);
 
   switch (route) {
+    case 'POST /api/admin/migrate': { admin(); const b = await readJson(req); return send(res, 200, await migrateOut(String(b.to || ''), user, !!b.dry)); }
+    case 'POST /api/admin/webhook': { // botni shu manzilga ulash / uzish
+      admin(); const b = await readJson(req);
+      if (!IS_CF) fail(400, "Bu amal faqat Cloudflare versiyasida");
+      const r = b.on ? await botCall('setWebhook', { url: SITE_URL + '/tg/hook', secret_token: hookSecret(), allowed_updates: ['message', 'callback_query'] }) : await botCall('deleteWebhook', {});
+      if (r.ok) { q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('bot_live', b.on ? '1' : ''); if (b.on) await setCommands(); }
+      return send(res, 200, { ok: !!r.ok, info: r.description });
+    }
     case 'GET /api/me':
       return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, plans: plans(),
         counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...(q('SELECT COUNT(*) n FROM colloc').get().n ? { collocations: q('SELECT COUNT(*) n FROM colloc').get().n } : {}) },
@@ -986,7 +1087,7 @@ async function api(req, res, url) {
       let size = 0;
       try {
         await pipeline(req, async function* (source) {
-          for await (const chunk of source) { if ((size += chunk.length) > MAX_FILE) fail(413, 'Fayl 200 MB dan katta'); yield chunk; }
+          for await (const chunk of source) { if ((size += chunk.length) > MAX_FILE) fail(413, 'Fayl juda katta (' + MAX_FILE / 1e6 + ' MB gacha)'); yield chunk; }
         }, fs.createWriteStream(full));
       } catch (e) { fs.rmSync(full, { force: true }); throw e; }
       q('INSERT INTO materials(section,title,file,name,created) VALUES(?,?,?,?,?)').run(section, path.basename(name, ext), file, name, Date.now());
@@ -1557,7 +1658,7 @@ const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
 const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
-http.createServer(async (req, res) => {
+async function handler(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
   try {
@@ -1566,6 +1667,14 @@ http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Origin', 'https://web.telegram.org'); res.setHeader('Access-Control-Allow-Methods', 'POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     }
+    if (IS_CF && url.pathname === '/tg/hook') {
+      if (!BOT_TOKEN || !sameHex(String(req.headers['x-telegram-bot-api-secret-token'] || ''), hookSecret())) fail(403, 'Ruxsat yo\'q');
+      const u = await readJson(req);
+      try { await onUpdate(u); } catch (e) { console.error('Bot:', e.message); }
+      return send(res, 200, {});
+    }
+    if (IS_CF && url.pathname === '/api/migrate') return await migrateIn(req, res);
+    if (IS_CF && url.pathname === '/api/enter') return enter(res, url);
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     const au = AUDIO.exec(url.pathname);
     if (au) { if (!currentUser(req)) fail(401, 'Avval tizimga kiring'); return sendFile(req, res, path.join(FILES, au[1]), au[1]); }
@@ -1584,5 +1693,10 @@ http.createServer(async (req, res) => {
     if (!(e instanceof HttpError)) console.error(e);
     if (!res.headersSent) send(res, e.code || 500, { error: e instanceof HttpError ? e.message : 'Serverda xatolik', channel: e.channel });
   }
-}).listen(PORT, () => console.log(`TBV Writing: http://localhost:${PORT}  |  AI: ${API_KEY ? MODEL : "o'chiq (kalit yo'q)"}`));
+}
+if (IS_CF) module.exports = { handler, drain, tick: () => { for (const f of jobs) { try { f(); } catch (e) { console.error(e); } } if (q('SELECT 1 FROM outbox LIMIT 1').get()) pumpQueue(); } };
+else {
+  http.createServer(handler).listen(PORT, () => console.log(`TBV Writing: http://localhost:${PORT}  |  AI: ${API_KEY ? MODEL : "o'chiq (kalit yo'q)"}`));
+  if (q('SELECT 1 FROM outbox LIMIT 1').get()) pumpQueue();
+}
 setTimeout(enrichColloc, 5000).unref?.();
