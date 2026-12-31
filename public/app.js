@@ -473,49 +473,76 @@ const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'wor
 // Premium taklifi: bosh sahifa (premium bo'lmaganlar) va Premium sahifasi uchun
 const perkList = () => `<ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
 function offerHTML() {
-  return `<div class="offer"><div class="of-l">
-      <h1>Premium obuna</h1>
-      <p class="of-lead">Barcha testlar va materiallar bitta obunada. Muddat davomida yangi qo'shilganlari ham ochiladi.</p>
-      ${perkList()}
-      <p class="mute">Muddat tugashidan 3 kun oldin bot eslatadi. Uzaytirsangiz, yangi muddat qolgan kunlar ustiga qo'shiladi. <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari</a></p></div>
-    <div class="buy"><h2>Tarifni tanlang</h2><div class="buy-cta" id="paybox"></div></div>
+  return `<div class="offer"><header><h1>Premium obuna</h1>
+      <p class="of-lead">Barcha testlar va materiallar bitta obunada. Muddat davomida yangi qo'shilganlari ham ochiladi.</p></header>
+    <div class="buy" id="paybox"></div>
+    <section class="of-l"><h2>Obunaga kiradi</h2>${perkList()}
+      <p class="mute">Muddat tugashidan 3 kun oldin bot eslatadi. Uzaytirsangiz, yangi muddat qolgan kunlar ustiga qo'shiladi. <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari</a></p></section>
     </div>`;
 }
-// Karta orqali to'lov: karta raqami, chek yuklash, holat
+// Tarif narxi oyiga qancha tushadi va eng qisqa tarifga nisbatan qancha tejaladi
+function planMath(plans) {
+  const mon = (x) => (x.d === 365 ? 12 : x.d / 30), timed = plans.filter((x) => x.d), base = [...timed].sort((a, b) => a.d - b.d)[0];
+  const rows = plans.map((x) => { const save = x.d && base && x !== base ? Math.round((base.p / mon(base)) * mon(x) - x.p) : 0;
+    return { ...x, month: x.d && mon(x) !== 1 ? Math.round(x.p / mon(x) / 100) * 100 : 0, save: save >= 500 ? Math.round(save / 500) * 500 : 0 }; });
+  const best = Math.max(...rows.map((r) => r.save));
+  return rows.map((r) => ({ ...r, best: r.save > 0 && r.save === best }));
+}
+const planCards = (rows, on, pick) => `<div class="plans">${rows.map((x) => `<label class="tarif${x.d === on ? ' on' : ''}">${pick ? `<input type="radio" name="plan" value="${x.d}"${x.d === on ? ' checked' : ''}>` : ''}
+    <b>${planName(x.d)}</b><span class="tf-p">${som(x.p)} so'm</span>${x.month ? `<small>oyiga ${som(x.month)} so'm</small>` : x.d ? '' : "<small>bir marta to'lov</small>"}${x.save ? `<em>${som(x.save)} so'm tejaysiz</em>` : ''}</label>`).join('')}</div>`;
+// Karta orqali to'lov: tarif, karta, chek va chek holati
 let payPlan = null;
 async function payBox() {
   const box = $('#paybox');
   if (!box) return;
   const info = await api('pay-info').catch(() => null);
-  if (!info?.card) { box.innerHTML = `<ul class="plist">${PLANS.map((x) => `<li><b>${planName(x.d)}</b><span>${som(x.p)} so'm</span></li>`).join('')}</ul><a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>`; return; }
-  const plans = info.plans || PLANS;
-  if (!plans.some((x) => x.d === payPlan)) payPlan = plans[plans.length > 1 && plans.some((x) => x.d === 90) ? plans.findIndex((x) => x.d === 90) : 0].d;
-  const cur = () => plans.find((x) => x.d === payPlan);
-  const status = info.mine && {
-    pending: `<div class="paystate wait">${ic('clock', 16)} Chekingiz tekshirilmoqda (${planName(info.mine.plan_days ?? 0)}). Tasdiqlangach, Premium o'zi yoqiladi va botga xabar keladi.</div>`,
-    rejected: `<div class="paystate bad">Oldingi chek tasdiqlanmadi: ${esc(info.mine.note || '')}. Qayta yuborishingiz mumkin.</div>`,
-  }[info.mine.status];
-  box.innerHTML = `${plans.length > 1 ? `<div class="plans">${plans.map((x) => `<label class="tarif${x.d === payPlan ? ' on' : ''}"><input type="radio" name="plan" value="${x.d}"${x.d === payPlan ? ' checked' : ''}><b>${planName(x.d)}</b><span>${som(x.p)} so'm</span>${x.d > 30 && plans.some((y) => y.d === 30) ? `<em>oyiga ${som(Math.round(x.p / (x.d / 30)))}</em>` : ''}</label>`).join('')}</div>` : ''}
-    <div class="paycard">
-      <span class="mute">1. <b id="paysum">${som(cur().p)}</b> so'mni shu kartaga o'tkazing (Payme, Click, Paynet yoki bank ilovasi)</span>
-      <div class="cardno"><b id="cardno">${esc(info.card)}</b><button type="button" id="copy">Nusxa olish</button></div>
-      ${info.holder ? `<span class="mute">Karta egasi: <b>${esc(info.holder)}</b></span>` : ''}
-    </div>
-    ${status || ''}
-    ${info.mine?.status === 'pending' ? '' : me
-      ? `<label class="upload"><span class="mute">2. To'lov chekining rasmini yuklang</span><input type="file" id="receipt" accept="image/*,.pdf"></label><button class="btn primary lg" id="sendpay">Chekni yuborish</button>`
-      : `<a class="btn primary lg" href="#/signin">2. Chek yuborish uchun kiring</a>`}
-    <a class="mute" href="${CONTACT}" target="_blank" rel="noopener">Savol bo'lsa: @murojaat_u</a><div class="err"></div>`;
-  $$('[name=plan]').forEach((r) => (r.onchange = () => { payPlan = +r.value; $$('.tarif').forEach((l) => l.classList.toggle('on', l.contains(r))); $('#paysum').textContent = som(cur().p); }));
-  $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(info.card.replace(/\s/g, '')); $('#copy').textContent = 'Nusxa olindi'; } catch {} };
-  const send = $('#sendpay');
-  if (send) send.onclick = async () => {
+  if (!box.isConnected) return;
+  const plans = planMath(info?.plans || PLANS), help = `<p class="pay-help">Savol bo'lsa, <a href="${CONTACT}" target="_blank" rel="noopener">@murojaat_u</a> ga yozing.</p>`;
+  if (!info?.card) { box.innerHTML = `${planCards(plans)}<a class="btn primary lg" href="${CONTACT}" target="_blank" rel="noopener">Hoziroq qo'shiling: @murojaat_u</a>`; return; }
+  const mine = info.mine;
+  if (mine?.status === 'pending') {
+    const t = new Date(mine.created), hm = `${t.getDate()}.${String(t.getMonth() + 1).padStart(2, '0')}, ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+    box.innerHTML = `<div class="paystate wait" role="status"><h2>Chekingiz tekshirilmoqda</h2><p>${planName(mine.plan_days ?? 0)}${mine.amount ? `, ${som(mine.amount)} so'm` : ''}. Odatda 1–2 soat ichida javob beramiz.</p>
+      <ol class="pay-line"><li class="ok"><b>Chek yuborildi</b><span>${hm}</span></li><li class="now"><b>Admin tekshiradi</b><span>To'lov summasi va vaqti solishtiriladi</span></li><li><b>Premium yoqiladi</b><span>${me?.premium ? "Yangi muddat hozirgisining ustiga qo'shiladi" : "O'zi yoqiladi, botga xabar keladi"}</span></li></ol></div>${help}`;
+    const was = me?.until || 0; clearInterval(payBox.t);
+    payBox.t = setInterval(async () => { // tasdiqlangan zahoti sahifa o'zi yangilanadi
+      if (!box.isConnected) return clearInterval(payBox.t);
+      const n = document.hidden ? null : await api('pay-info').catch(() => null);
+      if (!n || !box.isConnected || n.mine?.status === 'pending') return;
+      clearInterval(payBox.t); await refreshMe(); if ((me?.until || 0) > was || me?.premium) route(); else payBox();
+    }, 15000);
+    return;
+  }
+  if (!plans.some((x) => x.d === payPlan)) payPlan = (plans.find((x) => x.d === 90) || plans[0]).d;
+  const cur = () => plans.find((x) => x.d === payPlan), one = plans.length === 1;
+  box.innerHTML = `${mine?.status === 'rejected' ? `<div class="paystate bad" role="status"><b>Oldingi chek tasdiqlanmadi${mine.note ? ': ' + esc(mine.note) : ''}.</b> To'g'ri chekni qayta yuborishingiz mumkin.</div>` : ''}
+    <section class="pay-s"><h2><i>1</i>${one ? 'Tarif' : 'Tarifni tanlang'}</h2>${planCards(plans, payPlan, !one)}</section>
+    ${me ? `<div class="pay-two"><section class="pay-s"><h2><i>2</i>Pulni o'tkazing</h2>
+        <div class="paycard"><span>Summa</span><b class="pc-sum"><span id="paysum">${som(cur().p)}</span> so'm</b>
+          <span>Karta raqami</span><div class="cardno"><b id="cardno">${esc(info.card)}</b><button type="button" id="copy">Nusxa olish</button></div>
+          ${info.holder ? `<span>Karta egasi</span><b>${esc(info.holder)}</b>` : ''}</div>
+        <p class="mute">Payme, Click, Paynet yoki bank ilovangiz orqali.</p></section>
+      <section class="pay-s"><h2><i>3</i>Chekni yuboring</h2>
+        <label class="upload" id="up"><input type="file" id="receipt" accept="image/*,.pdf"><span class="up-t"><b>Chek rasmini tanlang</b><small>Skrinshot yoki PDF, 8 MB gacha</small></span></label>
+        <button class="btn primary lg" id="sendpay">Chekni yuborish</button><div class="err" role="alert"></div></section></div>`
+      : `<a class="btn primary lg" href="#/signin">Kirib, to'lovni boshlash</a>`}${help}`;
+  $$('[name=plan]').forEach((r) => (r.onchange = () => { payPlan = +r.value; $$('.tarif').forEach((l) => l.classList.toggle('on', l.contains(r))); if ($('#paysum')) $('#paysum').textContent = som(cur().p); }));
+  if (!me) return;
+  $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(info.card.replace(/\s/g, '')); $('#copy').textContent = 'Nusxa olindi'; setTimeout(() => { if ($('#copy')) $('#copy').textContent = 'Nusxa olish'; }, 2500); } catch {} };
+  const err = (t) => ($('#paybox .err').textContent = t), send = $('#sendpay');
+  $('#receipt').onchange = (e) => {
+    const f = e.target.files[0]; err(''); $('#up img')?.remove(); $('#up').classList.toggle('has', !!f);
+    $('.up-t').innerHTML = f ? `<b>${esc(f.name)}</b><small>Boshqasini tanlash uchun bosing</small>` : '<b>Chek rasmini tanlang</b><small>Skrinshot yoki PDF, 8 MB gacha</small>';
+    if (f?.type.startsWith('image/')) { const im = new Image(); im.alt = ''; im.onload = im.onerror = () => URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(f); $('#up').prepend(im); }
+  };
+  send.onclick = async () => {
     const f = $('#receipt').files[0];
-    if (!f) return ($('#paybox .err').textContent = 'Avval chek rasmini tanlang');
-    send.disabled = true; send.textContent = 'Yuborilmoqda...';
-    const r = await fetch(`/api/payments?plan=${payPlan}&ext=` + encodeURIComponent(f.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
-    if (!r.ok) { $('#paybox .err').textContent = (await r.json().catch(() => ({}))).error || 'Yuborilmadi'; send.disabled = false; send.textContent = 'Chekni yuborish'; return; }
-    payBox();
+    if (!f) return err('Avval chek rasmini tanlang');
+    if (f.size > 8e6) return err('Fayl 8 MB dan katta. Kichikroq skrinshot yuboring.');
+    send.disabled = true; send.textContent = 'Yuborilmoqda...'; err('');
+    const r = await fetch(`/api/payments?plan=${payPlan}&ext=` + encodeURIComponent(f.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).catch(() => null);
+    if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, qayta urinib ko'ring."); send.disabled = false; send.textContent = 'Chekni yuborish'; return; }
+    await payBox(); $('.paystate')?.scrollIntoView({ block: 'center' });
   };
 }
 async function premium() {
@@ -523,7 +550,7 @@ async function premium() {
   if (me?.premium) {
     const forever = me.admin || me.until > 4e12, dl = daysLeft(me.until);
     app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Barcha materiallar doimiy ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
-      ${forever ? '' : `<div class="panel renew"><h2>Obunani uzaytirish</h2><p class="mute">Yangi muddat hozirgisining ustiga qo'shiladi, qolgan ${dl} kuningiz saqlanadi.</p><div class="buy-cta" id="paybox"></div></div>`}
+      ${forever ? '' : `<section class="renew"><h2 class="sec">Obunani uzaytirish</h2><p class="mute">Yangi muddat hozirgisining ustiga qo'shiladi, qolgan ${dl} kuningiz saqlanadi.</p><div class="buy" id="paybox"></div></section>`}
       <h2 class="sec">Obunangizga kiradi</h2>${perkList()}`;
     if (!forever) payBox();
     return;

@@ -103,6 +103,9 @@ function plans() {
   try { const v = JSON.parse(getSetting('plans')); if (Array.isArray(v) && v.length) return v; } catch {}
   return [{ d: 0, p: PRICE_SUM }]; // admin tarif belgilamaguncha: hozirgi doimiy taklif
 }
+// eng qisqa tarifning oylik narxiga nisbatan tejaladigan summa
+const planSave = (x) => { const m = (y) => (y.d === 365 ? 12 : y.d / 30), base = plans().filter((y) => y.d).sort((p, r) => p.d - r.d)[0]; if (!x.d || !base || base.d === x.d) return 0; const s = Math.round(((base.p / m(base)) * m(x) - x.p) / 500) * 500; return s > 0 ? s : 0; };
+const saveText = (x) => (planSave(x) ? `, ${planSave(x).toLocaleString('ru-RU')} so'm tejaysiz` : '');
 const planName = (d) => !d ? 'Doimiy' : d === 365 ? '12 oylik' : d % 30 === 0 ? `${d / 30} oylik` : `${d} kunlik`;
 const fmtDate = (ms) => { const d = new Date(ms + 5 * 3600000); return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`; };
 // Premiumni uzaytirish: amaldagi muddat tugamagan bo'lsa, ustiga qo'shiladi
@@ -446,7 +449,7 @@ async function payStart(chatId, tg) {
   if (!getSetting('card')) return say("Karta raqami hozircha kiritilmagan. Iltimos, admin bilan bog'laning 👇", adminBtn());
   const ps = plans();
   if (ps.length === 1) return payCard(chatId, tg, ps[0].d);
-  return say("💳 Premium tarifini tanlang 👇", { inline_keyboard: ps.map((x) => [{ text: `${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm`, callback_data: 'plan:' + x.d }]) });
+  return say("💳 Premium tarifini tanlang 👇", { inline_keyboard: ps.map((x) => [{ text: `${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm${saveText(x)}`, callback_data: 'plan:' + x.d }]) });
 }
 async function payCard(chatId, tg, d) {
   const plan = plans().find((x) => x.d === d);
@@ -511,7 +514,7 @@ async function onUpdate(u) {
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
     const needAcc = () => reply("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
     if (cmd === '/menu') return reply('📚 Bo\'limni tanlang 👇', menuKb() || openBtn('📚 Platformani ochish', '#/'));
-    if (cmd === '/premium') return reply(`⭐ Top Exams Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
+    if (cmd === '/premium') return reply(`⭐ Top Exams Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm${saveText(x)}`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
     if (cmd === '/natijalarim') {
       if (!me) return needAcc();
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
