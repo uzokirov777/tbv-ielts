@@ -564,10 +564,10 @@ async function onUpdate(u) {
   }
 }
 async function pollBot() {
-  if (!BOT_TOKEN || IS_CF) return; // Cloudflare'da xabarlar webhook orqali keladi
+  if (!BOT_TOKEN || IS_CF || getSetting('moved_to')) return; // Cloudflare'da xabarlar webhook orqali keladi
   let offset = 0;
   try { await botCall('deleteWebhook', {}); } catch {}
-  for (;;) {
+  while (!getSetting('moved_to')) {
     try {
       const r = await botCall('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] });
       for (const u of r.result || []) { offset = u.update_id + 1; onUpdate(u).catch((e) => console.error('Bot:', e.message)); }
@@ -586,7 +586,7 @@ const setCommands = () => botCall('setMyCommands', { commands: [
   ...(REF_ON ? [{ command: 'taklif', description: "Do'stlarni taklif qilish" }] : []),
   { command: 'yordam', description: 'Yordam' },
 ] }).catch(() => {});
-if (BOT_TOKEN && !IS_CF) setCommands();
+if (BOT_TOKEN && !IS_CF && !getSetting('moved_to')) setCommands();
 
 // ommaviy xabar: sekin navbat (Telegram limiti ~30 xabar/soniya)
 // Navbat bazada turadi. Cloudflare bir ishga tushishda 50 ta tashqi so'rov beradi, shuning uchun 40 tadan yuboriladi
@@ -855,7 +855,8 @@ every(60000, () => {
 });
 
 // Cloudflare'ga ko'chish tugamaguncha bot Railway'da ishlaydi: ikki joydan bir xil eslatma ketmasin
-const botLive = () => !IS_CF || !!getSetting('bot_live');
+const movedTo = () => (IS_CF ? '' : getSetting('moved_to')); // eski server: ko'chib bo'lgach yangi manzil
+const botLive = () => (IS_CF ? !!getSetting('bot_live') : !movedTo());
 const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
 // ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
 const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates'];
@@ -945,6 +946,14 @@ async function api(req, res, url) {
 
   switch (route) {
     case 'POST /api/admin/migrate': { admin(); const b = await readJson(req); return send(res, 200, await migrateOut(String(b.to || ''), user, !!b.dry)); }
+    case 'POST /api/admin/moved': { // eski server: botni qo'yib yuborish va hammani yangi manzilga yo'naltirish (bo'sh manzil bekor qiladi)
+      admin(); const b = await readJson(req), to = String(b.to || '');
+      if (IS_CF) fail(400, 'Bu amal faqat eski serverda');
+      if (to && !/^https:\/\/[a-z0-9.-]+$/.test(to) && process.env.MIGRATE_LOCAL !== '1') fail(400, "Manzil noto'g'ri");
+      const was = getSetting('moved_to'); q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('moved_to', to);
+      if (was && !to) pollBot();
+      return send(res, 200, { ok: true });
+    }
     case 'POST /api/admin/webhook': { // botni shu manzilga ulash / uzish
       admin(); const b = await readJson(req);
       if (!IS_CF) fail(400, "Bu amal faqat Cloudflare versiyasida");
@@ -1667,6 +1676,7 @@ async function handler(req, res) {
       res.setHeader('Access-Control-Allow-Origin', 'https://web.telegram.org'); res.setHeader('Access-Control-Allow-Methods', 'POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     }
+    if (url.pathname === '/' && movedTo()) { res.writeHead(302, { Location: movedTo() + '/', 'Cache-Control': 'no-store' }); return res.end(); }
     if (IS_CF && url.pathname === '/tg/hook') {
       if (!BOT_TOKEN || !sameHex(String(req.headers['x-telegram-bot-api-secret-token'] || ''), hookSecret())) fail(403, 'Ruxsat yo\'q');
       const u = await readJson(req);
