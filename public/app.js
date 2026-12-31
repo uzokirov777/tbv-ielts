@@ -796,6 +796,7 @@ start().catch(fail);
   let acc = 0, lastAct = Date.now();
   const act = () => { lastAct = Date.now(); };
   ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach((e) => addEventListener(e, act, { passive: true, capture: true }));
+  addEventListener('message', (e) => { if (e.data?.tx && e.data.t === 'act') act(); }); // tayyor HTML test ichidagi harakat
   const examPage = () => /^#\/(quiz|test|mock)\//.test(location.hash), playing = () => [...document.querySelectorAll('audio,video')].some((m) => !m.paused);
   setInterval(() => {
     if (!me || document.hidden) return;

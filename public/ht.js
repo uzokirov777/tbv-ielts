@@ -119,6 +119,7 @@
         const rows = t.length ? t.map((c) => [+c[0], c[2]]) : nums().map(([k, n]) => [n, key[k]]);
         return rows.sort((x, y) => x[0] - y[0]).map(([n, c]) => { const k = nums().find((x) => x[1] === n)?.[0], a = k ? key[k] : String(c).split(/\s*,\s*/); return item(n, [pair[n] || k || 'q' + n], Array.isArray(a) ? a : [a], '', !!pair[n]); }); },
       rows: () => { if (!tab) { orig(); tab = table(); } return tab.length ? tab.map((c) => ({ n: +c[0], given: c[1] === 'No Answer' ? '' : c[1], ok: /✓|Correct/.test(c[3]) && !/Incorrect/.test(c[3]) })) : nums().map(([k, n]) => { const v = val(k); return { n, given: v, ok: [].concat(key[k]).some((x) => String(x).toLowerCase() === clean(v).toLowerCase()) }; }); },
+      filled: () => { const k = nums(), c = [...new Set($$('input[type=checkbox]:checked').map((x) => x.name))].length; return k.some(([x]) => document.getElementById(x) || document.querySelector(`input[name="${x}"]`)) ? k.filter(([x]) => val(x)).length + c : null; },
       done: () => !!tab, submit: () => { if (!tab) window.checkAnswers(); },
     };
   }
@@ -127,10 +128,41 @@
   const heads = () => { const out = []; $$('h1,h2,h3,h4').forEach((h) => { const t = clean(h.textContent), p = /^READING PASSAGE\s*(\d)?$/i.exec(t), q = /^(?:Section \d+\s*)?Questions?\s*(\d+)\s*[–-]\s*(\d+)/i.exec(t), l = out[out.length - 1]; if (p) out.push({ no: +p[1] || 0, title: '', a: 0, b: 0 }); else if (l && !l.title && !q && t.length > 2) l.title = t.slice(0, 90); else if (l && q && h.tagName === 'H3' && !l.a) { l.a = +q[1]; l.b = +q[2]; } }); return out; };
 
   // ---- to'rt bo'lakli tashqi oyna: ichki oynalar bilan gaplashadi
+  // faollik: test ichidagi harakat va audio saytga bildiriladi, vaqt to'g'ri sanalsin
+  let told = 0; const act = () => { if (Date.now() - told > 15000) { told = Date.now(); up({ t: 'act' }); } };
+  ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove', 'wheel'].forEach((e) => addEventListener(e, act, { passive: true, capture: true }));
+  setInterval(() => { if ($$('audio').some((a) => !a.paused)) act(); }, 15000);
+  // ---- bitta tepa qator: chiqish, belgi, vaqt, topshirish. Saytning o'z qatori yashiriladi
+  const mobile = matchMedia('(max-width:820px)'), head = location.protocol !== 'about:' && document.querySelector('.txb')?.closest('.header,header,.topbar,.txtop');
+  const bar = () => {
+    if (!head) return;
+    const back = document.createElement('button'), send = document.createElement('button'), right = head.querySelector('.header-right');
+    back.type = send.type = 'button'; back.className = 'txk'; back.setAttribute('aria-label', 'Chiqish'); back.title = 'Chiqish'; back.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6 6-6-6 6-6"/></svg>';
+    send.className = 'txs'; send.textContent = 'Topshirish'; back.onclick = () => up({ t: 'back' }); send.onclick = () => up({ t: 'ask' });
+    document.querySelector('.txb').before(back); (right || head).append(send); if (!right) send.style.marginLeft = 'auto';
+    $$('button').forEach((b) => { if (b !== send && /^(Submit Test|Check Answers)$/i.test(clean(b.textContent))) b.style.setProperty('display', 'none', 'important'); });
+    const c = document.createElement('style');
+    c.textContent = `.txk{flex:none;display:grid;place-items:center;width:38px;height:38px;margin:0 10px 0 0!important;padding:0!important;border:1px solid #dfd9e8;border-radius:10px;background:#fff;color:#20142f;cursor:pointer}.txs{flex:none;margin:0;padding:9px 18px!important;border:0!important;border-radius:10px!important;background:#3d1a68!important;color:#fff!important;font:600 15px/1.2 system-ui,"Segoe UI",Roboto,sans-serif;cursor:pointer}.txs:hover{background:#552583!important}.txk:hover{background:#f4f1f8}.txk:focus-visible,.txs:focus-visible,.txt button:focus-visible{outline:2px solid #552583;outline-offset:2px}
+      #pause-btn{font-variant-emoji:text}.txt{display:none}
+      @media(max-width:820px){input,select,textarea{font-size:16px!important}.header,header,.topbar{padding:0 10px!important}.header-right{gap:6px!important;margin-left:auto}.timer-box{padding:7px 9px!important;gap:6px!important;font-size:14px!important}.txm,.txm p{text-align:left!important}.txk{margin-right:8px!important}.txs{padding:10px 12px!important;font-size:14px!important}.txb{font-size:0!important;gap:0!important;margin-right:0!important}.txb small{display:none!important}
+        body.txr .part-header{display:none!important}body.txr .txt{display:flex;gap:4px;margin:8px 12px;padding:4px;border-radius:12px;background:#f1edf6;flex:none}.txt button{flex:1;padding:9px 8px;border:0;border-radius:9px;background:none;color:#65597a;font:600 15px/1.2 system-ui,"Segoe UI",Roboto,sans-serif;cursor:pointer}.txt button[aria-pressed=true]{background:#fff;color:#20142f;box-shadow:0 1px 3px #20142f26}
+        body.txr .txg{display:grid!important;grid-template:minmax(0,1fr)/minmax(0,1fr)!important}body.txr .txg>*{grid-area:1/1!important;border-bottom:0!important;width:auto!important;height:auto!important;max-height:none!important;min-width:0}body.txr:not(.txq) .txg>.txv,body.txr.txq .txg>.txm{visibility:hidden!important;pointer-events:none}}`;
+    document.head.append(c);
+    const split = $$('.resizer').filter((r) => r.nextElementSibling && r.previousElementSibling); // matn | savollar bo'lingan joylar
+    split.forEach((r) => { r.parentElement.classList.add('txg'); r.previousElementSibling.classList.add('txm'); r.nextElementSibling.classList.add('txv'); });
+    if (split.length) {
+      const t = document.createElement('div'); t.className = 'txt'; t.setAttribute('role', 'group'); t.innerHTML = '<button type="button" aria-pressed="true">Matn</button><button type="button" aria-pressed="false">Savollar</button>';
+      const go = (q) => { document.body.classList.toggle('txq', q); [...t.children].forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === q))); };
+      t.children[0].onclick = () => go(false); t.children[1].onclick = () => go(true); head.after(t); document.body.classList.add('txr');
+      document.addEventListener('click', (e) => { if (e.target.closest?.('.subQuestion')) go(true); else if (e.target.closest?.('.nav-seg-label,.nav-part-label,.nav-seg')) go(false); }, true);
+    }
+    up({ t: 'bar' });
+  };
   const outer = has('PARTS') && has('selectPart') && document.getElementById('parts-data');
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let sent = false;
   function finishUp() { if (sent || !A) return; sent = true; dress(); up({ t: 'result', rows: A.rows() }); }
+  bar();
   if (outer) {
     const P = get('PARTS'), F = () => get('frames'), pend = new Map(), got = {}, saved = {}; let id = 0;
     const askPart = (i, m, ms = 15000) => new Promise((r) => { const k = ++id; pend.set(k, r); F()[i].contentWindow.postMessage({ tx: 1, ...m, k }, '*'); setTimeout(() => { pend.delete(k); r(null); }, ms); });
@@ -140,10 +172,12 @@
       if (e.source === parent) {
         if (m.t === 'enter') { Object.assign(saved, m.state || {}); for (const i of Object.keys(got)) if (saved[i]) askPart(i, { t: 'enter', state: saved[i] }, 100); }
         if (m.t === 'meta') { const all = []; for (let i = 0; i < P.length; i++) { if (!F()[i]) get('selectPart')(i); for (let j = 0; j < 100 && !got[i]; j++) await wait(100); const r = await askPart(i, { t: 'meta' }); all.push(...(r?.items || []).map((x, p) => ({ ...x, n: i * 10 + p + 1 }))); } up({ t: 'meta', items: all, parts: P.map((p) => p.title) }); }
+        if (m.t === 'count') { let n = 0; for (const i of Object.keys(got)) n += (await askPart(i, { t: 'count' }, 1500))?.n || 0; up({ t: 'count', n }); }
         if (m.t === 'submit') { const all = []; for (const i of Object.keys(got)) all.push(...((await askPart(i, { t: 'submit' }, 4000))?.rows || []).map((x, p) => ({ ...x, n: i * 10 + p + 1 }))); up({ t: 'result', rows: all }); }
         return;
       }
       const i = idx(e.source); if (i == null) return;
+      if (m.t === 'act') return up({ t: 'act' });
       if (m.k && pend.has(m.k)) { pend.get(m.k)(m); pend.delete(m.k); return; }
       if (m.t === 'ready') { got[i] = 1; askPart(i, { t: 'enter', state: saved[i] }, 100); }
       if (m.t === 'state') { saved[i] = m.s; up({ t: 'state', s: { ...saved } }); }
@@ -176,6 +210,7 @@
     const m = e.data; if (e.source !== parent || !m?.tx) return;
     if (m.t === 'enter') { enter(); if (m.state) try { put(m.state); } catch {} last = JSON.stringify(snap()); }
     if (m.t === 'meta') { enter(); up({ t: 'meta', k: m.k, items: A.items(), heads: heads(), doc: clean(document.title) }); }
+    if (m.t === 'count') { let n = null; try { n = A.filled ? A.filled() : A.rows().filter((r) => String(r.given ?? '').trim()).length; } catch {} up({ t: 'count', k: m.k, n }); }
     if (m.t === 'submit') { if (!A.done()) A.submit(); const rows = A.rows(); if (m.k) up({ t: 'result', k: m.k, rows }); else finishUp(); }
   });
   setInterval(() => { if (A.done()) { if (!has('review') && !has('CONFIG_DATA')) finishUp(); return; } const s = JSON.stringify(snap()); if (s !== last && s.length < 50000) { last = s; up({ t: 'state', s: JSON.parse(s) }); } }, 1500);

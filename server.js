@@ -716,6 +716,13 @@ function hideDupes() {
   }
   q("UPDATE settings SET value=? WHERE key='auto_mocks'").run(JSON.stringify(keep));
 }
+// "Full Test" raqamlari uzilishsiz ketadi (natijalardagi nom ham birga yangilanadi)
+function renumber() {
+  for (const skill of ['listening', 'reading']) q("SELECT id, title FROM quizzes WHERE hidden=0 AND skill=? AND title GLOB 'Full Test [0-9]*' ORDER BY id").all(skill).forEach((t, i) => {
+    const title = 'Full Test ' + (i + 1); if (t.title === title) return;
+    q('UPDATE quizzes SET title=? WHERE id=?').run(title, t.id); q("UPDATE attempts SET snapshot=json_set(snapshot,'$.title',?) WHERE test_id=? AND skill=?").run(title, t.id, skill);
+  });
+}
 // bir martalik tuzatishlar (qayta ishga tushsa ham zarari yo'q)
 function repair() {
   for (const t of q("SELECT id, data FROM quizzes WHERE data LIKE '%\"options\":[\"on\"]%'").all()) { // variant matnlari HTML faylning o'zidan o'qiladi
@@ -733,7 +740,7 @@ function repair() {
   }
   q("UPDATE tests SET hidden=1 WHERE title LIKE 'Namuna test (o_chirib tashlang)'").run();
 }
-try { repair(); splitReading(); hideDupes(); autoMocks(); } catch (e) { console.error('Passage:', e.message); }
+try { repair(); splitReading(); hideDupes(); autoMocks(); renumber(); } catch (e) { console.error('Passage:', e.message); }
 const importTokens = kvStore('import', 15 * 60000);
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
@@ -1254,7 +1261,7 @@ async function api(req, res, url) {
       const cnt = (t) => { try { return q(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`).get(user.id).n; } catch { return 0; } };
       return send(res, 200, { name: row.tg_name || row.username, tg: /^tg_/.test(row.username), email: row.google_id ? row.email : null, viaGoogle: /^g_/.test(row.username), created: row.created, until: row.premium_until, admin: !!user.is_admin, goal: row.goal ?? null, exam: row.exam_date ?? null, focus: row.focus ?? null,
         payments: q('SELECT id,status,created,plan_days,amount FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(user.id),
-        writings: cnt('attempts'), mocks: cnt('mock_runs'), ...streakOf(user.id), time: timeOf(user.id) });
+        tests: cnt('attempts'), mocks: cnt('mock_runs'), ...streakOf(user.id), time: timeOf(user.id) });
     }
     case 'GET /api/pay-info':
       return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: plans()[0].p, plans: plans(),
@@ -1460,7 +1467,7 @@ async function api(req, res, url) {
       const data = { html: b.file, src, start: parts[0].items[0].n || 1, parts };
       const r = q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, 0, Date.now());
       if (b.skill === 'reading') splitReading();
-      hideDupes(); autoMocks();
+      hideDupes(); autoMocks(); renumber();
       statsCache = null;
       return send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
     }
@@ -1820,7 +1827,7 @@ async function api(req, res, url) {
     case 'GET /api/stats': { // kirish sahifasi uchun ochiq raqamlar (1 daqiqa keshlanadi)
       if (!statsCache || Date.now() - statsCache.at > 60000) {
         const by = Object.fromEntries(q('SELECT skill, COUNT(*) n FROM quizzes WHERE hidden=0 AND json_extract(data,\'$.of\') IS NULL GROUP BY skill').all().map((r) => [r.skill, r.n]));
-        statsCache = { at: Date.now(), data: { ...by, writing: q('SELECT COUNT(*) n FROM tests WHERE hidden=0').get().n,
+        statsCache = { at: Date.now(), data: { ...by, passages: q("SELECT COUNT(*) n FROM quizzes WHERE hidden=0 AND skill='reading' AND json_array_length(data,'$.parts')<3").get().n, writing: q('SELECT COUNT(*) n FROM tests WHERE hidden=0').get().n,
           users: q('SELECT COUNT(*) n FROM users WHERE is_admin=0').get().n, attempts: q('SELECT COUNT(*) n FROM attempts').get().n,
           materials: q('SELECT COUNT(*) n FROM materials').get().n, hours: Math.round(q('SELECT COALESCE(SUM(sec),0) s FROM study').get().s / 3600), collocations: q('SELECT COUNT(*) n FROM colloc').get().n } };
       }
@@ -1830,11 +1837,11 @@ async function api(req, res, url) {
       const from = weekStart(), all = leaderboard(from, Date.now(), 1000);
       const tall = timeBoard(from, Date.now() + 864e5, 1000), tmine = user ? tall.findIndex((r) => r.id === user.id) : -1;
       const tpub = (r, i) => ({ rank: i + 1, name: shortName(r.name), sec: r.sec, me: !!user && r.id === user.id });
-      const time = { top: tall.slice(0, 10).map(tpub), me: tmine >= 0 ? tpub(tall[tmine], tmine) : null, total: tall.length, last: timeBoard(from - 7 * 864e5, from, 3).map(tpub) };
+      const time = { top: tall.slice(0, 100).map(tpub), me: tmine >= 0 ? tpub(tall[tmine], tmine) : null, total: tall.length, last: timeBoard(from - 7 * 864e5, from, 3).map(tpub) };
       const mine = user ? all.findIndex((r) => r.id === user.id) : -1;
       const pub = (r, i) => ({ rank: i + 1, name: shortName(r.name), n: r.n, avg: r.avg, best: r.best, me: !!user && r.id === user.id });
       const lastTop = leaderboard(from - 7 * 864e5, from, 3).map(pub);
-      return send(res, 200, { top: all.slice(0, 10).map(pub), me: mine >= 0 ? pub(all[mine], mine) : null, total: all.length, ends: from + 7 * 864e5, last: lastTop, time });
+      return send(res, 200, { top: all.slice(0, 100).map(pub), me: mine >= 0 ? pub(all[mine], mine) : null, total: all.length, ends: from + 7 * 864e5, last: lastTop, time });
     }
     case 'GET /api/stats':
       return send(res, 200, {

@@ -10,7 +10,7 @@ async function profilePage() {
   const hm = (s) => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} soat ${m % 60} daq` : `${m} daq`; };
   const pend = d.payments.some((p) => p.status === 'pending');
   const info = [['Kirish usuli', [d.tg && 'Telegram', d.email && 'Gmail', !d.tg && !d.viaGoogle && 'Login va parol'].filter(Boolean).join(', ')], ['Gmail', d.email ? esc(d.email) : ''], ["Ro'yxatdan o'tgan", d.created ? dt(d.created) : ''], ['Maqsad band', d.goal ? Number(d.goal).toFixed(1) : ''], ['Imtihon sanasi', d.exam ? esc(String(d.exam)) : ''], ["Qiyin bo'lim", { listening: 'Listening', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' }[d.focus] || '']].filter((x) => x[1]);
-  const stat = [['Bugun', hm(d.time?.today)], ['Shu hafta', hm(d.time?.week)], ['Jami', hm(d.time?.total)], ['Streak', `${d.streak || 0} kun`], ['Eng uzun streak', `${d.best || 0} kun`], ['Writing', `${d.writings || 0} marta`], ['Mock exam', `${d.mocks || 0} marta`]];
+  const stat = [['Bugun', hm(d.time?.today)], ['Shu hafta', hm(d.time?.week)], ['Jami', hm(d.time?.total)], ['Streak', `${d.streak || 0} kun`], ['Eng uzun streak', `${d.best || 0} kun`], ['Ishlangan test', `${d.tests || 0} ta`], ['Mock exam', `${d.mocks || 0} marta`]];
   const dl = (rows) => `<dl class="dl">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   app.innerHTML = `
   <header class="phead"><div><h1>Profilim</h1><p>${esc(d.name)}</p></div></header>

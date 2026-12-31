@@ -6,10 +6,11 @@ async function htmlQuiz(t, mock) {
     <div class="hx-f"><div class="loading"><span></span><span></span><span></span></div><iframe title="${esc(t.title)}" allow="autoplay; fullscreen" allowfullscreen src="/api/quizzes/${t.id}/page"></iframe></div><div class="err"></div></div>`;
   document.body.classList.add('in-exam', 'in-html');
   const f = $('.hx iframe'), say = $('.hx-say'), btn = $('#hsend'), send = (m) => f.contentWindow?.postMessage({ tx: 1, ...m }, '*');
+  let counted = null; const left = () => new Promise((r) => { const T = setTimeout(() => r(0), 2500); counted = (k) => { clearTimeout(T); counted = null; r(k == null ? 0 : Math.max(0, n - k)); }; send({ t: 'count' }); });
   let state = store.get(key), saved = false, ready = false, waiting = null;
   const submit = async (rows) => {
     rows = rows.filter((r) => items.some((x) => x.n === r.n)); // bitta passage bo'lsa, faqat o'sha savollar
-    if (saved) return; saved = true; btn.hidden = false; btn.disabled = true; say.textContent = 'Saqlanyapti...';
+    if (saved) return; saved = true; $('.hx')?.classList.remove('one'); btn.hidden = false; btn.disabled = true; say.textContent = 'Saqlanyapti...';
     const by = new Map(rows.map((r) => [r.n, r]));
     try {
       const r = await api(`quizzes/${t.id}/submit`, { answers: items.map((x) => String(by.get(x.n)?.given ?? '')), oks: items.map((x) => by.get(x.n)?.ok === true), seconds: clock.spent(), mock });
@@ -23,11 +24,15 @@ async function htmlQuiz(t, mock) {
   const onMsg = (e) => {
     const m = e.data; if (e.source !== f.contentWindow || !m?.tx) return;
     if (m.t === 'ready') { ready = true; btn.hidden = !m.parts && !m.keep && innerWidth > 820; $('.hx .loading')?.remove(); send({ t: 'enter', state: state?.s }); clock.run(0); }
+    if (m.t === 'bar') $('.hx')?.classList.add('one');
+    if (m.t === 'back') location.hash = back;
+    if (m.t === 'ask') btn.onclick();
+    if (m.t === 'count' && counted) counted(m.n);
     if (m.t === 'state' && !saved) { state = { s: m.s }; store.set(key, state); }
     if (m.t === 'result') submit(m.rows);
   };
   addEventListener('message', onMsg);
-  btn.onclick = async () => { if (waiting) return submit(waiting); if (!ready) return; if (await ask('Testni topshirasizmi?', 'Topshirish', 'Davom etish', true)) send({ t: 'submit' }); };
+  btn.onclick = async () => { if (waiting) return submit(waiting); if (!ready) return; const no = await left(); if (await ask(no ? `${no} ta savolga javob bermadingiz. Baribir topshirasizmi?` : 'Testni topshirasizmi?', 'Topshirish', 'Davom etish', true)) send({ t: 'submit' }); };
   f.onload = () => { $('.hx .loading')?.remove(); };
   cleanup = () => { removeEventListener('message', onMsg); clock.stop(); document.body.classList.remove('in-exam', 'in-html'); };
 }
