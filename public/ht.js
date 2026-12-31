@@ -58,12 +58,19 @@
   // savol matni: maydon turgan eng kichik mazmunli blok
   function textOf(own, opts) {
     let b = own[0]?.parentElement, t = '';
-    const read = (box) => { const c = box.cloneNode(true); $$('script,style,button,audio,.explain', c).forEach((e) => e.remove()); $$('input[type=text],input:not([type]),select,.slot', c).forEach((e) => e.replaceWith(' _____ ')); return words(c); };
-    const bare = (s) => { let x = s; opts.forEach((o) => { x = x.replace(o.text, ' '); }); return clean(x.replace(/_____|\b[A-Z]\b|[\d.)–-]/g, ' ')); };
-    for (let i = 0; b && i < 9 && b !== document.body; i++, b = b.parentElement) { const s = read(b); if (own.every((e) => b.contains(e)) && bare(s).length > 14) { t = s; break; } if (i > 1 && other(b, own) && s.length > 500) break; t = s; }
+    own.forEach((e) => e.setAttribute('data-txown', ''));
+    const read = (box) => { const c = box.cloneNode(true); $$('script,style,button,audio,.explain', c).forEach((e) => e.remove()); $$('input[type=text],input:not([type]),select,.slot', c).forEach((e) => e.replaceWith(e.hasAttribute('data-txown') ? ' _____ ' : ' … ')); return words(c); };
+    const bare = (s) => { let x = s; opts.forEach((o) => { x = x.replace(o.text, ' '); }); return clean(x.replace(/_____|…|\b[A-Z]\b|[\d.)–-]/g, ' ')); };
+    for (let i = 0; b && i < 9 && b !== document.body; i++, b = b.parentElement) { const s = read(b); if (t && bare(t).length > 2 && other(b, own)) break; if (own.every((e) => b.contains(e)) && bare(s).length > 14) { t = s; break; } if (i > 1 && other(b, own) && s.length > 500) break; t = s; }
     if (own[0]?.type === 'radio' || own[0]?.type === 'checkbox' || own[0]?.dataset?.value) opts.forEach((o) => { t = t.replace(o.text, ' '); });
-    return clean(t).slice(0, 400);
+    own.forEach((e) => e.removeAttribute('data-txown'));
+    t = clean(t); const g = t.indexOf('_____'); // uzun konspektdan faqat bo'sh joy atrofi
+    if (g > -1 && t.length > 200) { let a = Math.max(0, g - 110), z = Math.min(t.length, g + 95); if (a) a = t.indexOf(' ', a) + 1; if (z < t.length) z = t.lastIndexOf(' ', z); t = (a ? '… ' : '') + t.slice(a, z) + (z < t.length ? ' …' : ''); }
+    return t.slice(0, 400);
   }
+  // bir blokda bir nechta savol bo'lsa ("16 ... 17 ... 18 ..."), faqat o'zinikini qoldiradi
+  const cut = (n, t) => { const v = cut0(n, t).replace(new RegExp(`^${n}[.)]?\\s+(?=\\S*[A-Za-z_])`), ''); return v || t; };
+  const cut0 = (n, t) => { const m = new RegExp(`(?:^|\\s)${n}[.)]?\\s+(.+?)(?=\\s${n + 1}[.)]?\\s|$)`).exec(t); return m && (new RegExp(`(?:^|\\s)${n - 1}[.)]?\\s`).test(t.slice(0, m.index + 1)) || new RegExp(`\\s${n + 1}[.)]?\\s`).test(t)) && /[a-z]{2}/i.test(m[1]) && !/^(and|or|to)\b.{0,3}$/i.test(m[1]) ? clean(m[1]) : t; };
   const optsOf = (own) => own.flatMap((e) => {
     if (e.tagName === 'SELECT') return [...e.options].filter((o) => o.value).map((o) => ({ v: o.value, text: clean(o.textContent) }));
     if (e.type === 'radio' || e.type === 'checkbox') { const l = e.closest('label') || document.querySelector(`label[for="${CSS.escape(e.id || '-')}"]`) || e.parentElement; const t = words(l) || clean(e.nextSibling?.textContent); return [{ v: e.value === 'on' ? clean(e.nextSibling?.textContent || t).charAt(0) : e.value, text: t }]; }
@@ -73,7 +80,7 @@
   const item = (n, names, answers, explain, multi) => {
     const own = fieldsOf(names), opts = optsOf(own), type = typeOf(own, opts, multi);
     const options = opts.map((o) => (/^[A-Za-z]$/.test(o.v) ? `${o.v.toUpperCase()}) ${o.text.replace(new RegExp(`^\\(?${o.v}\\b[.):]?\\s*`, 'i'), '') || o.v}` : o.v));
-    return { n, q: textOf(own, opts) || `${n}-savol`, type, options: [...new Set(options)].slice(0, 14), answers: answers.map(String).filter(Boolean).slice(0, 12), explain: clean(explain).slice(0, 600) };
+    return { n, q: cut(n, textOf(own, opts)) || `${n}-savol`, type, options: [...new Set(options)].slice(0, 14), answers: answers.map(String).filter(Boolean).slice(0, 12), explain: clean(explain).slice(0, 600) };
   };
 
   // ---- shablonlar
@@ -115,9 +122,10 @@
     let tab = null; const orig = get('checkAnswers');
     window.checkAnswers = function (...a) { const r = orig.apply(this, a); tab = table(); setTimeout(() => finishUp(), 0); return r; };
     A = {
-      items: () => { orig(); const t = table(); const pair = {}; $$('input[type=checkbox][name]').forEach((c) => { const m = /(\d+)\D+(\d+)$/.exec(c.name); if (m) for (let i = +m[1]; i <= +m[2]; i++) pair[i] = c.name; });
+      items: () => { const pre = new Map(); nums().forEach(([k, n]) => { const own = fieldsOf([k]); if (own.length) pre.set(n, cut(n, textOf(own, optsOf(own)))); }); // matn javoblar ko'rsatilishidan OLDIN olinadi
+        orig(); const t = table(); const pair = {}; $$('input[type=checkbox][name]').forEach((c) => { const m = /(\d+)\D+(\d+)$/.exec(c.name); if (m) for (let i = +m[1]; i <= +m[2]; i++) pair[i] = c.name; });
         const rows = t.length ? t.map((c) => [+c[0], c[2]]) : nums().map(([k, n]) => [n, key[k]]);
-        return rows.sort((x, y) => x[0] - y[0]).map(([n, c]) => { const k = nums().find((x) => x[1] === n)?.[0], a = k ? key[k] : String(c).split(/\s*,\s*/); return item(n, [pair[n] || k || 'q' + n], Array.isArray(a) ? a : [a], '', !!pair[n]); }); },
+        return rows.sort((x, y) => x[0] - y[0]).map(([n, c]) => { const k = nums().find((x) => x[1] === n)?.[0], a = k ? key[k] : String(c).split(/\s*,\s*/); return { ...item(n, [pair[n] || k || 'q' + n], Array.isArray(a) ? a : [a], '', !!pair[n]), ...(pre.get(n) ? { q: pre.get(n) } : {}) }; }); },
       rows: () => { if (!tab) { orig(); tab = table(); } return tab.length ? tab.map((c) => ({ n: +c[0], given: c[1] === 'No Answer' ? '' : c[1], ok: /✓|Correct/.test(c[3]) && !/Incorrect/.test(c[3]) })) : nums().map(([k, n]) => { const v = val(k); return { n, given: v, ok: [].concat(key[k]).some((x) => String(x).toLowerCase() === clean(v).toLowerCase()) }; }); },
       filled: () => { const k = nums(), c = [...new Set($$('input[type=checkbox]:checked').map((x) => x.name))].length; return k.some(([x]) => document.getElementById(x) || document.querySelector(`input[name="${x}"]`)) ? k.filter(([x]) => val(x)).length + c : null; },
       done: () => !!tab, submit: () => { if (!tab) window.checkAnswers(); },
@@ -198,10 +206,12 @@
   if (outer) {
     const P = get('PARTS'), F = () => get('frames'), pend = new Map(), got = {}, saved = {}; let id = 0;
     const askPart = (i, m, ms = 15000) => new Promise((r) => { const k = ++id; pend.set(k, r); F()[i].contentWindow.postMessage({ tx: 1, ...m, k }, '*'); setTimeout(() => { pend.delete(k); r(null); }, ms); });
+    let fixes = null; const posOf = (i) => fixes?.filter((n) => Math.floor((n - 1) / 10) === +i).map((n) => (n - 1) % 10);
     const idx = (w) => Object.keys(F()).find((i) => F()[i].contentWindow === w);
     addEventListener('message', async (e) => {
       const m = e.data; if (!m?.tx) return;
       if (e.source === parent) {
+        if (m.t === 'enter' && m.fix) { fixes = m.fix; const on = [...new Set(fixes.map((n) => Math.floor((n - 1) / 10)))]; document.querySelectorAll('.txs').forEach((b) => { b.textContent = 'Tekshirish'; }); [...(document.getElementById('tabs')?.children || [])].forEach((x, i) => { if (!on.includes(i)) x.style.display = 'none'; }); for (const i of Object.keys(got)) if (posOf(i)?.length) askPart(i, { t: 'enter', fixPos: posOf(i) }, 100); get('selectPart')(on[0]); return; }
         if (m.t === 'enter') { Object.assign(saved, m.state || {}); for (const i of Object.keys(got)) if (saved[i]) askPart(i, { t: 'enter', state: saved[i] }, 100); }
         if (m.t === 'meta') { const all = []; for (let i = 0; i < P.length; i++) { if (!F()[i]) get('selectPart')(i); for (let j = 0; j < 100 && !got[i]; j++) await wait(100); const r = await askPart(i, { t: 'meta' }); all.push(...(r?.items || []).map((x, p) => ({ ...x, n: i * 10 + p + 1 }))); } up({ t: 'meta', items: all, parts: P.map((p) => p.title) }); }
         if (m.t === 'count') { let n = 0; for (const i of Object.keys(got)) n += (await askPart(i, { t: 'count' }, 1500))?.n || 0; up({ t: 'count', n }); }
@@ -211,7 +221,7 @@
       const i = idx(e.source); if (i == null) return;
       if (m.t === 'act') return up({ t: 'act' });
       if (m.k && pend.has(m.k)) { pend.get(m.k)(m); pend.delete(m.k); return; }
-      if (m.t === 'ready') { got[i] = 1; askPart(i, { t: 'enter', state: saved[i] }, 100); }
+      if (m.t === 'ready') { got[i] = 1; askPart(i, { t: 'enter', state: saved[i], fixPos: posOf(i) }, 100); }
       if (m.t === 'state') { saved[i] = m.s; up({ t: 'state', s: { ...saved } }); }
     });
     return up({ t: 'ready', ok: true, parts: P.length });
@@ -237,10 +247,25 @@
     if (p && p.offsetParent) { p.value = 'tbv2026'; if (t && !t.value) t.value = 'TopExams'; for (const f of ['tryEnter', 'tryEnterGate']) if (has(f)) { get(f)(); break; } }
     if (!focused) { focused = true; focus(); if (document.querySelector('.audio-player-container')) [0, 400].forEach((ms) => setTimeout(() => scrollTo({ top: 0, behavior: 'instant' }), ms)); }
   };
+  // xatolar ustida ishlash: testning o'zi ochiladi, faqat berilgan savollar ajratib ko'rsatiladi
+  const fixMode = (ns) => {
+    const c = document.createElement('style'); c.textContent = '.timer-box,#answered-count{display:none!important}.txfix{outline:2px solid #e8b02e!important;outline-offset:3px;border-radius:6px;background-color:#fff6da!important}'; document.head.append(c);
+    document.querySelectorAll('.txs').forEach((b) => { b.textContent = 'Tekshirish'; }); if (has('timeLeft')) (0, eval)('timeLeft=360000');
+    let first = null;
+    for (const n of ns) {
+      const own = $$('input,select,.slot,[data-name],[data-q]').filter((e) => { const k = e.name || e.dataset.name || (e.dataset.q ? 'q' + e.dataset.q : '') || e.id, m = /(\d+)(?:\D(\d+))?$/.exec(k); return m && !e.closest('.nav-row,.nav,#nav,.bottom-bar') && !e.classList.contains('flag-btn') && n >= +m[1] && n <= +(m[2] > m[1] ? m[2] : m[1]); });
+      if (!own.length) continue; let b = own[0]; while (b.parentElement && b.parentElement !== document.body && !other(b.parentElement, own) && !own.every((e) => b.contains(e))) b = b.parentElement;
+      for (let k = 0; k < 4 && b.parentElement && b.parentElement !== document.body && !other(b.parentElement, own) && words(b.parentElement).length < 500; k++) b = b.parentElement;
+      b.classList.add('txfix'); first ||= [n, b];
+    }
+    $$('.subQuestion').forEach((x) => { if (/^\d+$/.test(clean(x.textContent)) && !ns.includes(+clean(x.textContent))) x.style.display = 'none'; });
+    $$('.nav [data-q],#nav [data-q]').forEach((x) => { if (!ns.includes(+x.dataset.q)) x.style.display = 'none'; });
+    if (first) { const [n, b] = first, nav = $$('.subQuestion').find((x) => clean(x.textContent) === String(n)); if (nav) nav.click(); else if (has('goToQuestion')) get('goToQuestion')(n); setTimeout(() => b.scrollIntoView({ block: 'center' }), 500); }
+  };
   let last = '';
   addEventListener('message', (e) => {
     const m = e.data; if (e.source !== parent || !m?.tx) return;
-    if (m.t === 'enter') { enter(); if (Array.isArray(m.hl)) { marks = m.hl; try { drawMarks(); } catch {} } if (m.state) try { put(m.state); } catch {} last = JSON.stringify(snap()); }
+    if (m.t === 'enter') { enter(); if (Array.isArray(m.hl)) { marks = m.hl; try { drawMarks(); } catch {} } const ns = m.fix || (m.fixPos && A.rows().filter((_, p) => m.fixPos.includes(p)).map((r) => r.n)); if (ns?.length) setTimeout(() => fixMode(ns), 150); if (m.state) try { put(m.state); } catch {} last = JSON.stringify(snap()); }
     if (m.t === 'meta') { enter(); up({ t: 'meta', k: m.k, items: A.items(), heads: heads(), doc: clean(document.title) }); }
     if (m.t === 'count') { let n = null; try { n = A.filled ? A.filled() : A.rows().filter((r) => String(r.given ?? '').trim()).length; } catch {} up({ t: 'count', k: m.k, n }); }
     if (m.t === 'submit') { if (!A.done()) A.submit(); const rows = A.rows(); if (m.k) up({ t: 'result', k: m.k, rows }); else finishUp(); }

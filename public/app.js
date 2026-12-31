@@ -759,7 +759,7 @@ async function route() {
   if (TRACK_PAGES[page] && TRACK_PAGES[page] !== track) setTrack(TRACK_PAGES[page]);
   document.body.classList.toggle('at-home', !page || page === 'about' || (['practice', 'tkt'].includes(page) && !a));
   const nav = page === 'tkt' && a === 'terms' ? 'terms' : page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
-    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home' }[page || ''] ?? page;
+    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home', fix: 'mistakes' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
@@ -767,7 +767,7 @@ async function route() {
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
     tkt: () => (a === 'terms' ? tktTerms() : tktPage()), typing: typingPage, profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
-    mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
+    mistakes: () => mistakesPage(a), fix: () => (me ? fixRun(+a, +b || 0) : signin()), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => { if (!a) return hubPage();
       const k = { 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;
@@ -804,7 +804,7 @@ start().catch(fail);
   const act = () => { lastAct = Date.now(); };
   ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove'].forEach((e) => addEventListener(e, act, { passive: true, capture: true }));
   addEventListener('message', (e) => { if (e.data?.tx && e.data.t === 'act') act(); }); // tayyor HTML test ichidagi harakat
-  const examPage = () => /^#\/(quiz|test|mock)\//.test(location.hash), playing = () => [...document.querySelectorAll('audio,video')].some((m) => !m.paused);
+  const examPage = () => /^#\/(quiz|test|mock|fix)\//.test(location.hash), playing = () => [...document.querySelectorAll('audio,video')].some((m) => !m.paused);
   setInterval(() => {
     if (!me || document.hidden) return;
     if (Date.now() - lastAct < (examPage() ? 600000 : 120000) || playing()) acc++;

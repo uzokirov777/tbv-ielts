@@ -72,25 +72,75 @@ async function resumeBlock() {
   box.innerHTML = `<h2 class="sec" style="margin-top:0">Davom ettirish</h2>${cards.slice(0, 3).join('')}`;
 }
 
+// ---- umumiy statistika: savol turi, bo'lim va xato sababi
+const near = (a, b) => { a = a.toLowerCase().trim(); b = b.toLowerCase().trim(); const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+const REASONS = { empty: ["Bo'sh qoldirilgan", "Vaqt yetmagan yoki javob topilmagan. Bilmasangiz ham biror javob yozing: IELTS'da xato uchun ball ayrilmaydi."], plural: ["Birlik va ko'plik (-s)", "So'z to'g'ri, lekin oxiridagi -s xato. Bo'sh joy oldidagi a, an, many, two kabi so'zlarga qarang."], spell: ['Imlo xatosi', "Javobni topgansiz, faqat yozilishi xato. Reading'da so'zni matndan harfma-harf ko'chiring."], ng: ["FALSE/NO va NOT GIVEN adashgan", "Matn gapning teskarisini aytsa, FALSE yoki NO. Bu haqda umuman gap bo'lmasa, NOT GIVEN."], wrong: ["Noto'g'ri javob", "Savoldagi kalit so'zning ma'nodoshini matndan toping va gapni oxirigacha o'qing."] };
+const reasonOf = (x) => { const g = String(x.given || '').trim(), as = String(x.answer || '').split(/\s+\/\s+/); if (!g) return 'empty'; const G = g.toUpperCase(); if (as.some((a) => [G, a.toUpperCase()].includes('NOT GIVEN') && [G, a.toUpperCase()].some((v) => ['FALSE', 'NO'].includes(v)))) return 'ng'; if (g.length < 3 || x.options?.length) return 'wrong'; if (as.some((a) => a.toLowerCase() + 's' === g.toLowerCase() || g.toLowerCase() + 's' === a.toLowerCase())) return 'plural'; return as.some((a) => a.length > 3 && near(a, g) <= (a.length > 7 ? 2 : 1)) ? 'spell' : 'wrong'; };
+function mkStats(list, types, filter, fixed, tries) {
+  const all = new Map(); tries.forEach((a) => (a.rows || []).forEach(([t, ok]) => { const k = typeKey(t), v = all.get(k) || [0, 0]; v[0] += ok ? 1 : 0; v[1]++; all.set(k, v); }));
+  const T = types.map(([k, n]) => ({ k, n, c: list.filter((x) => typeKey(x.type) === k).length, a: all.get(k) })).sort((a, b) => b.c - a.c), top = T[0].c;
+  const R = Object.keys(REASONS).map((k) => [k, list.filter((x) => reasonOf(x) === k).length]).filter((r) => r[1]).sort((a, b) => b[1] - a[1]), sk = ['reading', 'listening'].map((k) => [k, list.filter((x) => x.skill === k).length]).filter((x) => x[1]);
+  const pct = (n) => Math.round((n / list.length) * 100);
+  return `<section class="panel mks"><div class="mks-n"><div><b>${list.length}</b><span>tuzatilmagan xato</span></div>${sk.length > 1 ? sk.map(([k, n]) => `<div><b>${n}</b><span>${SKILL_UZ[k]}'da</span></div>`).join('') : ''}<div><b class="good">${fixed}</b><span>tuzatilgan</span></div></div>
+    <div class="mks-g"><div><h3>Qaysi savollarda</h3>${T.map((t) => `<button class="mkt${t.k === filter ? ' on' : ''}" data-f="${esc(t.k === filter ? '' : t.k)}" aria-pressed="${t.k === filter}"><span>${esc(t.n)}</span><b>${t.c} ta</b><i class="mkb"><i style="width:${Math.max(4, (t.c / top) * 100)}%"></i></i>${t.a ? `<small>${t.a[1]} savoldan ${t.a[0]} tasi to'g'ri</small>` : ''}</button>`).join('')}<p class="mute small">Turini bossangiz, pastda faqat shu xatolar qoladi.</p></div>
+    <div><h3>Nima sababdan</h3>${R.map(([k, n]) => `<div class="mkr"><span>${REASONS[k][0]}</span><b>${pct(n)}%</b><small>${n} ta</small></div>`).join('')}<p class="mk-adv">${esc(REASONS[R[0][0]][1])}</p></div></div></section>`;
+}
+let mkQuiz = 0; // eski (matnli) testlar uchun mashq qaysi testdan
+const mkName = (x) => { const part = String(x.part || '').replace(/^(Passage|Part) \d:?\s*/, ''), sk = { reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill] || ''; return x.np > 1 && x.html ? [part || x.title, `${sk} ${x.title}, ${x.skill === 'reading' ? 'Passage' : 'Part'} ${x.pi + 1}`] : [x.title, sk]; };
+const mkItem = (x) => `<div class="mk ${x.now == null ? '' : x.now ? 'is-ok' : 'is-no'}"><p class="mk-q" lang="en"><b>${x.n}.</b> ${esc(x.q)}</p>
+  <p class="${x.now ? 'good' : 'bad'}">${x.now != null ? 'Hozirgi javobingiz' : 'Sizning javobingiz'}: <b>${esc(x.now != null ? x.mine : x.given) || "bo'sh"}</b></p>
+  ${x.now ? '' : `<p class="good">To'g'ri javob: <b>${esc(fullAns(x.answer, x.options))}</b></p>`}${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</div>`;
+// xatolarni testning o'zida qayta ishlash
+async function fixRun(id, pi) {
+  const all = (await api('mistakes')).filter((x) => x.html), f = store.get('mfilter') || '', here = all.filter((x) => x.quiz === id && x.pi === pi);
+  let list = here.filter((x) => !f || typeKey(x.type) === f); if (!list.length) list = here;
+  if (!list.length) return location.replace('#/mistakes');
+  const x0 = list[0], ns = list.map((x) => x.n), name = mkName(x0);
+  app.innerHTML = `<div class="hx"><div class="hx-top"><a class="btn" href="#/mistakes" aria-label="Chiqish">←</a><b>${esc(name[0])}</b><button class="primary" id="hsend">Tekshirish</button></div>
+    <p class="fixbar"><b>${list.length} ta xato</b><span>Sariq bilan ajratilgan savol${list.length > 1 ? 'lar' : ''}ga qayta javob bering: ${ns.join(', ')}</span></p>
+    <div class="hx-f"><div class="loading"><span></span><span></span><span></span></div><iframe title="${esc(name[0])}" allow="autoplay; fullscreen" src="/api/quizzes/${id}/page${x0.skill === 'reading' && x0.np === 3 ? '?only=' + (pi + 1) : ''}"></iframe></div><div class="err"></div></div>`;
+  document.body.classList.add('in-exam', 'in-html');
+  const fr = $('.hx iframe'), send = (m) => fr.contentWindow?.postMessage({ tx: 1, ...m }, '*'); let done = false;
+  const finish = async (rows) => {
+    if (done) return; done = true; const by = new Map(rows.map((r) => [r.n, r]));
+    list.forEach((x) => { const r = by.get(x.n); x.now = r?.ok === true; x.mine = String(r?.given ?? ''); });
+    const ok = list.filter((x) => x.now); try { await api('mistakes/fix', { quiz: id, ok: ok.map((x) => x.idx) }); } catch (e) { done = false; $('.hx .err').textContent = e.message; return; }
+    cleanup?.(); cleanup = null; scrollTo(0, 0);
+    const rest = all.filter((x) => !(x.quiz === id && x.pi === pi)), nx = rest[0], left = here.length - ok.length;
+    app.innerHTML = `<h1 class="me-h">${ok.length === list.length ? 'Hammasini topdingiz!' : `${list.length} tadan ${ok.length} tasini topdingiz`}</h1>
+      <p class="mute">${ok.length ? "To'g'ri topganlaringiz daftardan o'chdi." : ''}${left ? ` ${left} tasi daftarda qoldi. Izohini o'qib, keyinroq yana urinib ko'ring.` : ''}</p>
+      <div class="cta">${left ? `<button class="btn" id="again">Qolganini yana ishlash</button>` : ''}${nx ? `<a class="btn primary" href="#/fix/${nx.quiz}/${nx.pi}">Keyingi: ${esc(mkName(nx)[0])}</a>` : ''}<a class="btn" href="#/mistakes">Xatolar daftari</a></div>
+      <section class="panel mkg">${[...list].sort((a, b) => a.now - b.now || a.n - b.n).map(mkItem).join('')}</section>`;
+    if ($('#again')) $('#again').onclick = () => route();
+  };
+  const onMsg = (e) => { const m = e.data; if (e.source !== fr.contentWindow || !m?.tx) return;
+    if (m.t === 'ready') { $('.hx .loading')?.remove(); send({ t: 'enter', fix: ns }); } if (m.t === 'bar') $('.hx')?.classList.add('one'); if (m.t === 'back') location.hash = '#/mistakes'; if (m.t === 'ask') send({ t: 'submit' }); if (m.t === 'result') finish(m.rows); };
+  addEventListener('message', onMsg); $('#hsend').onclick = () => send({ t: 'submit' });
+  cleanup = () => { removeEventListener('message', onMsg); document.body.classList.remove('in-exam', 'in-html'); };
+}
+
 async function mistakesPage(mode) {
   if (!me) return signin();
-  const list = (await api('mistakes')).filter((x) => (x.skill === 'tkt') === (track === 'tkt'));
+  const [every, fixed, tries] = await Promise.all([api('mistakes'), api('mistakes/fixed').catch(() => ({ n: 0 })), api('attempts').catch(() => [])]);
+  const list = every.filter((x) => (x.skill === 'tkt') === (track === 'tkt'));
   if (mode === 'practice') return mistakesPractice(list);
   let filter = store.get('mfilter') || '';
   if (filter && !list.some((x) => typeKey(x.type) === filter)) filter = '';
   const types = [...new Map(list.map((x) => [typeKey(x.type), x.type])).entries()];
   const draw = () => {
     const items = list.filter((x) => !filter || typeKey(x.type) === filter);
+    const groups = [...items.reduce((m, x) => { const k = x.quiz + ':' + (x.html ? x.pi : 0); (m.get(k) || m.set(k, []).get(k)).push(x); return m; }, new Map()).values()];
     app.innerHTML = `${meTabs('mistakes')}
-      <p class="mute">Testlarda xato qilgan savollaringiz shu yerga yig'iladi. Keyin to'g'ri topsangiz, daftardan o'chadi.</p>
-      ${list.length ? `<div class="mk-top"><div class="tabs">${[['', `Hammasi (${list.length})`], ...types.map(([k, n]) => [k, `${n} (${list.filter((x) => typeKey(x.type) === k).length})`])]
-        .map(([k, n]) => `<button data-f="${esc(k)}" class="${k === filter ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
-        <a class="btn primary" href="#/mistakes/practice"> Xatolar ustida ishlash (${items.length})</a></div>
-      ${items.map((x) => `<div class="panel mk"><div class="mk-meta mute">${((k) => (k && !x.title.includes(k) ? k + ', ' : ''))({ reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill])}${esc(x.title)}, ${x.n}-savol</div>
-        <p class="mk-q" lang="en">${esc(x.q)}</p>
-        <div class="mk-ans"><span class="bad">${x.given ? `Sizning javobingiz: <b>${esc(x.given)}</b>` : 'Javob berilmagan'}</span></div>
-        <details><summary>To'g'ri javobni ko'rish</summary><p class="good">${ic('check', 14)} <b>${esc(fullAns(x.answer, x.options))}</b></p>${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</details></div>`).join('')}`
+      <p class="mute">Xato qilgan savollaringizni o'sha testning o'zida, matni yoki audiosi bilan qayta ishlaysiz. To'g'ri topganingiz daftardan o'chadi.</p>
+      ${list.length ? `${mkStats(list, types, filter, fixed.n, tries)}
+      ${filter ? `<div class="tip mk-tip">${ic('target', 18)}<div>${esc(tipFor(types.find((t) => t[0] === filter)?.[1]))}</div></div>` : ''}
+      <h2 class="sec mk-sec">${filter ? esc(types.find((t) => t[0] === filter)[1]) + ', testlar bo\'yicha' : "Testlar bo'yicha"} <small class="mute">${groups.length} ta</small></h2>${items.some((x) => !x.given) ? '<p class="mute small mk-leg"><span class="mk-ns"><i>5</i></span> xato javob <span class="mk-ns"><i class="e">5</i></span> bo\'sh qoldirilgan</p>' : ''}
+      ${groups.map((g) => { const x = g[0], name = mkName(x);
+        return `<section class="panel mkg"><div class="mkg-h">${ib(x.skill === 'tkt' ? 'tkt' : x.skill)}<div><b>${esc(name[0])}</b><small class="mute">${esc(name[1])}</small></div>
+          <a class="btn primary" ${x.html ? `href="#/fix/${x.quiz}/${x.pi}"` : `href="#/mistakes/practice" data-q="${x.quiz}"`}>Qayta ishlash</a></div>
+          <details><summary>${x.total && !filter ? `${x.total} savoldan ` : ''}<b>${g.length} ta xato</b><span class="mk-ns">${g.map((y) => `<i class="${y.given ? '' : 'e'}">${y.n}</i>`).join('')}</span></summary>${g.map(mkItem).join('')}</details></section>`; }).join('')}`
       : empty('check', "Xatolar daftari bo'sh", "Bitta test ishlang, xato qilgan savollaringiz shu yerda chiqadi.", go(track === 'tkt' ? 'tterms' : 'reading'))}`;
+    $$('[data-q]').forEach((b) => (b.onclick = () => { mkQuiz = +b.dataset.q; }));
     $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; store.set('mfilter', filter); draw(); }));
   };
   draw();
@@ -98,7 +148,7 @@ async function mistakesPage(mode) {
 
 async function mistakesPractice(all) {
   const filter = store.get('mfilter') || '';
-  const list = all.filter((x) => !filter || typeKey(x.type) === filter);
+  const list = all.filter((x) => !x.html && (!mkQuiz || x.quiz === mkQuiz) && (!filter || typeKey(x.type) === filter));
   if (!list.length) return (location.hash = '#/mistakes');
   const quizCache = {};
   let i = 0, fixedN = 0;

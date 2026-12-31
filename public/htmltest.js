@@ -85,6 +85,15 @@ async function htmlImport(file, note) {
   await api('admin/quizzes/html', { skill: listening ? 'listening' : 'reading', title, file: page, src: file.name, parts, premium: false });
   return { title, skill: listening ? 'Listening' : 'Reading', n: items.length, a: first, b: last };
 }
+// yuklangan testlarning savol matnini HTML faylning o'zidan qayta o'qish (admin): refreshTexts()
+async function refreshTexts(ids) {
+  const log = [];
+  for (const t of (await api('quizzes')).filter((x) => !ids || ids.includes(x.id))) {
+    const r = await new Promise((ok) => { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:-3000px;width:1200px;height:800px'; const end = (v) => { clearTimeout(T); removeEventListener('message', h); f.remove(); ok(v); }, T = setTimeout(() => end(null), 40000), h = (e) => { if (e.source !== f.contentWindow || !e.data?.tx) return; if (e.data.t === 'ready') setTimeout(() => f.contentWindow?.postMessage({ tx: 1, t: 'meta' }, '*'), 200); if (e.data.t === 'meta') end(e.data.items); }; addEventListener('message', h); f.onload = () => { setTimeout(() => { if (f.contentWindow && !f.dataset.r) end(null); }, 38000); }; f.src = `/api/quizzes/${t.id}/page`; document.body.append(f); });
+    if (r) { const j = await api(`admin/quizzes/${t.id}/texts`, { items: r.map(({ n, q }) => ({ n, q })) }); if (j.n) log.push([t.id, t.title, j.n]); } else log.push([t.id, t.title, 'o\'qilmadi']);
+  }
+  return log;
+}
 // zip ichidagi HTML fayllar: ro'yxat oxiridagi jadvaldan o'qiladi, har fayl navbati kelganda ochiladi
 async function unzipList(z) {
   const tail = new DataView(await z.slice(Math.max(0, z.size - 66000)).arrayBuffer()); let e = tail.byteLength - 22; while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;

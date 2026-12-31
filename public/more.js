@@ -527,7 +527,7 @@ function examClock(key) {
   };
 }
 // "B" o'rniga variantning to'liq matni
-const fullAns = (a, options) => (/^[a-z]$/i.test(a || '') && (options || []).find((o) => o.toLowerCase().startsWith(a.toLowerCase() + ')'))) || a;
+const fullAns = (a, options) => { const o = /^[a-z]$/i.test(a || '') && (options || []).find((o) => o.toLowerCase().startsWith(a.toLowerCase() + ')')); return o && o.slice(2).trim().toLowerCase() !== a.toLowerCase() ? o : a; };
 async function quiz(id, arg) {
   const mock = /^mock-(\d+)$/.exec(arg || '')?.[1];
   const t = await api('quizzes/' + id);

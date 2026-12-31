@@ -5,7 +5,7 @@ const planTask = (t, p) => ({
   listening: ['Listening testi', t.title ? '#/quiz/' + t.id : '#/practice/listening'],
   writing: [`Writing Task ${t.part}`, '#/practice/writing'],
   mock: ["Mock exam, to'liq", '#/mock'],
-  mistakes: ["Xatolar daftari", '#/mistakes/practice'],
+  mistakes: ["Xatolar daftari", '#/mistakes'],
   colloc: [`${p.collocN} ta collocation takrorlash`, '#/practice/collocations'],
   typing: ['Typing trener, bitta mashq', '#/typing'],
 }[t.kind]);

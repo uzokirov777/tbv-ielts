@@ -788,10 +788,10 @@ function mistakesOf(uid) {
   const cache = new Map(), out = [];
   for (const [k, { a, r, i }] of latest) {
     if (r.ok || (fixed.get(k) || 0) > a.created) continue;
-    if (!cache.has(a.test_id)) { const x = q('SELECT title, data, hidden FROM quizzes WHERE id=?').get(a.test_id); cache.set(a.test_id, x && !x.hidden ? { title: x.title, items: quizItems(JSON.parse(x.data)) } : null); }
+    if (!cache.has(a.test_id)) { const x = q('SELECT title, data, hidden FROM quizzes WHERE id=?').get(a.test_id); cache.set(a.test_id, x && !x.hidden ? ((d) => ({ title: x.title, items: quizItems(d), html: !!d.html, parts: d.parts.map((p) => p.title), pn: d.parts.map((p) => p.items.filter((i) => !i.note).length) }))(JSON.parse(x.data)) : null); }
     const t = cache.get(a.test_id), it = t?.items[i];
     if (!it) continue;
-    out.push({ quiz: a.test_id, title: t.title, skill: a.skill, idx: i, n: r.n, type: r.type, q: it.q, options: it.options, pi: it.pi, given: r.given, answer: r.answer, explain: r.explain, created: a.created });
+    out.push({ quiz: a.test_id, title: t.title, skill: a.skill, idx: i, n: r.n, type: r.type, q: it.q, options: it.options, pi: it.pi, html: t.html, np: t.parts.length, part: t.parts[it.pi], total: t.pn[it.pi], given: r.given, answer: r.answer, explain: r.explain, created: a.created });
   }
   return out.sort((x, y) => y.created - x.created || x.n - y.n);
 }
@@ -1407,6 +1407,7 @@ async function api(req, res, url) {
       await needChannel(user);
       const d = JSON.parse(t.data); if (!d.html) fail(404, 'Test topilmadi');
       const day = Math.floor(Date.now() / 864e5);
+      const want = Number(url.searchParams.get('only')); if (!d.only && t.skill === 'reading' && d.parts.length === 3 && d.parts[want - 1]) { d.only = want; d.parts = [d.parts[want - 1]]; } // xatolar daftari: to'liq testning bitta passage'i
       const page = fs.readFileSync(path.join(FILES, d.html), 'utf8').replace('<script src="/ht.js">', (m) => (d.only ? `<script>window.__txOnly=${Number(d.only)};window.__txRange=[${Number(d.parts[0].items[0].n)},${Number(d.parts[0].items.at(-1).n)}]</script>` : '') + m).replace(/\/audio\/([a-f0-9]{24}\.(?:mp3|m4a|ogg))/g, (m, f) => `${m}?k=${audioKey(f, day)}`);
       res.setHeader('Content-Security-Policy', "sandbox allow-scripts allow-modals allow-popups; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
@@ -1686,6 +1687,21 @@ async function api(req, res, url) {
       const ok = isCorrect(it, str(b.answer, 500));
       if (ok) q('INSERT OR REPLACE INTO fixed VALUES(?,?,?,?)').run(user.id, Number(b.quiz), Number(b.idx), Date.now());
       return send(res, 200, { ok, answer: it.answers[0], explain: it.explain || null });
+    }
+    case 'GET /api/mistakes/fixed':
+      need();
+      return send(res, 200, { n: q('SELECT COUNT(*) n FROM fixed WHERE user_id=?').get(user.id).n });
+    case 'POST /api/mistakes/fix': { // testning o'zida qayta ishlangan xatolar
+      need();
+      const b = await readJson(req), id = Number(b.quiz), t = q('SELECT data FROM quizzes WHERE id=?').get(id) || fail(404, 'Test topilmadi'), n = quizItems(JSON.parse(t.data)).length;
+      for (const x of (Array.isArray(b.ok) ? b.ok : []).slice(0, 60)) if (Number.isInteger(x) && x >= 0 && x < n) q('INSERT OR REPLACE INTO fixed VALUES(?,?,?,?)').run(user.id, id, x, Date.now());
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/quizzes/:id/texts': { // savol matnlarini yangilash (javoblar va soni o'zgarmaydi)
+      admin(); const b = await readJson(req), t = q('SELECT data FROM quizzes WHERE id=?').get(id) || fail(404, 'Test topilmadi'), d = JSON.parse(t.data), by = new Map((Array.isArray(b.items) ? b.items : []).map((x) => [Number(x.n), str(x.q, 400)])); let k = 0;
+      for (const x of d.parts.flatMap((p) => p.items)) { const v = by.get(x.n); if (v && v !== x.q) { x.q = v; k++; } }
+      if (k) q('UPDATE quizzes SET data=? WHERE id=?').run(JSON.stringify(d), id);
+      return send(res, 200, { ok: true, n: k });
     }
     case 'GET /api/mocks': {
       const sets = q('SELECT * FROM mocks ORDER BY id DESC').all().map((m) => ({ id: m.id, title: m.title, premium: !!m.premium, locked: mockLocked(m, user),
