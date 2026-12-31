@@ -482,3 +482,4 @@ body.in-start .site-foot,body.in-start .tabbar{display:none}
 }
 .plans .tarif small{font-weight:400}
 @media(max-width:820px){.plans .tarif .tf-p{justify-self:end}.plans .tarif small{font-size:14px;white-space:nowrap}.plans .tarif,:root[data-theme=dark] .plans .tarif{column-gap:12px;padding:16px}.plans .tarif em{font-size:12.5px;padding:3px 7px;white-space:nowrap}}
+.tf-c{font-style:normal;font-size:14px;font-weight:700;color:var(--green);margin-left:6px;white-space:nowrap}

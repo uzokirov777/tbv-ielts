@@ -483,13 +483,12 @@ function offerHTML() {
 // Tarif narxi oyiga qancha tushadi va eng qisqa tarifga nisbatan qancha tejaladi
 function planMath(plans) {
   const mon = (x) => (x.d === 365 ? 12 : x.d / 30), timed = plans.filter((x) => x.d), base = [...timed].sort((a, b) => a.d - b.d)[0];
-  const rows = plans.map((x) => { const save = x.d && base && x !== base ? Math.round((base.p / mon(base)) * mon(x) - x.p) : 0;
-    return { ...x, month: x.d && mon(x) !== 1 ? Math.round(x.p / mon(x) / 100) * 100 : 0, save: save >= 500 ? Math.round(save / 500) * 500 : 0 }; });
-  const best = Math.max(...rows.map((r) => r.save));
-  return rows.map((r) => ({ ...r, best: r.save > 0 && r.save === best }));
+  const rows = plans.map((x) => { const full = x.d && base && x !== base ? (base.p / mon(base)) * mon(x) : 0, save = full ? Math.round(full - x.p) : 0;
+    return { ...x, month: x.d && mon(x) !== 1 ? Math.round(x.p / mon(x) / 100) * 100 : 0, save: save >= 500 ? Math.round(save / 500) * 500 : 0, pct: save >= 500 ? Math.round((save / full) * 100) : 0 }; });
+  return rows;
 }
 const planCards = (rows, on, pick) => `<div class="plans">${rows.map((x) => `<label class="tarif${x.d === on ? ' on' : ''}">${pick ? `<input type="radio" name="plan" value="${x.d}"${x.d === on ? ' checked' : ''}>` : ''}
-    <b>${planName(x.d)}</b><span class="tf-p">${som(x.p)} so'm</span>${x.month ? `<small>oyiga ${som(x.month)} so'm</small>` : x.d ? '' : "<small>bir marta to'lov</small>"}${x.save ? `<em>${som(x.save)} so'm tejaysiz</em>` : ''}</label>`).join('')}</div>`;
+    <b>${planName(x.d)}${x.pct ? ` <i class="tf-c" aria-label="${x.pct}% arzon">−${x.pct}%</i>` : ''}</b><span class="tf-p">${som(x.p)} so'm</span>${x.month ? `<small>oyiga ${som(x.month)} so'm</small>` : x.d ? '' : "<small>bir marta to'lov</small>"}${x.save ? `<em>${som(x.save)} so'm tejaysiz</em>` : ''}</label>`).join('')}</div>`;
 // Karta orqali to'lov: tarif, karta, chek va chek holati
 let payPlan = null;
 async function payBox() {

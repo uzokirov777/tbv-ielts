@@ -104,8 +104,8 @@ function plans() {
   return [{ d: 0, p: PRICE_SUM }]; // admin tarif belgilamaguncha: hozirgi doimiy taklif
 }
 // eng qisqa tarifning oylik narxiga nisbatan tejaladigan summa
-const planSave = (x) => { const m = (y) => (y.d === 365 ? 12 : y.d / 30), base = plans().filter((y) => y.d).sort((p, r) => p.d - r.d)[0]; if (!x.d || !base || base.d === x.d) return 0; const s = Math.round(((base.p / m(base)) * m(x) - x.p) / 500) * 500; return s > 0 ? s : 0; };
-const saveText = (x) => (planSave(x) ? `, ${planSave(x).toLocaleString('ru-RU')} so'm tejaysiz` : '');
+const planSave = (x) => { const m = (y) => (y.d === 365 ? 12 : y.d / 30), base = plans().filter((y) => y.d).sort((p, r) => p.d - r.d)[0]; if (!x.d || !base || base.d === x.d) return null; const full = (base.p / m(base)) * m(x), s = Math.round((full - x.p) / 500) * 500; return s > 0 ? { sum: s, pct: Math.round(((full - x.p) / full) * 100) } : null; };
+const saveText = (x) => { const s = planSave(x); return s ? ` (−${s.pct}%, ${s.sum.toLocaleString('ru-RU')} so'm tejaysiz)` : ''; };
 const planName = (d) => !d ? 'Doimiy' : d === 365 ? '12 oylik' : d % 30 === 0 ? `${d / 30} oylik` : `${d} kunlik`;
 const fmtDate = (ms) => { const d = new Date(ms + 5 * 3600000); return `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`; };
 // Premiumni uzaytirish: amaldagi muddat tugamagan bo'lsa, ustiga qo'shiladi
@@ -449,7 +449,7 @@ async function payStart(chatId, tg) {
   if (!getSetting('card')) return say("Karta raqami hozircha kiritilmagan. Iltimos, admin bilan bog'laning 👇", adminBtn());
   const ps = plans();
   if (ps.length === 1) return payCard(chatId, tg, ps[0].d);
-  return say("💳 Premium tarifini tanlang 👇", { inline_keyboard: ps.map((x) => [{ text: `${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm${saveText(x)}`, callback_data: 'plan:' + x.d }]) });
+  return say("💳 Premium tarifini tanlang 👇", { inline_keyboard: ps.map((x) => [{ text: `${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm${planSave(x) ? ` (−${planSave(x).pct}%)` : ''}`, callback_data: 'plan:' + x.d }]) });
 }
 async function payCard(chatId, tg, d) {
   const plan = plans().find((x) => x.d === d);
