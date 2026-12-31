@@ -274,8 +274,8 @@ async function landing(idp) {
   const start = me ? '#/practice/reading' : '#/signin';
   app.innerHTML = `
   <section class="land-hero">
-    <div class="lh-text"><h1>IELTS'ni imtihondagidek oynada mashq qiling</h1>
-      <p>Listening, Reading, Writing va Mock exam, TKT hamda o'zbekcha tarjimali Collocations. Pastdagi namunada javobni belgilab ko'ring.</p>
+    <div class="lh-text"><h1>IELTS'ga haqiqiy imtihondagidek tayyorlaning</h1>
+      <p>Kompyuter formatidagi IELTS testlari, mock imtihon va tarjimali iboralar bir joyda. Pastdagi namunada o'zingizni sinab ko'ring.</p>
       <div class="cta"><a class="btn primary lg" href="${start}">Bepul boshlash</a><a class="btn lg ghost" href="#/practice/reading">Testlarni ko'rish</a></div></div>
     <div class="land-stage"><div class="demo-t" id="demo"></div></div>
   </section>

@@ -272,7 +272,7 @@ button,.btn{transition:background .12s,border-color .12s,color .12s,transform .1
 .ev{transition:none;-webkit-box-decoration-break:clone;box-decoration-break:clone}.ev.lit{background:linear-gradient(var(--mark),var(--mark)) 0 0/100% 100% no-repeat}.ev.lit.sweep{animation:mark .75s .1s ease-out backwards}@keyframes mark{from{background-size:0 100%}}
 .dm-q.fresh .dm-why{animation:open .3s var(--ez)}@keyframes open{from{opacity:0;height:0;margin-top:0}}.dm-why{overflow:hidden}
 .dm-q.fresh .dm-o button.ok,.dm-q.fresh .dm-o button.no{animation:set .28s var(--ez)}@keyframes set{from{transform:scale(.9)}}
-.land-hero .lh-text>*{animation:none}.land-hero h1{animation:wipe .7s var(--ez) both!important}@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -5% -20% 0)}}
+.land-hero .lh-text>*{animation:none}.land-hero h1{animation:none!important}
 .land-hero .demo-t{animation:rise .6s var(--ez) backwards}@keyframes rise{from{transform:translateY(36px)}}
 /* topshiriq bajarildi */
 .task.ok>span:last-child{text-decoration:none!important;color:var(--mute);background:linear-gradient(currentColor,currentColor) 0 52%/100% 1.5px no-repeat;justify-self:start;flex:0 1 auto}
@@ -525,3 +525,4 @@ h1,.me-h,.greet h1{font-weight:530;letter-spacing:-.02em}
 button,.btn,.primary{font-weight:520}
 .plans .tarif .tf-p,.paycard .pc-sum{font-weight:540;letter-spacing:-.02em}
 [lang=en] b,[lang=en] strong,b[lang=en]{font-weight:560}
+@media(min-width:821px){.land-hero .lh-text{max-width:940px}.land-hero h1{font-size:clamp(40px,4.9vw,60px)}}
