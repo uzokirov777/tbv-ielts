@@ -92,7 +92,7 @@ async function practice() {
   ${practiceTabs('writing')}
   ${pHero('writing', 'Writing', "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing")}
   <p class="tylink"><a href="#/typing">Typing trener</a> Kompyuterda yozish tezligingizni oshiring: 30 soniyadan 250 so'zgacha.</p>
-  <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
+  <div class="pfilters${tests.length < 6 ? ' few1' : ''}"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
     <span class="grow"></span><span class="mute" id="count"></span></div>
   <div class="tlist wlist" id="grid"></div><div id="mat"></div>`;
@@ -306,17 +306,18 @@ const SKILL_NAMES = { listening: 'Listening', reading: 'Reading', writing: 'Writ
 function bandChart(list) {
   const done = list.filter((a) => a.status === 'done' && a.band != null).sort((p, q) => p.created - q.created);
   if (!done.length) return '';
-  const W = 640, H = 240, L = 34, R = 12, T = 14, B = 28;
-  const t0 = done[0].created, t1 = done.at(-1).created, span = Math.max(t1 - t0, 1);
-  const x = (t) => (done.length === 1 ? (L + W - R) / 2 : L + ((t - t0) / span) * (W - L - R));
-  const y = (b) => T + (1 - b / 9) * (H - T - B);
-  const grid = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => `<line x1="${L}" x2="${W - R}" y1="${y(b)}" y2="${y(b)}" class="gl"/><text x="${L - 8}" y="${y(b) + 4}" text-anchor="end" class="gt">${b}</text>`).join('');
+  const m = innerWidth < 640, W = m ? 350 : 760, H = m ? 210 : 230, L = 26, R = 12, T = 14, B = 28;
+  // urinishlar ketma-ket, teng oraliqda: bir kunda ishlangan testlar ham ustma-ust tushmaydi
+  const t0 = done[0].created, t1 = done.at(-1).created, lo = Math.max(0, Math.floor(Math.min(...done.map((a) => a.band))) - 1);
+  const x = (i) => (done.length === 1 ? (L + W - R) / 2 : L + 14 + (i / (done.length - 1)) * (W - L - R - 28));
+  const y = (b) => T + (1 - (b - lo) / (9 - lo)) * (H - T - B);
+  const grid = Array.from({ length: 10 - lo }, (_, i) => lo + i).map((b) => `<line x1="${L}" x2="${W - R}" y1="${y(b)}" y2="${y(b)}" class="gl"/><text x="${L - 8}" y="${y(b) + 4}" text-anchor="end" class="gt">${b}</text>`).join('');
   const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek'];
   const fmt = (t) => { const d = new Date(t); return `${d.getDate()}-${MON[d.getMonth()]}`; };
-  const xl = done.length > 1 ? `<text x="${L}" y="${H - 8}" class="gt">${fmt(t0)}</text><text x="${W - R}" y="${H - 8}" text-anchor="end" class="gt">${fmt(t1)}</text>` : `<text x="${x(t0)}" y="${H - 8}" text-anchor="middle" class="gt">${fmt(t0)}</text>`;
+  const xl = done.length > 1 ? `<text x="${L}" y="${H - 8}" class="gt">${fmt(t0)}</text><text x="${W - R}" y="${H - 8}" text-anchor="end" class="gt">${fmt(t1)}</text>` : `<text x="${x(0)}" y="${H - 8}" text-anchor="middle" class="gt">${fmt(t0)}</text>`;
   const skills = Object.keys(SKILL_COLORS).filter((k) => done.some((a) => a.skill === k));
   const lines = skills.map((k) => {
-    const pts = done.filter((a) => a.skill === k).map((a) => [x(a.created), y(a.band), a]);
+    const pts = done.filter((a) => a.skill === k).map((a) => [x(done.indexOf(a)), y(a.band), a]);
     return `<polyline fill="none" stroke="${SKILL_COLORS[k]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p[0] + ',' + p[1]).join(' ')}"/>` +
       pts.map(([px, py, a]) => `<circle cx="${px}" cy="${py}" r="4.5" fill="var(--card, #fff)" stroke="${SKILL_COLORS[k]}" stroke-width="2.5"><title>${esc(a.title)} — ${a.band}</title></circle>`).join('');
   }).join('');
@@ -325,8 +326,7 @@ function bandChart(list) {
     return `<span class="lg"><i style="background:${SKILL_COLORS[k]}"></i>${SKILL_NAMES[k]} <b>${b.at(-1)}</b>${d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}</small>` : ''}</span>`;
   }).join('');
   return `<div class="panel chart"><div class="row"><h3 style="margin:0">Band o'sishi</h3><div class="legend">${legend}</div></div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Band o'sish grafigi">${grid}${xl}${lines}</svg>
-    <p class="mute small" style="margin:4px 0 0">Nuqta ustiga bosing — test nomi va bandi chiqadi. ▲/▼ — birinchi natijaga nisbatan o'zgarish.</p></div>`;
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Band o'sish grafigi">${grid}${xl}${lines}</svg></div>`;
 }
 async function progress() {
   if (!me) return signin();
@@ -336,7 +336,7 @@ async function progress() {
   const chart = bandChart(list);
   app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Barcha urinishlar</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
-    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || '<p class="mute">Hali test ishlamagansiz.</p>');
+    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || empty('reading', 'Hali test ishlamagansiz', "Birinchi testdan keyin band, savol turlari bo'yicha tahlil va xatolaringiz shu yerda ko'rinadi.", go('reading')));
   typeAnalysis($('#tanalysis'), list);
 }
 

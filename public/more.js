@@ -45,7 +45,11 @@ const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kal
 const TAB_DESC = { 'cd-tests': '400+ CDI formatidagi test: haqiqiy imtihon formatida mashq', collocations: "Eng kerakli iboralar tayyor o'zbekcha tarjimasi bilan",
   books: 'Collocations in Use I va II: 12 mavzu, 740+ ibora', 'writing-questions': "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing", shadowing: 'Shadowing marafoni: talaffuz va intonatsiya, 30 kun',
   articles: '42-Day Article Challenge: New Scientist maqolalari, har kuni 1 ta', 'stop-repeat-write': 'Listening Challenge: Stop – Repeat – Write, 27 kun', bonus: "Qo'shimcha materiallar" };
-const empty = (icon, title, text) => `<div class="empty"><b>${title}</b><span>${text}</span></div>`;
+const empty = (icon, title, text, act = '') => `<div class="empty"><b>${title}</b><span>${text}</span>${act ? `<div class="cta">${act}</div>` : ''}</div>`;
+// bo'sh sahifada ham o'quvchi qiladigan ish bo'lsin
+const CHAN = '<a class="btn" href="https://t.me/topic_based_vocabulary" target="_blank" rel="noopener">Kanalda kuzatish</a>';
+const go = (k) => ({ reading: '<a class="btn primary" href="#/practice/reading">Reading testlari</a>', tkt: '<a class="btn primary" href="#/tkt-reg">TKT ro\'yxatdan o\'tish</a>' + CHAN, soon: '<a class="btn primary" href="#/practice/reading">Reading testlari</a>' + CHAN, typing: '<a class="btn primary" href="#/typing">Typing trener</a>' + CHAN }[k]);
+const few = (list) => (list.length < 6 ? ' few' : ''); // test kam bo'lsa, filtrlar ko'rsatilmaydi
 // Tariflar serverdan keladi (/api/me → plans): [{d: kun (0 = doimiy), p: so'm}]
 window.PLANS = [{ d: 0, p: 49000 }];
 const som = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
@@ -119,8 +123,8 @@ async function tktPage() {
   const list = all.filter((t) => t.skill === 'tkt').map((t, i) => ({ ...t, i, mod: (TKT_MODS.find(([, , re]) => re.test(t.title)) || [''])[0] }));
   const mods = TKT_MODS.filter(([k]) => list.some((t) => t.mod === k));
   if (!mods.some(([k]) => k === tkf.mod)) tkf.mod = 'all';
-  app.innerHTML = `${pHero('cap', 'TKT exam', "Cambridge Teaching Knowledge Test: o'qituvchilar uchun. Module 1, 2, 3 bo'yicha real formatdagi testlar", `${list.length} ta test`)}
-    <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tkf.find)}"></label>
+  app.innerHTML = `${pHero('cap', 'TKT exam', "Cambridge Teaching Knowledge Test: o'qituvchilar uchun. Module 1, 2, 3 bo'yicha real formatdagi testlar", list.length ? `${list.length} ta test` : '')}
+    <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tkf.find)}"></label>
       ${mods.length ? `<div class="seg">${[['all', 'Hammasi'], ...mods].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
       ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}</div>
@@ -133,7 +137,7 @@ async function tktPage() {
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, r = best.get(t.title);
       return testRow({ cls: 'sk-tkt' + (r ? ' isdone' : ''), title: t.title, sub: t.mod ? TKT_MODS.find(([k]) => k === t.mod)[1] : '', cols: [`${t.count} savol`, `${t.count} daqiqa`],
         res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Qayta ishlash' : 'Boshlash' }); }).join('')
-      || (list.length ? empty('search', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.") : empty('cap', 'Tez orada', "TKT testlari yaqin orada qo'shiladi."));
+      || (list.length ? empty('search', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.") : empty('cap', 'Tez orada', "TKT testlari qo'shilganda kanalda xabar beramiz. Imtihonga hozirdan yozilishingiz mumkin.", go('tkt')));
   };
   $('#find').oninput = (e) => { tkf.find = e.target.value; draw(); };
   $$('[data-mod]').forEach((x) => (x.onclick = () => { tkf.mod = x.dataset.mod; draw(); }));
@@ -153,8 +157,8 @@ async function skillTests(skill) {
   if (!kinds.some((k) => k[0] === tf.kind)) tf.kind = 'all';
   const [, , name] = SKILLS.find((x) => x[0] === skill);
   app.innerHTML = `${practiceTabs(skill)}
-    ${pHero(skill, name, DESC[skill], `${list.length} ta test`)}
-    <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tf.find)}"></label>
+    ${pHero(skill, name, DESC[skill], list.length ? `${list.length} ta test` : '')}
+    <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tf.find)}"></label>
       ${list.length ? `<div class="seg">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
       ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}
@@ -171,7 +175,7 @@ async function skillTests(skill) {
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, done = best.has(t.title);
       return testRow({ cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : ''],
         res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Qayta ishlash' : 'Boshlash' }); }).join('')
-      || (list.length ? empty('search', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.") : empty(skill, 'Tez orada', `${name} testlari yaqin orada qo'shiladi.`));
+      || (list.length ? empty('search', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.") : empty(skill, 'Tez orada', `${name} testlari qo'shilganda kanalda xabar beramiz.`, go(skill === 'reading' ? 'typing' : 'soon')));
   };
   $('#find').oninput = (e) => { tf.find = e.target.value; draw(); };
   $$('[data-k]').forEach((x) => (x.onclick = () => { tf.kind = x.dataset.k; draw(); }));
@@ -360,7 +364,7 @@ function timeCard() {
   const t = me.time, mx = Math.max(...t.days, 600);
   const bars = t.days.map((v, i) => { const d = new Date(Date.now() - (6 - i) * 864e5); return `<span class="tb${i === 6 ? ' now' : ''}" title="${fmtT(v)}"><i style="height:${Math.max(4, (v / mx) * 100)}%"></i><em>${DOW[d.getDay()]}</em></span>`; }).join('');
   return `<div class="timecard"><div class="tc-num"><div><b>${fmtT(t.today)}</b><span class="mute">bugun mashq qildingiz</span></div></div>
-    <div class="tc-bars">${bars}</div>
+    ${t.week ? `<div class="tc-bars">${bars}</div>` : ''}
     <div class="tc-sum"><div><b>${fmtT(t.week)}</b><span class="mute">bu hafta</span></div><div><b>${fmtT(t.total)}</b><span class="mute">jami</span></div></div></div>`;
 }
 async function myStats() {

@@ -49,8 +49,8 @@ async function typeAnalysis(box, attempts) {
 
 // ---------- Xatolar daftari ----------
 // "Mening natijalarim": bitta sahifa, uchta tab
-const meTabs = (on) => `<h1 class="me-h">Mening natijalarim</h1><div class="tabs me-tabs">${[['progress', 'progress', 'Natijalar va tahlil'], ['mistakes', 'notebook', 'Xatolar daftari'], ['leaderboard', 'trophy', 'Reyting']]
-  .map(([k, i, n]) => `<a class="${k === on ? 'on' : ''}" href="#/${k}">${n}</a>`).join('')}</div>`;
+const meTabs = (on) => `<h1 class="me-h">Mening natijalarim</h1><nav class="ptabs me-tabs">${[['progress', 'progress', 'Natijalar'], ['mistakes', 'notebook', 'Xatolar daftari'], ['leaderboard', 'trophy', 'Reyting']]
+  .map(([k, i, n]) => `<a class="${k === on ? 'on' : ''}" href="#/${k}">${n}</a>`).join('')}</nav>`;
 
 // Bosh sahifa: tugallanmagan ishlar
 async function resumeBlock() {
@@ -82,15 +82,15 @@ async function mistakesPage(mode) {
   const draw = () => {
     const items = list.filter((x) => !filter || typeKey(x.type) === filter);
     app.innerHTML = `${meTabs('mistakes')}
-      <p class="mute">Reading, Listening va TKT testlarida xato qilgan savollaringiz shu yerga avtomatik yig'iladi. Qayta ishlab, to'g'ri topsangiz — daftardan o'chadi.</p>
+      <p class="mute">Reading, Listening va TKT testlarida xato qilgan savollaringiz shu yerga avtomatik yig'iladi. To'g'ri topgan savolingiz daftardan o'chadi.</p>
       ${list.length ? `<div class="mk-top"><div class="tabs">${[['', `Hammasi (${list.length})`], ...types.map(([k, n]) => [k, `${n} (${list.filter((x) => typeKey(x.type) === k).length})`])]
         .map(([k, n]) => `<button data-f="${esc(k)}" class="${k === filter ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>
         <a class="btn primary" href="#/mistakes/practice"> Xatolarimni qayta ishlash (${items.length})</a></div>
-      ${items.map((x) => `<div class="panel mk"><div class="mk-meta"><span class="badge">${esc(x.skill === 'reading' ? 'Reading' : 'Listening')}</span><span class="badge">${esc(x.type)}</span><span class="mute">${esc(x.title)}, ${x.n}-savol</span></div>
-        <p class="mk-q">${esc(x.q)}</p>
-        <div class="mk-ans"><span class="bad">${ic('x', 14)} Sizning javobingiz: <b>${esc(x.given) || '—'}</b></span></div>
+      ${items.map((x) => `<div class="panel mk"><div class="mk-meta mute">${((k) => (k && !x.title.includes(k) ? k + ', ' : ''))({ reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill])}${esc(x.title)}, ${x.n}-savol</div>
+        <p class="mk-q" lang="en">${esc(x.q)}</p>
+        <div class="mk-ans"><span class="bad">${x.given ? `Sizning javobingiz: <b>${esc(x.given)}</b>` : 'Javob berilmagan'}</span></div>
         <details><summary>To'g'ri javobni ko'rish</summary><p class="good">${ic('check', 14)} <b>${esc(x.answer)}</b></p>${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</details></div>`).join('')}`
-      : empty('check', "Xatolar daftari bo'sh", "Reading yoki Listening test ishlang — xato qilgan savollaringiz shu yerga tushadi. Hammasini to'g'ri topsangiz, bu yer bo'sh qoladi 🎉")}`;
+      : empty('check', "Xatolar daftari bo'sh", "Reading yoki Listening test ishlang, xato qilgan savollaringiz shu yerga tushadi.", go('reading'))}`;
     $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; store.set('mfilter', filter); draw(); }));
   };
   draw();
@@ -163,7 +163,7 @@ async function mockPage() {
     ${sets.length ? `<div class="tlist">${sets.map((m) => `<div class="trw tcard sk-mock"><div class="tr-n"><b>${esc(m.title)}</b><small>${m.skills.map((s) => `${SKILL_UZ[s]} ${SKILL_MIN[s]}`).join(', ')}</small></div>
       <span class="tr-c"></span><span class="tr-c"></span><span class="tr-r"></span><span class="tr-p ${m.premium || m.locked ? 'is-p' : ''}">${m.premium || m.locked ? 'Premium' : 'Bepul'}</span>
       <button class="btn go" data-start="${m.id}" data-locked="${m.locked ? 1 : ''}">${m.locked ? 'Ochish' : 'Boshlash'}</button></div>`).join('')}</div>`
-      : empty('target', "Hozircha mock exam yo'q", "Tez orada qo'shiladi. Hozircha alohida testlarni ishlab turing.")}
+      : empty('target', "Hozircha mock exam yo'q", "Tez orada qo'shiladi. Hozircha alohida testlarni ishlab turing.", go('reading'))}
     ${runs.length ? `<h2 class="sec">Mening mock'larim</h2>${runs.map((r) => `<a class="panel row" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><br><span class="mute">${new Date(r.created).toLocaleDateString('uz-UZ')}, ${r.stages.map((s) => `${SKILL_UZ[s.skill][0]}: ${s.band ?? '—'}`).join(', ')}</span></span>
       <b>${r.finished ? 'Band ' + (r.overall ?? '—') : r.waiting ? 'tekshirilmoqda' : 'Davom etish'}</b></a>`).join('')}` : ''}`;
   $$('[data-start]').forEach((b) => (b.onclick = async () => {

@@ -17,7 +17,7 @@ async function collocPage() {
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
     const fresh = items.filter((x) => !x.seen).length, learned = items.filter((x) => x.box >= 3).length;
     app.innerHTML = `${tabHero('collocations')}
-      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Collocations trener tayyor: iboralar qo'shilishi bilan kartochkalar va mashqlar shu yerda ochiladi.") : `
+      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Collocations trener tayyor: iboralar qo'shilishi bilan kartochkalar va mashqlar shu yerda ochiladi.", go('typing')) : `
       <div class="cstats"><div><b>${items.length}</b><span>ibora</span></div><div><b>${learned}</b><span>o'rganilgan</span></div><div><b>${due}</b><span>bugun takrorlash</span></div><div><b>${fresh}</b><span>yangi</span></div></div>
       ${d.topics.length > 1 ? `<div class="tabs ctopics">${[['', `Hammasi (${d.items.length})`], ...d.topics.map((t) => [t.name, `${t.name} (${t.n})`])].map(([k, n]) => `<button data-t="${esc(k)}" class="${k === topic ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
       <div class="cmodes">
