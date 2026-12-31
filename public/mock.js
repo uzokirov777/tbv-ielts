@@ -76,14 +76,13 @@ async function resumeBlock() {
 const near = (a, b) => { a = a.toLowerCase().trim(); b = b.toLowerCase().trim(); const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 const REASONS = { empty: ["Bo'sh qoldirilgan", "Vaqt yetmagan yoki javob topilmagan. Bilmasangiz ham biror javob yozing: IELTS'da xato uchun ball ayrilmaydi."], plural: ["Birlik va ko'plik (-s)", "So'z to'g'ri, lekin oxiridagi -s xato. Bo'sh joy oldidagi a, an, many, two kabi so'zlarga qarang."], spell: ['Imlo xatosi', "Javobni topgansiz, faqat yozilishi xato. Reading'da so'zni matndan harfma-harf ko'chiring."], ng: ["FALSE/NO va NOT GIVEN adashgan", "Matn gapning teskarisini aytsa, FALSE yoki NO. Bu haqda umuman gap bo'lmasa, NOT GIVEN."], wrong: ["Noto'g'ri javob", "Savoldagi kalit so'zning ma'nodoshini matndan toping va gapni oxirigacha o'qing."] };
 const reasonOf = (x) => { const g = String(x.given || '').trim(), as = String(x.answer || '').split(/\s+\/\s+/); if (!g) return 'empty'; const G = g.toUpperCase(); if (as.some((a) => [G, a.toUpperCase()].includes('NOT GIVEN') && [G, a.toUpperCase()].some((v) => ['FALSE', 'NO'].includes(v)))) return 'ng'; if (g.length < 3 || x.options?.length) return 'wrong'; if (as.some((a) => a.toLowerCase() + 's' === g.toLowerCase() || g.toLowerCase() + 's' === a.toLowerCase())) return 'plural'; return as.some((a) => a.length > 3 && near(a, g) <= (a.length > 7 ? 2 : 1)) ? 'spell' : 'wrong'; };
-function mkStats(list, types, filter, fixed, tries) {
-  const all = new Map(); tries.forEach((a) => (a.rows || []).forEach(([t, ok]) => { const k = typeKey(t), v = all.get(k) || [0, 0]; v[0] += ok ? 1 : 0; v[1]++; all.set(k, v); }));
-  const T = types.map(([k, n]) => ({ k, n, c: list.filter((x) => typeKey(x.type) === k).length, a: all.get(k) })).sort((a, b) => b.c - a.c), top = T[0].c;
+function mkStats(list, types, filter, fixed) {
+  const T = types.map(([k, n]) => ({ k, n, c: list.filter((x) => typeKey(x.type) === k).length })).sort((a, b) => b.c - a.c), top = T[0].c;
   const R = Object.keys(REASONS).map((k) => [k, list.filter((x) => reasonOf(x) === k).length]).filter((r) => r[1]).sort((a, b) => b[1] - a[1]), sk = ['reading', 'listening'].map((k) => [k, list.filter((x) => x.skill === k).length]).filter((x) => x[1]);
   const pct = (n) => Math.round((n / list.length) * 100);
   return `<section class="panel mks"><div class="mks-n"><div><b>${list.length}</b><span>tuzatilmagan xato</span></div>${sk.length > 1 ? sk.map(([k, n]) => `<div><b>${n}</b><span>${SKILL_UZ[k]}'da</span></div>`).join('') : ''}<div><b class="good">${fixed}</b><span>tuzatilgan</span></div></div>
-    <div class="mks-g"><div><h3>Qaysi savollarda</h3>${T.map((t) => `<button class="mkt${t.k === filter ? ' on' : ''}" data-f="${esc(t.k === filter ? '' : t.k)}" aria-pressed="${t.k === filter}"><span>${esc(t.n)}</span><b>${t.c} ta</b><i class="mkb"><i style="width:${Math.max(4, (t.c / top) * 100)}%"></i></i>${t.a ? `<small>${t.a[1]} savoldan ${t.a[0]} tasi to'g'ri</small>` : ''}</button>`).join('')}<p class="mute small">Turini bossangiz, pastda faqat shu xatolar qoladi.</p></div>
-    <div><h3>Nima sababdan</h3>${R.map(([k, n]) => `<div class="mkr"><span>${REASONS[k][0]}</span><b>${pct(n)}%</b><small>${n} ta</small></div>`).join('')}<p class="mk-adv">${esc(REASONS[R[0][0]][1])}</p></div></div></section>`;
+    <div class="mks-g"><div><h3>Xatolar qaysi savollarda</h3><div class="mkc${filter ? ' has' : ''}">${T.map((t) => `<button class="mkt${t.k === filter ? ' on' : ''}" data-f="${esc(t.k === filter ? '' : t.k)}" aria-pressed="${t.k === filter}" title="${esc(t.n)}: ${t.c} ta xato"><span class="mkb"><b>${pct(t.c) || '<1'}%</b><i style="height:${Math.max(3, (t.c / top) * 100)}%"></i></span><span class="mkl">${esc(t.n).replace(/\//g, '/<wbr>')}</span><small>${t.c} ta</small></button>`).join('')}</div></div>
+    <div><h3>Nima sababdan</h3>${R.map(([k, n]) => `<div class="mkr"><span>${REASONS[k][0]}</span><b>${pct(n) || '<1'}%</b><i><i style="width:${Math.max(2, pct(n))}%"></i></i></div>`).join('')}<p class="mk-adv">${esc(REASONS[R[0][0]][1])}</p></div></div></section>`;
 }
 let mkQuiz = 0; // eski (matnli) testlar uchun mashq qaysi testdan
 const mkName = (x) => { const part = String(x.part || '').replace(/^(Passage|Part) \d:?\s*/, ''), sk = { reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill] || ''; return x.np > 1 && x.html ? [part || x.title, `${sk} ${x.title}, ${x.skill === 'reading' ? 'Passage' : 'Part'} ${x.pi + 1}`] : [x.title, sk]; };
@@ -121,7 +120,7 @@ async function fixRun(id, pi) {
 
 async function mistakesPage(mode) {
   if (!me) return signin();
-  const [every, fixed, tries] = await Promise.all([api('mistakes'), api('mistakes/fixed').catch(() => ({ n: 0 })), api('attempts').catch(() => [])]);
+  const [every, fixed] = await Promise.all([api('mistakes'), api('mistakes/fixed').catch(() => ({ n: 0 }))]);
   const list = every.filter((x) => (x.skill === 'tkt') === (track === 'tkt'));
   if (mode === 'practice') return mistakesPractice(list);
   let filter = store.get('mfilter') || '';
@@ -132,7 +131,7 @@ async function mistakesPage(mode) {
     const groups = [...items.reduce((m, x) => { const k = x.quiz + ':' + (x.html ? x.pi : 0); (m.get(k) || m.set(k, []).get(k)).push(x); return m; }, new Map()).values()];
     app.innerHTML = `${meTabs('mistakes')}
       <p class="mute">Xato qilgan savollaringizni o'sha testning o'zida, matni yoki audiosi bilan qayta ishlaysiz. To'g'ri topganingiz daftardan o'chadi.</p>
-      ${list.length ? `${mkStats(list, types, filter, fixed.n, tries)}
+      ${list.length ? `${mkStats(list, types, filter, fixed.n)}
       ${filter ? `<div class="tip mk-tip">${ic('target', 18)}<div>${esc(tipFor(types.find((t) => t[0] === filter)?.[1]))}</div></div>` : ''}
       <h2 class="sec mk-sec">${filter ? esc(types.find((t) => t[0] === filter)[1]) + ', testlar bo\'yicha' : "Testlar bo'yicha"} <small class="mute">${groups.length} ta</small></h2>${items.some((x) => !x.given) ? '<p class="mute small mk-leg"><span class="mk-ns"><i>5</i></span> xato javob <span class="mk-ns"><i class="e">5</i></span> bo\'sh qoldirilgan</p>' : ''}
       ${groups.map((g) => { const x = g[0], name = mkName(x);
