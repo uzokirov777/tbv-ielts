@@ -57,7 +57,7 @@ try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); }
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
 db.exec('CREATE TABLE IF NOT EXISTS testimonials(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, overall REAL, bands TEXT, quote TEXT, image TEXT, created INTEGER)');
 db.exec('CREATE TABLE IF NOT EXISTS prem_notes(user_id INTEGER, until INTEGER, kind INTEGER, PRIMARY KEY(user_id, until, kind))');
-for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0', 'focus TEXT']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
+for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0', 'focus TEXT', 'track TEXT']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
 db.exec(`CREATE TABLE IF NOT EXISTS fixed(user_id INTEGER, quiz_id INTEGER, idx INTEGER, created INTEGER, PRIMARY KEY(user_id, quiz_id, idx));
 CREATE TABLE IF NOT EXISTS mocks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, listening_id INTEGER, reading_id INTEGER, writing_id INTEGER, premium INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS mock_runs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mock_id INTEGER NOT NULL, l INTEGER, r INTEGER, w INTEGER, created INTEGER);`);
@@ -259,7 +259,7 @@ function readJson(req) {
 const cookie = (req) => (req.headers.cookie || '').match(/(?:^|; )sid=([a-f0-9]+)/)?.[1];
 function currentUser(req) {
   const t = cookie(req);
-  const u = t ? q('SELECT u.id,u.username,u.tg_name,u.is_admin,u.premium_until,u.goal,u.exam_date,u.focus FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(t, Date.now()) : undefined;
+  const u = t ? q('SELECT u.id,u.username,u.tg_name,u.is_admin,u.premium_until,u.goal,u.exam_date,u.focus,u.track FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(t, Date.now()) : undefined;
   if (u) q('UPDATE users SET last_seen=? WHERE id=? AND (last_seen IS NULL OR last_seen<?)').run(Date.now(), u.id, Date.now() - 3600000);
   return u;
 }
@@ -975,7 +975,7 @@ async function api(req, res, url) {
     case 'GET /api/me':
       return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, plans: plans(),
         counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...(q('SELECT COUNT(*) n FROM colloc').get().n ? { collocations: q('SELECT COUNT(*) n FROM colloc').get().n } : {}) },
-        user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null,
+        user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, track: user.track ?? null,
           ask: user.focus == null && user.goal == null && !user.is_admin && !q('SELECT 1 FROM attempts WHERE user_id=? LIMIT 1').get(user.id), ...streakOf(user.id), time: timeOf(user.id) } : null });
     case 'POST /api/register': {
       rateLimit(req);
@@ -1393,6 +1393,13 @@ async function api(req, res, url) {
       q('UPDATE users SET goal=?, exam_date=? WHERE id=?').run(goal, exam, user.id);
       return send(res, 200, { ok: true });
     }
+    case 'POST /api/track': { // tanlangan imtihon: IELTS yoki TKT
+      need();
+      const { track } = await readJson(req);
+      if (!['ielts', 'tkt'].includes(track)) fail(400, 'Imtihonni tanlang');
+      q('UPDATE users SET track=? WHERE id=?').run(track, user.id);
+      return send(res, 200, { ok: true });
+    }
     case 'POST /api/start': { // birinchi kirishdagi 3 savol; o'tkazib yuborilsa, faqat belgi qoladi
       need();
       const b = await readJson(req);
@@ -1691,7 +1698,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 async function handler(req, res) {

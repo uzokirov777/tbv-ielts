@@ -49,7 +49,7 @@ const TAB_DESC = { 'cd-tests': '400+ CDI formatidagi test: xuddi imtihondagidek'
 const empty = (icon, title, text, act = '') => `<div class="empty"><b>${title}</b><span>${text}</span>${act ? `<div class="cta">${act}</div>` : ''}</div>`;
 // bo'sh sahifada ham o'quvchi qiladigan ish bo'lsin
 const CHAN = '<a class="btn" href="https://t.me/topic_based_vocabulary" target="_blank" rel="noopener">Kanalga o\'tish</a>';
-const go = (k) => ({ reading: '<a class="btn primary" href="#/practice/reading">Reading testlari</a>', tkt: '<a class="btn primary" href="#/tkt-reg">TKT ro\'yxatdan o\'tish</a>' + CHAN, soon: '<a class="btn primary" href="#/practice/reading">Reading testlari</a>' + CHAN, typing: '<a class="btn primary" href="#/typing">Typing trener</a>' + CHAN }[k]);
+const go = (k) => ({ tterms: '<a class="btn primary" href="#/tkt">TKT testlari</a><a class="btn" href="#/tkt/terms">Atamalar</a>', reading: '<a class="btn primary" href="#/practice/reading">Reading testlari</a>', tkt: '<a class="btn primary" href="#/tkt/terms">Atamalarni o\'rganish</a><a class="btn" href="#/tkt-reg">TKT ro\'yxatdan o\'tish</a>' + CHAN, soon: '<a class="btn primary" href="#/practice/reading">Reading testlari</a>' + CHAN, typing: '<a class="btn primary" href="#/typing">Typing trener</a>' + CHAN }[k]);
 const few = (list) => (list.length < 6 ? ' few' : ''); // test kam bo'lsa, filtrlar ko'rsatilmaydi
 // Tariflar serverdan keladi (/api/me → plans): [{d: kun (0 = doimiy), p: so'm}]
 window.PLANS = [{ d: 0, p: 49000 }];
@@ -125,7 +125,7 @@ async function tktPage() {
   const list = all.filter((t) => t.skill === 'tkt').map((t, i) => ({ ...t, i, mod: (TKT_MODS.find(([, , re]) => re.test(t.title)) || [''])[0] }));
   const mods = TKT_MODS.filter(([k]) => list.some((t) => t.mod === k));
   if (!mods.some(([k]) => k === tkf.mod)) tkf.mod = 'all';
-  app.innerHTML = `${pHero('tkt', 'TKT exam', "Cambridge Teaching Knowledge Test: o'qituvchilar uchun. Module 1, 2, 3 bo'yicha real formatdagi testlar", list.length ? `${list.length} ta test` : '')}
+  app.innerHTML = `${tktTabs('tests')}${pHero('tkt', 'TKT testlari', "Module 1, 2 va 3. Har birini alohida ishlaysiz", list.length ? `${list.length} ta test` : '')}
     <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tkf.find)}"></label>
       ${mods.length ? `<div class="seg">${[['all', 'Hammasi'], ...mods].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
@@ -211,9 +211,8 @@ const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('prem
 const featuresGrid = () => `<h2 class="sec">Saytda nimalar bor</h2><div class="flinks">${FEATURES.map(([k, t, d, h]) =>
   `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${ib(k)}<b>${t}</b><span>${d}</span></a>`).join('')}</div>`;
 
-const idpBanner = () => `<section class="regs"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
-  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>IDP yoki British Council orqali yozilasiz</small></span><span class="rg-go">Sanalarni ko'rish</span></a>
-  <a class="banner banner2" href="#/tkt-reg"><span class="logos rg-tkt">TKT</span><span class="rg-t"><b>TKT</b><small>O'qituvchilar uchun. Sayt yoki bot orqali yozilasiz</small></span><span class="rg-go">Ro'yxatdan o'tish</span></a></section>`;
+const idpBanner = () => `<section class="regs one"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
+  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>IDP yoki British Council orqali yozilasiz</small></span><span class="rg-go">Sanalarni ko'rish</span></a></section>`;
 // Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
 const aboutPage = () => landing(idpBanner());
 async function home() {
@@ -237,7 +236,7 @@ const FAQ = [
   ['Writing mashqi qanday ishlaydi?', "Imtihonda tushgan savolni tanlab, vaqt bilan yozasiz. Sayt so'zlarni sanab boradi va yozganingizni saqlab qo'yadi, keyin qaytib o'qiysiz. Writing'ga band qo'yilmaydi."],
   ['Telefonda ishlaydimi?', "Ha, bemalol. Telegram'ning o'zida ham ochiladi: @tb_vbot ga kirib, tugmani bossangiz bo'ldi."],
   ['Qanday ro\'yxatdan o\'taman?', "Telegram orqali bitta tugma bilan kirasiz. Xohlasangiz, login va parol qo'yasiz. Natijalaringiz saqlanib boradi."],
-  ['TKT testlari ham bormi?', "TKT uchun alohida bo'lim bor: Module 1, 2 va 3. Testlar birin-ketin qo'shilyapti."],
+  ['TKT testlari ham bormi?', "TKT uchun saytning alohida qismi bor. Menyudagi TKT tugmasini bossangiz, modullar va atamalar lug'ati chiqadi. TKT bo'limi hozircha bepul."],
 ];
 const plus = (n) => (n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
 // Kirish sahifasidagi jonli namuna: matn va savollar o'zimizniki
@@ -300,7 +299,7 @@ async function hubPage() {
   const n = (k) => window.COUNTS?.[TAB_SECTION[k] || k] || 0;
   app.innerHTML = `${pHero('practice', 'Mashq', "Qaysi bo'limdan boshlaysiz?")}
     <h2 class="sec">IELTS bo'limlari</h2>${secCards(skillCards(st), 'four')}
-    <h2 class="sec">Yana nimalar bor</h2>${secCards([['target', 'Mock exam', "Bo'limlarni ketma-ket topshirib, umumiy bandingizni bilasiz", '', '', '#/mock'], ['tkt', 'TKT exam', "O'qituvchilar uchun: Module 1, 2, 3", '', cntOf(st.tkt), '#/tkt'],
+    <h2 class="sec">Yana nimalar bor</h2>${secCards([['target', 'Mock exam', "Bo'limlarni ketma-ket topshirib, umumiy bandingizni bilasiz", '', '', '#/mock'], ['plan', 'Haftalik reja', 'Har kuni nima ishlashingiz tayyor turadi', '', '', '#/plan'],
       ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cntOf(st.collocations, 'ibora'), '#/practice/collocations'], ['writing', 'Typing trener', 'Klaviaturada tez va xatosiz yozishni mashq qilasiz', '', '', '#/typing'], ['notebook', 'Xatolar daftari', "Xato qilgan savollaringizni yana ishlab ko'rasiz", '', '', '#/mistakes'], ['trophy', 'Reyting', "Shu hafta kim ko'proq shug'ullandi", '', '', '#/leaderboard']])}
     <h2 class="sec">Premium materiallar</h2>${secCards([['free-articles', 'Articles', TAB_DESC.articles, 'articles'], ['speaking', 'Shadowing', TAB_DESC.shadowing, 'shadowing'], ['listening', 'Stop-Repeat-Write', TAB_DESC['stop-repeat-write'], 'stop-repeat-write'], ['reading', 'Books', TAB_DESC.books, 'books'], ['notebook', 'Bonus', TAB_DESC.bonus, 'bonus']].map(([i, t, d, k]) => [i, t, d, '', cntOf(n(k), 'material'), '#/practice/' + k]).concat([['premium', 'Premium obuna', 'Hamma materiallar bitta obunada', '', '', '#/practice/premium']]))}`;
 }
@@ -309,20 +308,20 @@ async function landing(idp) {
   const results = tms.filter((t) => t.kind === 'result'), reviews = tms.filter((t) => t.kind === 'review');
   const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
   const stats = [[st.users || 0, "o'quvchi"], [st.attempts || 0, 'ishlangan test'], [st.hours || 0, 'soat mashq'], [L + R + W + S + T + (st.materials || 0), 'test va material']].filter(([n]) => n >= 5);
-  const prog = [...skillCards(st), ['tkt', 'TKT', "O'qituvchilar uchun: Module 1, 2, 3", '', cntOf(T), '#/tkt'], ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cntOf(C, 'ibora'), '#/practice/collocations']];
+  const prog = [...skillCards(st), ['target', 'Mock exam', "Bo'limlarni ketma-ket topshirib, umumiy bandingizni bilasiz", '', '', '#/mock'], ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cntOf(C, 'ibora'), '#/practice/collocations']];
   const types = [['True / False / Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
   const win = [['clock', 'Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['writing', 'Belgilash va izoh', "kerakli joyni bo'yab, yoniga yozib qo'yasiz"], ['practice', 'Savollar qatori', "qaysi savol qolib ketgani ko'rinib turadi"], ['flag', 'Bayroqcha', "qiyin savolni belgilab, keyin qaytasiz"], ['contrast', 'Shrift va kontrast', "ko'zingizga qulay qilib olasiz"]];
   const start = me ? '#/practice/reading' : '#/signin';
   app.innerHTML = `
   <section class="land-hero">
-    <div class="lh-text"><h1>IELTS'ga <em>haqiqiy imtihondagidek</em> tayyorlaning</h1>
-      <p>Kompyuter formatidagi IELTS testlari, mock imtihon va tarjimali iboralar bir joyda. Pastdagi namunada o'zingizni sinab ko'ring.</p>
-      <div class="cta"><a class="btn primary lg" href="${start}">Bepul boshlash</a><a class="btn lg ghost" href="#/practice/reading">Testlarni ko'rish</a></div>
+    <div class="lh-text"><h1>Qaysi <em>imtihonga</em> tayyorlanasiz?</h1>
+      <p>Birini tanlang, sayt shunga moslashadi. Keyin menyudan istalgan payt almashtirasiz.</p></div>
+    ${trackCards()}<div class="lh-text">
       ${stats.length ? `<p class="land-now">${stats.map(([n, t]) => `<span><b>${plus(n)}</b> ${t}</span>`).join('')}</p>` : ''}</div>
-    <div class="land-stage"><div class="demo-t" id="demo"></div></div>
+    <h2 class="land-try">IELTS testini hozir sinab ko'ring</h2><div class="land-stage"><div class="demo-t" id="demo"></div></div>
   </section>
 
-  <h2 class="sec land-h">Nimalarni ishlaysiz</h2>
+  <h2 class="sec land-h">IELTS bo'yicha nimalar bor</h2>
   ${secCards(prog)}
 
   <section class="land-weak">
@@ -343,7 +342,7 @@ async function landing(idp) {
 
   <section class="land-qa"><h2>Ko'p so'raladigan savollar</h2>
   <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
-  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); landAnimate();
+  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate();
 }
 // ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
 const BK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
@@ -743,7 +742,7 @@ document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afte
 // ---------- TKT'ga ro'yxatdan o'tish ----------
 const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKTCopy', tg: 'https://t.me/tktregbot?start=pr=Reg_TKTCopy' };
 function tktRegPage() {
-  app.innerHTML = `${pHero('tkt', "TKT'ga ro'yxatdan o'tish", 'Sayt yoki Telegram bot orqali yozilasiz, qaysi biri qulay bo\'lsa')}
+  app.innerHTML = `${tktTabs('reg')}${pHero('tkt', "TKT'ga ro'yxatdan o'tish", 'Sayt yoki Telegram bot orqali yozilasiz, qaysi biri qulay bo\'lsa')}
     <div class="reg">
       <div class="panel regcard"><h3>Sayt orqali</h3><p class="mute">Imtihon sanasi va markazni o'zingiz tanlaysiz.</p>
         <a class="btn primary" href="${TKT_REG.web}" target="_blank" rel="noopener">Saytga o'tish</a></div>

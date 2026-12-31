@@ -66,15 +66,15 @@ async function resumeBlock() {
   } catch {}
   const [quizzes, mocks] = await Promise.all([items.length ? api('quizzes').catch(() => []) : [], api('mocks').catch(() => ({ runs: [] }))]);
   const cards = [];
-  (mocks.runs || []).filter((r) => r.next).slice(0, 1).forEach((r) => cards.push(`<a class="resume" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><small class="mute">Mock exam, keyingi bosqich: ${SKILL_UZ[r.next]}</small></span><span class="btn primary">Davom ettirish</span></a>`));
-  items.forEach((x) => { const t = quizzes.find((q) => q.id === x.id); if (t) cards.push(`<a class="resume" href="#/quiz/${t.id}"><span><b>${esc(t.title)}</b><small class="mute">Oxirigacha ishlamagansiz, javoblaringiz turibdi</small></span><span class="btn primary">Davom ettirish</span></a>`); });
+  (mocks.runs || []).filter((r) => r.next && track !== 'tkt').slice(0, 1).forEach((r) => cards.push(`<a class="resume" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><small class="mute">Mock exam, keyingi bosqich: ${SKILL_UZ[r.next]}</small></span><span class="btn primary">Davom ettirish</span></a>`));
+  items.forEach((x) => { const t = quizzes.find((q) => q.id === x.id); if (t && (t.skill === 'tkt') === (track === 'tkt')) cards.push(`<a class="resume" href="#/quiz/${t.id}"><span><b>${esc(t.title)}</b><small class="mute">Oxirigacha ishlamagansiz, javoblaringiz turibdi</small></span><span class="btn primary">Davom ettirish</span></a>`); });
   if (!box.isConnected || !cards.length) return;
   box.innerHTML = `<h2 class="sec" style="margin-top:0">Davom ettirish</h2>${cards.slice(0, 3).join('')}`;
 }
 
 async function mistakesPage(mode) {
   if (!me) return signin();
-  const list = await api('mistakes');
+  const list = (await api('mistakes')).filter((x) => (x.skill === 'tkt') === (track === 'tkt'));
   if (mode === 'practice') return mistakesPractice(list);
   let filter = store.get('mfilter') || '';
   if (filter && !list.some((x) => typeKey(x.type) === filter)) filter = '';
@@ -90,7 +90,7 @@ async function mistakesPage(mode) {
         <p class="mk-q" lang="en">${esc(x.q)}</p>
         <div class="mk-ans"><span class="bad">${x.given ? `Sizning javobingiz: <b>${esc(x.given)}</b>` : 'Javob berilmagan'}</span></div>
         <details><summary>To'g'ri javobni ko'rish</summary><p class="good">${ic('check', 14)} <b>${esc(fullAns(x.answer, x.options))}</b></p>${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</details></div>`).join('')}`
-      : empty('check', "Xatolar daftari bo'sh", "Bitta test ishlang, xato qilgan savollaringiz shu yerda chiqadi.", go('reading'))}`;
+      : empty('check', "Xatolar daftari bo'sh", "Bitta test ishlang, xato qilgan savollaringiz shu yerda chiqadi.", go(track === 'tkt' ? 'tterms' : 'reading'))}`;
     $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; store.set('mfilter', filter); draw(); }));
   };
   draw();
@@ -109,7 +109,7 @@ async function mistakesPractice(all) {
     if (!x) {
       app.innerHTML = `<div class="panel mk-done"><span class="tile">${ic('check', 28)}</span><h2>Bo'ldi, tugatdingiz!</h2>
         <p>${fixedN} / ${list.length} ta savolni to'g'ri topdingiz${fixedN ? ", ular daftardan o'chdi" : ''}.</p>
-        <div class="cta"><a class="btn primary" href="#/mistakes">Xatolar daftari</a><a class="btn" href="#/practice/reading">Yangi test ishlash</a></div></div>`;
+        <div class="cta"><a class="btn primary" href="#/mistakes">Xatolar daftari</a><a class="btn" href="${track === 'tkt' ? '#/tkt' : '#/practice/reading'}">Yangi test ishlash</a></div></div>`;
       return;
     }
     const t = quizCache[x.quiz] ||= await api('quizzes/' + x.quiz).catch(() => null);

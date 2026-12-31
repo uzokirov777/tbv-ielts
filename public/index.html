@@ -14,18 +14,20 @@
 <body>
 <aside>
   <a class="logo" href="#/"><img src="/icon.png" alt=""> <span>Top Exams</span></a>
+  <div class="trk" role="group" aria-label="Imtihonni tanlang"><button type="button" data-trk="ielts" aria-pressed="true">IELTS</button><button type="button" data-trk="tkt" aria-pressed="false">TKT</button></div>
   <nav>
     <a href="#/" data-nav="home" data-ic="home">Bosh sahifa</a>
-    <a href="#/practice" data-nav="practice" data-ic="practice">Mashq</a>
-    <a href="#/mock" data-nav="mock" data-ic="target">Mock exam</a>
-    <a href="#/practice/collocations" data-nav="collocations" data-ic="words">Collocations</a>
-    <a href="#/tkt" data-nav="tkt" data-ic="cap">TKT exam</a>
+    <a href="#/practice" data-for="ielts" data-nav="practice" data-ic="practice">Mashq</a>
+    <a href="#/mock" data-for="ielts" data-nav="mock" data-ic="target">Mock exam</a>
+    <a href="#/practice/collocations" data-for="ielts" data-nav="collocations" data-ic="words">Collocations</a>
+    <a href="#/tkt" data-for="tkt" data-nav="tkt" data-ic="practice">Testlar</a>
+    <a href="#/tkt/terms" data-for="tkt" data-nav="terms" data-ic="words">Atamalar</a>
     <a href="#/progress" data-nav="progress" data-ic="progress">Natijalarim</a>
     <a href="#/profile" data-nav="profile" data-ic="user">Profilim</a>
     <div class="nav-bottom">
-      <a href="#/practice/premium" data-nav="premium" data-ic="premium" class="nav-premium" id="premLink">Premium</a>
-      <a href="#/idp" data-nav="idp" data-ic="idp">IELTS ro'yxatdan o'tish</a>
-      <a href="#/tkt-reg" data-nav="tkt-reg" data-ic="cap">TKT ro'yxatdan o'tish</a>
+      <a href="#/practice/premium" data-for="ielts" data-nav="premium" data-ic="premium" class="nav-premium" id="premLink">Premium</a>
+      <a href="#/idp" data-for="ielts" data-nav="idp" data-ic="idp">IELTS ro'yxatdan o'tish</a>
+      <a href="#/tkt-reg" data-for="tkt" data-nav="tkt-reg" data-ic="cap">TKT ro'yxatdan o'tish</a>
       <a href="#/admin" data-nav="admin" id="adminLink" hidden data-ic="admin">Admin</a>
     </div>
   </nav>
@@ -39,9 +41,11 @@
 </footer></div>
 <nav class="tabbar">
   <a href="#/" data-tab="home" data-ic="home">Bosh</a>
-  <a href="#/practice" data-tab="practice" data-ic="practice">Mashq</a>
-  <a href="#/mock" data-tab="mock" data-ic="target">Mock</a>
-  <a href="#/practice/collocations" data-tab="collocations" data-ic="words">So'zlar</a>
+  <a href="#/practice" data-for="ielts" data-tab="practice" data-ic="practice">Mashq</a>
+  <a href="#/mock" data-for="ielts" data-tab="mock" data-ic="target">Mock</a>
+  <a href="#/practice/collocations" data-for="ielts" data-tab="collocations" data-ic="words">So'zlar</a>
+  <a href="#/tkt" data-for="tkt" data-tab="tkt" data-ic="practice">Testlar</a>
+  <a href="#/tkt/terms" data-for="tkt" data-tab="terms" data-ic="words">Atamalar</a>
   <a href="#/progress" data-tab="me" data-ic="progress">Men</a>
 </nav>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -53,6 +57,7 @@
 <script src="/profile.js"></script>
 <script src="/plan.js"></script>
 <script src="/motion.js"></script>
+<script src="/tkt.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

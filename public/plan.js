@@ -57,17 +57,24 @@ async function startPage() {
   const v = { goal: me.goal, exam: me.exam, focus: ['skip', null].includes(me.focus) ? null : me.focus };
   const F = [['listening', 'Listening', "audioga ulgurish"], ['reading', 'Reading', "matnga vaqt yetmaydi"], ['writing', 'Writing', "esse va grafik yozish"], ['speaking', 'Speaking', "ravon gapirish"]];
   document.body.classList.add('in-start'); cleanup = () => document.body.classList.remove('in-start');
-  let n = 0;
+  let n = first ? -1 : 0;
   const shell = (h, sub, body) => {
-    app.innerHTML = `<div class="st"><div class="st-top"><span class="st-dots" role="img" aria-label="${n + 1}-savol, jami 3 ta">${[0, 1, 2].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>
+    app.innerHTML = `<div class="st"><div class="st-top"><span class="st-dots" role="img" aria-label="${Math.max(n, 0) + 1}-savol, jami 3 ta">${[0, 1, 2].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>
         <a class="st-skip" href="#/">${first ? "O'tkazib yuborish" : 'Yopish'}</a></div>
-      <h1 tabindex="-1">${h}</h1><p class="mute">${sub}</p>${body}<div class="err" role="alert"></div>${n ? '<button type="button" class="st-back">← Orqaga</button>' : ''}</div>`;
+      <h1 tabindex="-1">${h}</h1><p class="mute">${sub}</p>${body}<div class="err" role="alert"></div>${n > (first ? -1 : 0) ? '<button type="button" class="st-back">← Orqaga</button>' : ''}</div>`;
     if ($('.st-back')) $('.st-back').onclick = () => { n--; step(); };
     if (first) $('.st-skip').onclick = async (e) => { e.preventDefault(); await api('start', { skip: 1 }).catch(() => {}); await refreshMe(); location.hash = '#/'; };
     $('.st h1').focus({ preventScroll: true });
   };
   const step = () => {
-    if (n === 0) {
+    if (n === -1) {
+      shell('Qaysi imtihonga tayyorlanasiz?', "Keyin menyudan istalgan payt almashtirasiz.", `<div class="st-skills st-exam"><button type="button" data-t="ielts">${ib('practice')}<b>IELTS</b><span>To'rt bo'lim, mock imtihon va band</span></button><button type="button" data-t="tkt">${ib('tkt')}<b>TKT</b><span>Ingliz tili o'qituvchilari uchun</span></button></div>`);
+      $$('[data-t]').forEach((b) => (b.onclick = () => { setTrack(b.dataset.t); n = b.dataset.t === 'tkt' ? 9 : 0; step(); }));
+    } else if (n === 9) {
+      shell('Qaysi moduldan boshlaysiz?', "Modullarni alohida-alohida topshirsa ham bo'ladi.", `<div class="st-skills st-mods">${TKT_INFO.map(([k, t, h]) => `<button type="button" data-m="${k}"><b>${t}</b><span>${h}</span></button>`).join('')}</div><button type="button" class="st-alt" data-m="">Hali bilmayman</button>`);
+      $('.st-back').onclick = () => { n = -1; step(); };
+      $$('[data-m]').forEach((b) => (b.onclick = async () => { store.set('tktmod', b.dataset.m); await api('start', { skip: 1 }).catch(() => {}); await refreshMe(); location.hash = '#/'; }));
+    } else if (n === 0) {
       shell('Qaysi band kerak?', 'Shunga qarab reja tuzamiz. Keyin o\'zgartirsangiz ham bo\'ladi.', `<div class="st-bands">${[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5].map((b) => `<button type="button" data-v="${b}" class="${v.goal === b ? 'on' : ''}">${b.toFixed(1)}</button>`).join('')}</div><button type="button" class="st-alt" data-v="">Hali bilmayman</button>`);
       $$('[data-v]').forEach((b) => (b.onclick = () => { v.goal = b.dataset.v ? +b.dataset.v : null; n = 1; step(); }));
     } else if (n === 1) {

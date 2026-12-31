@@ -73,7 +73,7 @@ async function api(url, body) {
 async function refreshMe() {
   const r = await api('me');
   me = r.user; window.BOT = r.bot; window.AI = r.ai; window.COUNTS = r.counts || {}; if (r.plans?.length) window.PLANS = r.plans;
-  document.body.classList.toggle('guest', !me);
+  document.body.classList.toggle('guest', !me); syncTrack();
   const pl = document.getElementById('premLink'); if (pl) pl.lastChild.textContent = ' Premium';
   // bo'sh material bo'limlari menyuda "Tez orada" bo'lib turadi (admin uchun emas)
   document.querySelectorAll('aside [data-sec]').forEach((a) => { const soon = !me?.admin && !r.counts?.[a.dataset.sec]; a.classList.toggle('soon', soon); a.title = soon ? "Tez orada qo'shiladi" : ''; });
@@ -349,13 +349,14 @@ function bandChart(list) {
 async function progress() {
   if (!me) return signin();
   const [list] = await Promise.all([api('attempts'), refreshMe()]);
+  const tk = track === 'tkt', full = list.length; list.splice(0, full, ...list.filter((a) => (a.skill === 'tkt') === tk));
   list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
   const chart = bandChart(list);
-  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Ishlagan testlarim</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
+  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${tk ? tktStats(list) : chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Ishlagan testlarim</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
     <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
-    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || empty('reading', 'Hali test ishlamagansiz', "Bitta test ishlang, bandingiz va xatolaringiz shu yerda chiqadi.", go('reading')));
-  typeAnalysis($('#tanalysis'), list);
+    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || empty('reading', 'Hali test ishlamagansiz', tk ? "Bitta test ishlang, har modul bo'yicha foizingiz shu yerda chiqadi." : "Bitta test ishlang, bandingiz va xatolaringiz shu yerda chiqadi.", tk ? go('tterms') : go('reading')));
+  if (!tk) typeAnalysis($('#tanalysis'), list);
 }
 
 // ---------- Admin ----------
@@ -710,7 +711,9 @@ async function route() {
   root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
   scrollTo(0, 0);
   const [page, a, b, c] = location.hash.slice(2).split('/');
-  const nav = page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
+  if (TRACK_PAGES[page] && TRACK_PAGES[page] !== track) setTrack(TRACK_PAGES[page]);
+  document.body.classList.toggle('at-home', !page || page === 'about' || (['practice', 'tkt'].includes(page) && !a));
+  const nav = page === 'tkt' && a === 'terms' ? 'terms' : page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
     : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
@@ -718,7 +721,7 @@ async function route() {
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    tkt: tktPage, typing: typingPage, profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: () => (a === 'terms' ? tktTerms() : tktPage()), typing: typingPage, profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => { if (!a) return hubPage();
