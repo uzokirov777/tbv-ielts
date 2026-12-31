@@ -126,7 +126,7 @@ function signin() {
   app.innerHTML = `<div class="auth">
     <div class="auth-card">
       <img class="auth-logo" src="/logo.png" alt="">
-      <h2>Topic Based Vocabulary'ga kirish</h2>
+      <h2>Top Exams'ga kirish</h2>
       <p class="mute">Natijalaringiz saqlanadi, Premium hisobingizga ulanadi.</p>
       ${bot ? `<div class="qrlogin"><div id="qr" class="qr"></div>
           <div class="qrtext"><b>Telegram orqali kirish</b><span class="mute">Telefon kamerasi yoki Telegram bilan QR kodni skanerlang, botda <b>"Ha, saytga kiraman"</b> ni bosing.</span>
@@ -450,7 +450,7 @@ const perkList = () => `<ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}
 function offerHTML() {
   return `<div class="offer"><div class="of-l">
       <h1>Premium obuna</h1>
-      <p class="of-lead">Barcha testlar va Topic Based Vocabulary materiallari bitta obunada. Muddat davomida yangi qo'shilganlari ham ochiladi.</p>
+      <p class="of-lead">Barcha testlar va materiallar bitta obunada. Muddat davomida yangi qo'shilganlari ham ochiladi.</p>
       ${perkList()}
       <p class="mute">Muddat tugashidan 3 kun oldin bot eslatadi. Uzaytirsangiz, yangi muddat qolgan kunlar ustiga qo'shiladi. <a href="${REVIEWS}" target="_blank" rel="noopener">Nomzodlar fikrlari</a></p></div>
     <div class="buy"><h2>Tarifni tanlang</h2><div class="buy-cta" id="paybox"></div></div>

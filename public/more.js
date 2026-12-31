@@ -187,7 +187,7 @@ const sectionCards = (keys = TABS.map((t) => t[0])) => `<div class="sections">${
   return `<a class="section" href="#/practice/${k}"><span class="tile sm">${ic(i, 18)}</span><span><b>${n}</b><small>${TAB_DESC[k]}</small></span></a>`; }).join('')}</div>`;
 // telefon: Materiallar sahifasi (pastki menyudan)
 function materialsPage() {
-  app.innerHTML = `${pHero('', 'Materiallar', 'TBV Premium materiallari')}${sectionCards(MATERIAL_TABS)}`;
+  app.innerHTML = `${pHero('', 'Materiallar', 'Top Exams Premium materiallari')}${sectionCards(MATERIAL_TABS)}`;
 }
 
 // Bosh sahifa: platformadagi ishlab turgan imkoniyatlar
@@ -201,7 +201,7 @@ const FEATURES = [
   ['idp', "IELTS ro'yxatdan o'tish", "IDP imtihon sanalari va British Council bir joyda", '#/idp'],
   ['send', 'Telegram bot', "Natijalar, eslatmalar va kunlik ibora: @tb_vbot", 'https://t.me/tb_vbot'],
 ];
-const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>TBV Premium, ${priceLine()}</b><small>${planSub()}</small></span><span class="go">Batafsil</span></a>`;
+const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>Top Exams Premium, ${priceLine()}</b><small>${planSub()}</small></span><span class="go">Batafsil</span></a>`;
 const featuresGrid = () => `<h2 class="sec">Platformada nimalar bor</h2><div class="flinks">${FEATURES.map(([, t, d, h]) =>
   `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><b>${t}</b><span>${d}</span></a>`).join('')}</div>`;
 
@@ -225,7 +225,7 @@ async function home() {
   return landing(idp);
 }
 const FAQ = [
-  ['Platforma bepulmi?', "Ha, ro'yxatdan o'tish va bir qator testlar bepul. Barcha testlar va TBV materiallari Premium a'zolar uchun ochiq."],
+  ['Platforma bepulmi?', "Ha, ro'yxatdan o'tish va bir qator testlar bepul. Barcha testlar va materiallar Premium a'zolar uchun ochiq."],
   ['Testlar haqiqiy imtihonga o\'xshaydimi?', "Reading va Listening kompyuterdagi IELTS (CD IELTS) formatida: taymer, matnni belgilash (highlight), izoh, savollar navigatori, shrift kattaligi va kontrast."],
   ['Natija qanday hisoblanadi?', "Reading va Listening uchun to'g'ri javoblar soni IELTS band jadvali bo'yicha taxminiy bandga aylantiriladi. Har savol bo'yicha to'g'ri javob va izoh ko'rsatiladi."],
   ['Writing mashqi qanday ishlaydi?', "Real imtihon savoliga taymer bilan javob yozasiz, so'zlar soni sanab boriladi va javobingiz saqlanadi. Keyin uni qayta ochib ko'rishingiz mumkin. Rasmiy baho faqat IELTS imtihonida beriladi."],
@@ -292,7 +292,7 @@ async function landing(idp) {
   ${resultsBlock(results)}${reviewsBlock(reviews)}
   ${idp}
 
-  <section class="land-prem"><div><h2>Premium'da nima bor</h2><p>Barcha testlar va Topic Based Vocabulary'ning mualliflik materiallari.</p><a class="btn" href="#/practice/premium">Tariflarni ko'rish</a></div>
+  <section class="land-prem"><div><h2>Premium'da nima bor</h2><p>Barcha testlar va mualliflik materiallarimiz.</p><a class="btn" href="#/practice/premium">Tariflarni ko'rish</a></div>
     <ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul></section>
 
   <section class="land-qa"><h2>Ko'p beriladigan savollar</h2>
@@ -305,7 +305,7 @@ const initials = (n) => n.split(/\s+/).map((w) => w[0] || '').join('').slice(0, 
 const fmtB = (b) => (b == null ? '' : Number(b).toFixed(1));
 function resultCard(t) {
   const bands = t.bands ? Object.entries(t.bands) : [];
-  return `<article class="rcard">${t.image ? `<button type="button" class="rc-img" data-img="/uploads/${esc(t.image)}"><img src="/uploads/${esc(t.image)}" alt="${esc(t.name)} sertifikati" loading="lazy"><span>${ic('search', 14)}</span></button>` : `<div class="rc-cover"><small>IELTS overall</small><b>${fmtB(t.overall)}</b><span>TBV o'quvchisi</span></div>`}
+  return `<article class="rcard">${t.image ? `<button type="button" class="rc-img" data-img="/uploads/${esc(t.image)}"><img src="/uploads/${esc(t.image)}" alt="${esc(t.name)} sertifikati" loading="lazy"><span>${ic('search', 14)}</span></button>` : `<div class="rc-cover"><small>IELTS overall</small><b>${fmtB(t.overall)}</b><span>Top Exams o'quvchisi</span></div>`}
     <div class="rc-body"><div class="rc-head"><span class="av">${esc(initials(t.name))}</span><b>${esc(t.name)}</b><span class="rc-ov"><small>Overall</small>${fmtB(t.overall)}</span></div>
     ${bands.length ? `<div class="rc-bands">${bands.map(([k, [a, b]]) => `<span title="${BK[k]}"><i>${k}</i>${a != null ? `${fmtB(a)} › ` : ''}<b>${fmtB(b)}</b></span>`).join('')}</div>` : ''}
     ${t.quote ? `<p class="rc-q">“${esc(t.quote)}”</p>` : ''}</div></article>`;

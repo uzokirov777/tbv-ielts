@@ -1,4 +1,4 @@
-// TBV Writing — qo'shimcha kutubxonalarsiz server (Node 22.5+)
+// Top Exams — qo'shimcha kutubxonalarsiz server (Node 22.5+)
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -146,7 +146,7 @@ function decidePayment(id, approve, note) {
   if (approve) {
     q("UPDATE payments SET status='approved', decided=? WHERE id=?").run(Date.now(), id);
     const until = extendPremium(p.user_id, p.plan_days ?? 0);
-    botSend(tgIdOf(p.username), `✅ To'lovingiz tasdiqlandi! TBV Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
+    botSend(tgIdOf(p.username), `✅ To'lovingiz tasdiqlandi! Top Exams Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
   } else {
     note = note || "Chek tasdiqlanmadi";
     q("UPDATE payments SET status='rejected', note=?, decided=? WHERE id=?").run(note, Date.now(), id);
@@ -169,7 +169,7 @@ function onReferral(refId, newName) {
   const n = q('SELECT COUNT(*) n FROM users WHERE ref_by=?').get(refId).n;
   if (n >= REF_GOAL && !r.ref_rewarded && r.premium_until < 4e12) {
     q('UPDATE users SET premium_until=?, ref_rewarded=1 WHERE id=?').run(4102444800000, refId);
-    botSend(tgIdOf(r.username), `🎉 ${n} ta do'stingiz qo'shildi! Sovg'a: TBV Premium doimiy yoqildi.`, null, openBtn('Platformani ochish', '#/'));
+    botSend(tgIdOf(r.username), `🎉 ${n} ta do'stingiz qo'shildi! Sovg'a: Top Exams Premium doimiy yoqildi.`, null, openBtn('Platformani ochish', '#/'));
   } else {
     botSend(tgIdOf(r.username), `👋 ${newName} sizning havolangiz orqali qo'shildi. Jami: ${n}/${REF_GOAL}.${r.premium_until < 4e12 ? ` ${REF_GOAL} ta bo'lsa, Premium bepul!` : ''}`);
   }
@@ -491,7 +491,7 @@ async function onUpdate(u) {
     const code = /^\/start login_([A-Za-z0-9_-]{20,64})$/.exec(m.text.trim())?.[1];
     if (code && loginCodes.has(code)) {
       return botCall('sendMessage', { chat_id: m.chat.id,
-        text: "TBV saytiga kirishni tasdiqlaysizmi?\n\nAgar bu QR kod yoki havolani o'zingiz ochmagan bo'lsangiz, tasdiqlamang.",
+        text: "Top Exams saytiga kirishni tasdiqlaysizmi?\n\nAgar bu QR kod yoki havolani o'zingiz ochmagan bo'lsangiz, tasdiqlamang.",
         reply_markup: { inline_keyboard: [[{ text: '✅ Ha, saytga kiraman', callback_data: 'login:' + code }]] } });
     }
     if (code) return botCall('sendMessage', { chat_id: m.chat.id, text: "Kod eskirgan. Saytdagi kirish sahifasini yangilab, qayta urinib ko'ring." });
@@ -499,7 +499,7 @@ async function onUpdate(u) {
     const ref = /^\/start ref_(\d+)$/.exec(m.text.trim())?.[1];
     if (ref && Number(ref) && !q('SELECT 1 FROM users WHERE username=?').get('tg_' + m.from.id) && q('SELECT 1 FROM users WHERE id=?').get(Number(ref)) && 'tg_' + m.from.id !== q('SELECT username FROM users WHERE id=?').get(Number(ref)).username)
       q('INSERT OR IGNORE INTO ref_pending VALUES(?,?,?)').run(m.from.id, Number(ref), Date.now());
-    return botCall('sendMessage', { chat_id: m.chat.id, text: "Topic Based Vocabulary IELTS platformasiga xush kelibsiz! 🎓\n\n📚 CD IELTS testlar, TKT, Collocations va Premium materiallar.\nQuyidagi tugma orqali oching 👇\n\n/kunlik — har kuni 1 ta foydali ibora\n/taklif — do'stlarni taklif qilib Premium oling",
+    return botCall('sendMessage', { chat_id: m.chat.id, text: "Top Exams platformasiga xush kelibsiz! 🎓\n\n📚 CD IELTS testlar, TKT, Collocations va Premium materiallar.\nQuyidagi tugma orqali oching 👇\n\n/kunlik — har kuni 1 ta foydali ibora\n/taklif — do'stlarni taklif qilib Premium oling",
       reply_markup: menuKb() || openBtn('📚 Platformani ochish', '#/') });
   }
   if (m && (m.photo || m.document) && m.chat?.type === 'private') return payReceipt(m);
@@ -511,7 +511,7 @@ async function onUpdate(u) {
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
     const needAcc = () => reply("Avval platformani bir marta oching — hisobingiz avtomatik yaratiladi.", openBtn('📚 Platformani ochish', '#/'));
     if (cmd === '/menu') return reply('📚 Bo\'limni tanlang 👇', menuKb() || openBtn('📚 Platformani ochish', '#/'));
-    if (cmd === '/premium') return reply(`⭐ TBV Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
+    if (cmd === '/premium') return reply(`⭐ Top Exams Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
     if (cmd === '/natijalarim') {
       if (!me) return needAcc();
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
@@ -536,7 +536,7 @@ async function onUpdate(u) {
       if (!REF_ON) return reply("Taklif aksiyasi hozircha to'xtatilgan. Yangiliklar uchun kanalni kuzatib boring: @topic_based_vocabulary");
       if (!me) return needAcc();
       const n = q('SELECT COUNT(*) n FROM users WHERE ref_by=?').get(me.id).n;
-      return reply(`🎁 Do'stlaringizni taklif qiling!\n\n${REF_GOAL} ta do'stingiz shu havola orqali qo'shilsa, TBV Premium sizga bepul.\nHozircha: ${n}/${REF_GOAL}\n\nSizning havolangiz:\nhttps://t.me/${BOT_USERNAME}?start=ref_${me.id}`);
+      return reply(`🎁 Do'stlaringizni taklif qiling!\n\n${REF_GOAL} ta do'stingiz shu havola orqali qo'shilsa, Top Exams Premium sizga bepul.\nHozircha: ${n}/${REF_GOAL}\n\nSizning havolangiz:\nhttps://t.me/${BOT_USERNAME}?start=ref_${me.id}`);
     }
     if (cmd === '/yordam') return reply("Savollar, to'lov yoki texnik muammo bo'yicha: @murojaat_u\nKanal: @topic_based_vocabulary");
   }
@@ -666,7 +666,7 @@ async function postWeeklyWinners(current) {
   const tops = timeBoard(from, current ? to + 864e5 : to, 3);
   if (!top.length && !tops.length) return { ok: false, count: 0 };
   const medal = ['🥇', '🥈', '🥉', '4.', '5.'];
-  const text = `🏆 ${current ? 'Haftalik reyting (hozircha)' : "Hafta g'oliblari"} — TBV platformasi\n\n${top.length ? `📝 Eng ko'p test:\n${top.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha band ${r.avg}` : ''}`).join('\n')}` : ''}${tops.length ? `\n\n⏱ Eng ko'p mashq vaqti:\n${tops.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n')}` : ''}\n\nTabriklaymiz! 👏 Bu hafta siz ham ro'yxatga kiring 💪`;
+  const text = `🏆 ${current ? 'Haftalik reyting (hozircha)' : "Hafta g'oliblari"} — Top Exams\n\n${top.length ? `📝 Eng ko'p test:\n${top.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha band ${r.avg}` : ''}`).join('\n')}` : ''}${tops.length ? `\n\n⏱ Eng ko'p mashq vaqti:\n${tops.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n')}` : ''}\n\nTabriklaymiz! 👏 Bu hafta siz ham ro'yxatga kiring 💪`;
   const site = process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
   const chanMarkup = BOT_USERNAME ? { inline_keyboard: [[{ text: '📚 Test ishlash', url: `https://t.me/${BOT_USERNAME}?start=go` }]] } : undefined;
   const ok = CHANNEL && await botSend(CHANNEL, text, null, chanMarkup);
@@ -845,9 +845,9 @@ every(60000, () => {
   if (hour >= 11 && hour < 21) {
     const now = Date.now(), note = (r, kind) => q('INSERT OR IGNORE INTO prem_notes VALUES(?,?,?)').run(r.id, r.premium_until, kind).changes;
     for (const r of q('SELECT id, username, premium_until FROM users WHERE is_admin=0 AND premium_until>? AND premium_until<?').all(now, now + 3 * 864e5))
-      if (note(r, 3)) sendQueue.push([tgIdOf(r.username), `⏳ TBV Premium muddatingiz ${fmtDate(r.premium_until)} kuni tugaydi.\nUzaytirsangiz, yangi muddat hozirgisining ustiga qo'shiladi — bir kun ham yo'qolmaydi.`, openBtn('Uzaytirish', '#/practice/premium')]);
+      if (note(r, 3)) sendQueue.push([tgIdOf(r.username), `⏳ Top Exams Premium muddatingiz ${fmtDate(r.premium_until)} kuni tugaydi.\nUzaytirsangiz, yangi muddat hozirgisining ustiga qo'shiladi — bir kun ham yo'qolmaydi.`, openBtn('Uzaytirish', '#/practice/premium')]);
     for (const r of q('SELECT id, username, premium_until FROM users WHERE is_admin=0 AND premium_until>0 AND premium_until<=? AND premium_until>?').all(now, now - 7 * 864e5))
-      if (note(r, 0)) sendQueue.push([tgIdOf(r.username), `🔒 TBV Premium muddatingiz tugadi. Premium materiallar yopildi, natijalaringiz va streak saqlanib qoladi.\nDavom ettirish uchun obunani yangilang 👇`, openBtn('Premiumni yangilash', '#/practice/premium')]);
+      if (note(r, 0)) sendQueue.push([tgIdOf(r.username), `🔒 Top Exams Premium muddatingiz tugadi. Premium materiallar yopildi, natijalaringiz va streak saqlanib qoladi.\nDavom ettirish uchun obunani yangilang 👇`, openBtn('Premiumni yangilash', '#/practice/premium')]);
     pumpQueue();
   }
   const dow = new Date(Date.now() + TZ).getUTCDay();
@@ -1229,7 +1229,7 @@ async function api(req, res, url) {
       } else if (days === 0) { until = 0; q('UPDATE users SET premium_until=0 WHERE id=?').run(id); }
       else if ([30, 90, 180, 365, -1].includes(days)) until = extendPremium(id, days === -1 ? 0 : days);
       else fail(400, "Noto'g'ri muddat");
-      if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ TBV Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
+      if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ Top Exams Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Barcha materiallar siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
       return send(res, 200, { ok: true, until });
     }
     case 'GET /api/quizzes':
@@ -1706,7 +1706,7 @@ async function handler(req, res) {
 }
 if (IS_CF) module.exports = { handler, drain, tick: () => { for (const f of jobs) { try { f(); } catch (e) { console.error(e); } } if (q('SELECT 1 FROM outbox LIMIT 1').get()) pumpQueue(); } };
 else {
-  http.createServer(handler).listen(PORT, () => console.log(`TBV Writing: http://localhost:${PORT}  |  AI: ${API_KEY ? MODEL : "o'chiq (kalit yo'q)"}`));
+  http.createServer(handler).listen(PORT, () => console.log(`Top Exams: http://localhost:${PORT}  |  AI: ${API_KEY ? MODEL : "o'chiq (kalit yo'q)"}`));
   if (q('SELECT 1 FROM outbox LIMIT 1').get()) pumpQueue();
 }
 setTimeout(enrichColloc, 5000).unref?.();
