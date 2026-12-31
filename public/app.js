@@ -139,7 +139,7 @@ function signin() {
       </details>
       <div class="err"></div>
     </div></div>`;
-  const done = async () => { await refreshMe(); location.hash = '#/'; };
+  const done = async () => { await refreshMe(); location.hash = me?.ask ? '#/start' : '#/'; };
   if (bot) {
     let stop = false, timer;
     cleanup = () => { stop = true; clearTimeout(timer); };
@@ -691,14 +691,14 @@ async function route() {
   scrollTo(0, 0);
   const [page, a, b, c] = location.hash.slice(2).split('/');
   const nav = page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
-    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home' }[page || ''] ?? page;
+    : { '': 'home', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    tkt: tktPage, typing: typingPage, profile: profilePage, plan: planPage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: tktPage, typing: typingPage, profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => { const k = { '': 'listening', 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;
@@ -723,7 +723,9 @@ async function start() {
     document.documentElement.dataset.miniapp = '1';
     try { await api('tg-login', { initData: tg.initData }); } catch (e) { console.warn(e.message); }
   }
-  await refreshMe(); await route();
+  await refreshMe();
+  if (me?.ask && location.hash.length < 3) history.replaceState(null, '', '#/start');
+  await route();
 }
 start().catch(fail);
 

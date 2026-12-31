@@ -57,7 +57,7 @@ try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); }
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
 db.exec('CREATE TABLE IF NOT EXISTS testimonials(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, overall REAL, bands TEXT, quote TEXT, image TEXT, created INTEGER)');
 db.exec('CREATE TABLE IF NOT EXISTS prem_notes(user_id INTEGER, until INTEGER, kind INTEGER, PRIMARY KEY(user_id, until, kind))');
-for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
+for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0', 'focus TEXT']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
 db.exec(`CREATE TABLE IF NOT EXISTS fixed(user_id INTEGER, quiz_id INTEGER, idx INTEGER, created INTEGER, PRIMARY KEY(user_id, quiz_id, idx));
 CREATE TABLE IF NOT EXISTS mocks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, listening_id INTEGER, reading_id INTEGER, writing_id INTEGER, premium INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS mock_runs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mock_id INTEGER NOT NULL, l INTEGER, r INTEGER, w INTEGER, created INTEGER);`);
@@ -256,7 +256,7 @@ function readJson(req) {
 const cookie = (req) => (req.headers.cookie || '').match(/(?:^|; )sid=([a-f0-9]+)/)?.[1];
 function currentUser(req) {
   const t = cookie(req);
-  const u = t ? q('SELECT u.id,u.username,u.tg_name,u.is_admin,u.premium_until,u.goal,u.exam_date FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(t, Date.now()) : undefined;
+  const u = t ? q('SELECT u.id,u.username,u.tg_name,u.is_admin,u.premium_until,u.goal,u.exam_date,u.focus FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(t, Date.now()) : undefined;
   if (u) q('UPDATE users SET last_seen=? WHERE id=? AND (last_seen IS NULL OR last_seen<?)').run(Date.now(), u.id, Date.now() - 3600000);
   return u;
 }
@@ -705,6 +705,14 @@ function typeStats(list) {
   }
   return [...agg.values()].map((x) => ({ ...x, pct: Math.round((x.ok / x.n) * 100) })).sort((a, b) => a.pct - b.pct || b.n - a.n);
 }
+const FOCUS = ['listening', 'reading', 'writing', 'speaking', 'none'];
+function goalOf(b) {
+  const goal = b.goal == null || b.goal === '' ? null : Number(b.goal);
+  if (goal != null && !(goal >= 4 && goal <= 9 && goal * 2 === Math.round(goal * 2))) fail(400, "Band 4.0 dan 9.0 gacha bo'lsin");
+  const exam = b.exam ? String(b.exam).slice(0, 10) : null;
+  if (exam && (!/^\d{4}-\d{2}-\d{2}$/.test(exam) || new Date(exam + 'T00:00:00Z').toISOString().slice(0, 10) !== exam)) fail(400, "Sana noto'g'ri");
+  return { goal, exam };
+}
 function adviceOf(user) {
   const now = Date.now(), t0 = Date.parse(tday(now)) - TZ, prem = isPremium(user);
   const att = q("SELECT test_id, skill, status, band, result, created FROM attempts WHERE user_id=? AND skill<>'tkt' ORDER BY id DESC LIMIT 100").all(user.id)
@@ -724,7 +732,7 @@ function adviceOf(user) {
   const rl = att.filter((a) => a.rows.length), weak = weakIn(typeStats(rl));
   const avg = (sk, list) => { const b = list.filter((a) => a.skill === sk && a.band != null).slice(0, 5); return b.length ? b.reduce((n, a) => n + a.band, 0) / b.length : null; };
   // zaif ko'nikma: kam ishlangani yoki bandi pasti
-  const order = (list) => { const L = avg('listening', list), R = avg('reading', list); return (L == null) !== (R == null) ? (L == null ? ['listening', 'reading'] : ['reading', 'listening']) : L != null && L < R ? ['listening', 'reading'] : ['reading', 'listening']; };
+  const order = (list) => { const L = avg('listening', list), R = avg('reading', list); if (L == null && R == null && user.focus === 'listening') return ['listening', 'reading']; return (L == null) !== (R == null) ? (L == null ? ['listening', 'reading'] : ['reading', 'listening']) : L != null && L < R ? ['listening', 'reading'] : ['reading', 'listening']; };
   let rec = null;
   const withWeak = weak && quizzes.filter((t) => t.types.has(weak.key) && (last.get(t.id) || 0) < now - 864e5)
     .sort((a, b) => last.has(a.id) - last.has(b.id) || b.types.get(weak.key) - a.types.get(weak.key) || (last.get(a.id) || 0) - (last.get(b.id) || 0))[0];
@@ -767,7 +775,7 @@ function adviceOf(user) {
     if (toExam === 1) list = light.map((kind) => ({ kind }));
     else {
       const [A, B] = [ordr[0], ordr[1] || ordr[0]];
-      const wr = { 2: 1, 4: 2 }[dow];
+      const wr = (user.focus === 'writing' ? { 0: 2, 2: 1, 4: 2 } : { 2: 1, 4: 2 })[dow]; // o'quvchi Writing qiyin degan bo'lsa, haftada 3 kun
       const main = wr && writing ? { kind: 'writing', part: wr } : dow === 6 && mocks ? { kind: 'mock' } : quizTask({ 1: A, 2: A, 3: B, 4: B, 5: A, 6: B, 0: A }[dow]);
       list = [main, ...(dow === 0 ? light : light.slice(0, 1)).map((kind) => ({ kind }))].filter(Boolean);
       // 3 ta topshiriq: ikkinchi asosiy mashq qo'shiladi (mock kuni emas)
@@ -778,7 +786,7 @@ function adviceOf(user) {
     }
     days.push({ date, dow, tasks: list.map((t) => ({ ...t, done: i === 0 && !!doneToday[t.kind] })) });
   }
-  return { rec, weak: weak && { name: weak.name, pct: weak.pct, ok: weak.ok, n: weak.n }, tested: rl.length, current, goal: user.goal ?? null, exam: user.exam_date ?? null, left: soon, load, collocN: COLLOC_DAILY, mistakes: mist, days };
+  return { rec, weak: weak && { name: weak.name, pct: weak.pct, ok: weak.ok, n: weak.n }, tested: rl.length, current, goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, left: soon, load, collocN: COLLOC_DAILY, mistakes: mist, days };
 }
 // --- mock exam (Listening -> Reading -> Writing)
 const STAGES = [['listening', 'l', 'listening_id'], ['reading', 'r', 'reading_id'], ['writing', 'w', 'writing_id']];
@@ -964,7 +972,8 @@ async function api(req, res, url) {
     case 'GET /api/me':
       return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, plans: plans(),
         counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...(q('SELECT COUNT(*) n FROM colloc').get().n ? { collocations: q('SELECT COUNT(*) n FROM colloc').get().n } : {}) },
-        user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, ...streakOf(user.id), time: timeOf(user.id) } : null });
+        user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null,
+          ask: user.focus == null && user.goal == null && !user.is_admin && !q('SELECT 1 FROM attempts WHERE user_id=? LIMIT 1').get(user.id), ...streakOf(user.id), time: timeOf(user.id) } : null });
     case 'POST /api/register': {
       rateLimit(req);
       const b = await readJson(req);
@@ -1112,9 +1121,9 @@ async function api(req, res, url) {
     }
     case 'GET /api/profile': {
       need();
-      const row = q('SELECT username, tg_name, created, premium_until, goal, exam_date FROM users WHERE id=?').get(user.id);
+      const row = q('SELECT username, tg_name, created, premium_until, goal, exam_date, focus FROM users WHERE id=?').get(user.id);
       const cnt = (t) => { try { return q(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`).get(user.id).n; } catch { return 0; } };
-      return send(res, 200, { name: row.tg_name || row.username, tg: /^tg_/.test(row.username), created: row.created, until: row.premium_until, admin: !!user.is_admin, goal: row.goal ?? null, exam: row.exam_date ?? null,
+      return send(res, 200, { name: row.tg_name || row.username, tg: /^tg_/.test(row.username), created: row.created, until: row.premium_until, admin: !!user.is_admin, goal: row.goal ?? null, exam: row.exam_date ?? null, focus: row.focus ?? null,
         payments: q('SELECT id,status,created,plan_days,amount FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(user.id),
         writings: cnt('attempts'), mocks: cnt('mock_runs'), ...streakOf(user.id), time: timeOf(user.id) });
     }
@@ -1369,11 +1378,17 @@ async function api(req, res, url) {
     case 'POST /api/profile': {
       need();
       const b = await readJson(req);
-      const goal = b.goal == null || b.goal === '' ? null : Number(b.goal);
-      if (goal != null && !(goal >= 4 && goal <= 9 && goal * 2 === Math.round(goal * 2))) fail(400, "Band 4.0 dan 9.0 gacha bo'lsin");
-      const exam = b.exam ? String(b.exam).slice(0, 10) : null;
-      if (exam && !/^\d{4}-\d{2}-\d{2}$/.test(exam)) fail(400, "Sana noto'g'ri");
+      const { goal, exam } = goalOf(b);
       q('UPDATE users SET goal=?, exam_date=? WHERE id=?').run(goal, exam, user.id);
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/start': { // birinchi kirishdagi 3 savol; o'tkazib yuborilsa, faqat belgi qoladi
+      need();
+      const b = await readJson(req);
+      if (b.skip) { q("UPDATE users SET focus='skip' WHERE id=? AND focus IS NULL").run(user.id); return send(res, 200, { ok: true }); }
+      if (!FOCUS.includes(b.focus)) fail(400, "Bo'limni tanlang");
+      const { goal, exam } = goalOf(b);
+      q('UPDATE users SET goal=?, exam_date=?, focus=? WHERE id=?').run(goal, exam, b.focus, user.id);
       return send(res, 200, { ok: true });
     }
     case 'GET /api/plan':
