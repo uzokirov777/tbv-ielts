@@ -84,8 +84,12 @@ function bindExamTools() {
 }
 
 async function api(url, body) {
-  const r = await fetch('/api/' + url, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    .catch(() => { throw new Error("Internet uzildi. Yozganlaringiz yo'qolmadi, birozdan keyin yana urinib ko'ring."); });
+  const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  let r;
+  for (let k = 0; !r; k++) { // o'qish so'rovi qisqa uzilishda o'zi qayta uriniladi (yozish so'rovi emas: ikki marta saqlanib qolmasin)
+    try { r = await fetch('/api/' + url, opt); if (body === undefined && [502, 503, 504, 522, 524].includes(r.status) && k < 3) r = null; } catch { if (body !== undefined || k >= 3) throw Object.assign(new Error("Internet uzildi. Yozganlaringiz yo'qolmadi."), { net: true }); }
+    if (!r) await new Promise((ok) => setTimeout(ok, 500 * 2 ** k));
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || "Nimadir xato ketdi, qayta urinib ko'ring"), { channel: j.channel });
   return j;
@@ -733,7 +737,10 @@ async function adminUsers() {
 }
 
 // ---------- marshrut ----------
-const fail = (e) => (app.innerHTML = e.channel
+const fail = (e) => { failView(e); if (e.net) waitNet(); };
+// aloqa qaytishi bilan sahifa o'zi ochiladi
+function waitNet() { const box = $('.netfail'), T = setInterval(async () => { if (!box?.isConnected) return clearInterval(T); try { if ((await fetch('/api/me', { cache: 'no-store' })).ok) { clearInterval(T); if (box.isConnected) location.reload(); } } catch {} }, 4000); }
+const failView = (e) => (app.innerHTML = e.net ? `<div class="empty netfail"><b>${esc(e.message)}</b><span>Aloqa qaytishi bilan sahifa o'zi ochiladi.</span><div class="cta"><button type="button" class="primary" onclick="location.reload()">Qayta yuklash</button></div></div>` : e.channel
   ? `<div class="auth"><div class="auth-card"><h2>Kanalga a'zo bo'ling</h2>
       <p class="mute">Bepul testlar <b>${esc(e.channel)}</b> kanali a'zolari uchun. Kanalda har kuni foydali narsalar chiqadi.</p>
       <a class="btn primary lg wide" href="https://t.me/${esc(e.channel.replace(/^@/, ''))}" target="_blank" rel="noopener">Kanalga o'tish</a>
