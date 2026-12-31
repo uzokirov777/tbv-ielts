@@ -217,14 +217,14 @@ const idpBanner = () => `<section class="regs one"><h2 class="sec">Imtihonga ro'
   <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>Shahar, kun va vaqtni tanlab, IDP yoki British Council orqali yozilasiz</small></span><span class="rg-go go-c">Sanani tanlash<i>${ic('arrow', 17)}</i></span></a></section>`;
 // Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
 const aboutPage = () => landing(idpBanner());
-async function home() {
+async function home() { setTimeout(drawInst, 0); setTimeout(drawInst, 1500);
   const idp = idpBanner();
   if (me) {
     // Kirgan o'quvchi: qisqa salom, keyin reja va maqsad
     const greet = `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="badge gold">${ic('premium', 12)} Premium</span>` : ''}</div>`;
     const dl = me.premium && !me.admin && me.until < 4e12 ? daysLeft(me.until) : 99;
     const expBox = dl <= 7 ? `<a class="expwarn" href="#/practice/premium">${ic('clock', 18)}<span><b>Premium ${dl ? `${dl} kundan keyin tugaydi` : 'bugun tugaydi'}</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')}, uzaytirsangiz, yangi muddat ustiga qo'shiladi</small></span><span class="go">Uzaytirish</span></a>` : '';
-    app.innerHTML = `${greet}${expBox}<div id="dash"></div><div id="resume"></div><div id="feats"></div><div id="refbox"></div><div id="recent"></div>${idp}`;
+    app.innerHTML = `${greet}${expBox}<div id="dash"></div><div id="inst"></div><div id="resume"></div><div id="feats"></div><div id="refbox"></div><div id="recent"></div>${idp}`;
     dashboard(); resumeBlock(); referralBlock($('#refbox'));
     return;
   }

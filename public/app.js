@@ -781,7 +781,36 @@ async function route() {
   };
   try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }
-const setTheme = (t) => { document.documentElement.dataset.theme = t; store.set('theme', t); };
+const setTheme = (t) => { document.documentElement.dataset.theme = t; store.set('theme', t); tintApp(); };
+// telefon va Telegram oynasining yuqori qismi ham sayt rangida bo'ladi
+function tintApp() {
+  const c = document.documentElement.dataset.theme === 'dark' ? '#17111f' : '#ffffff', tg = window.Telegram?.WebApp; document.querySelector('meta[name=theme-color]')?.setAttribute('content', c);
+  if (tg?.initData && tg.isVersionAtLeast?.('6.9')) try { tg.setHeaderColor(c); tg.setBackgroundColor(c); if (tg.isVersionAtLeast('7.10')) tg.setBottomBarColor(c); } catch {}
+}
+// Telegram ichida: orqaga tugmasi, bosilganda yengil tebranish, testda oyna surilib yopilib ketmaydi
+function tgFeel(tg) {
+  const v = (x) => tg.isVersionAtLeast?.(x);
+  if (v('7.7')) try { tg.disableVerticalSwipes(); } catch {}
+  if (v('6.1')) {
+    const B = tg.BackButton, upd = () => (location.hash.replace(/^#\/?/, '') ? B.show() : B.hide());
+    B.onClick(() => { const b = document.querySelector('.hx-back,#back'); if (b) return b.click(); if (/^#\/(quiz|test|fix)\//.test(location.hash)) location.hash = '#/practice'; else history.length > 1 ? history.back() : (location.hash = '#/'); });
+    addEventListener('hashchange', upd); upd();
+    document.addEventListener('click', (e) => { if (e.target.closest?.('.tabbar a,.ptabs a,.seg button,.rg button,.btn')) tg.HapticFeedback?.impactOccurred('light'); }, true);
+  }
+}
+// "Ilova qilib o'rnatish" taklifi: telefonda, o'rnatilmagan bo'lsa
+let instEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instEvt = e; drawInst(); });
+addEventListener('appinstalled', () => { store.set('inst', 1); drawInst(); });
+function drawInst() {
+  const box = document.getElementById('inst'); if (!box) return;
+  const tg = window.Telegram?.WebApp, inTg = !!tg?.initData, own = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
+  const ios = !inTg && /iPhone|iPad/.test(navigator.userAgent), can = inTg ? tg.isVersionAtLeast?.('8.0') : !!instEvt;
+  if (own || store.get('inst') || innerWidth > 820 || !(can || ios)) { box.innerHTML = ''; return; }
+  box.innerHTML = `<section class="inst"><img src="/app-192.png" alt=""><div><b>Telefonga ilova qilib qo'ying</b><p>${can ? "Bosh ekrandan bir bosishda ochiladi." : `Safari'da "Ulashish" tugmasini, keyin "Bosh ekranga qo'shish"ni bosing.`}</p></div>${can ? '<button class="btn" id="insty">O\'rnatish</button>' : ''}<button class="inst-x" aria-label="Yopish">×</button></section>`;
+  box.querySelector('.inst-x').onclick = () => { store.set('inst', 1); drawInst(); };
+  if (can) box.querySelector('#insty').onclick = async () => { if (inTg) return tg.addToHomeScreen(); const e = instEvt; instEvt = null; e.prompt(); await e.userChoice.catch(() => {}); drawInst(); };
+}
 setTheme(store.get('theme') || 'light');
 document.getElementById('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 addEventListener('hashchange', route);
@@ -791,6 +820,7 @@ async function start() {
     tg.ready(); tg.expand();
     if (!store.get('theme') && tg.colorScheme === 'dark') setTheme('dark');
     document.documentElement.dataset.miniapp = '1';
+    tintApp(); tgFeel(tg);
     try { await api('tg-login', { initData: tg.initData }); } catch (e) { console.warn(e.message); }
   }
   await refreshMe();
