@@ -251,7 +251,9 @@ function startSession(res, userId) {
 
 const hits = new Map();
 function rateLimit(req) {
-  const ip = req.socket.remoteAddress, now = Date.now();
+  // Railway (va Cloudflare) ortida socket manzili hammaga bir xil; haqiqiy IP ni X-Real-IP beradi, uni Railway o'zi yozadi
+  const ip = (process.env.RAILWAY_ENVIRONMENT_ID && req.headers['x-real-ip']) || req.socket.remoteAddress, now = Date.now();
+  if (hits.size > 5000) for (const [k, v] of hits) if (now - v.at(-1) > 600000) hits.delete(k);
   const list = (hits.get(ip) || []).filter((t) => now - t < 600000);
   if (list.length >= 30) fail(429, "Juda ko'p urinish. 10 daqiqadan keyin qayta urinib ko'ring.");
   list.push(now); hits.set(ip, list);
