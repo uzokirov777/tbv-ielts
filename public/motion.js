@@ -21,6 +21,14 @@
   };
   slider(document.querySelector('aside nav'), 'nav-pill', '[data-nav]');
   slider(document.querySelector('.tabbar'), 'tab-pill', '[data-tab]');
+  // yuqori menyuda sichqoncha qaysi bandda bo'lsa, och belgi o'sha yerga siljiydi
+  const hv = (nav) => {
+    if (!nav || !matchMedia('(hover:hover)').matches) return;
+    const p = document.createElement('i'); p.className = 'nav-hov'; p.setAttribute('aria-hidden', 'true'); nav.prepend(p); let shown = false;
+    nav.addEventListener('pointerover', (e) => { const a = e.target.closest('a'); if (!a) return; const n = nav.getBoundingClientRect(), r = a.getBoundingClientRect(); p.style.transition = shown && !off() ? '' : 'none'; p.style.transform = `translate(${r.left - n.left}px,${r.top - n.top}px)`; p.style.width = r.width + 'px'; p.style.height = r.height + 'px'; p.style.opacity = 1; shown = true; });
+    nav.addEventListener('pointerleave', () => { p.style.opacity = 0; shown = false; });
+  };
+  hv(document.querySelector('aside nav'));
 
   // --- mashq bo'limlari ostidagi chiziq oldingi joyidan yangisiga keladi
   let lastTab = null;

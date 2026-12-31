@@ -214,7 +214,7 @@ const featuresGrid = () => `<h2 class="sec">Saytda nimalar bor</h2><div class="f
   `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${ib(k)}<b>${t}</b><span>${d}</span></a>`).join('')}</div>`;
 
 const idpBanner = () => `<section class="regs one"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
-  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>IDP yoki British Council orqali yozilasiz</small></span><span class="rg-go">Sanalarni ko'rish</span></a></section>`;
+  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>Shahar, kun va vaqtni tanlab, IDP yoki British Council orqali yozilasiz</small></span><span class="rg-go go-c">Sanani tanlash<i>${ic('arrow', 17)}</i></span></a></section>`;
 // Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
 const aboutPage = () => landing(idpBanner());
 async function home() {
@@ -334,8 +334,10 @@ async function landing(idp) {
       ${types.map(([n, p]) => `<div class="lw-row${p < 50 ? ' low' : ''}"><span lang="en">${n}</span><span class="lw-bar"><i style="width:${p}%"></i></span><b>${p}%</b></div>`).join('')}
       <p>Keyingi mashq: Matching features</p></figure>
   </section>
+  ${bandDemo()}
   <ul class="wins" aria-label="Test oynasidagi qulayliklar">${win.map(([k, a, b]) => `<li>${ib(k)}<b>${a}</b><span>${b}</span></li>`).join('')}</ul>
 
+  ${planDemo()}
   ${resultsBlock(results)}${reviewsBlock(reviews)}
   ${idp}
 
@@ -344,7 +346,7 @@ async function landing(idp) {
 
   <section class="land-qa"><h2>Ko'p so'raladigan savollar</h2>
   <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
-  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate();
+  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive();
 }
 // ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
 const BK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
@@ -374,6 +376,41 @@ function reviewsBlock(list) {
   return `<h2 class="sec land-h" data-rv>O'quvchilar nima deydi</h2>${marquee(a, 'mq-rev', 8)}${b.length ? marquee(b, 'mq-rev rev2', 8) : ''}`;
 }
 // sertifikat rasmini kattalashtirish
+// Kirish sahifasi: band chizig'i. Bo'lim tanlansa, chiziq o'sha bo'lim natijalariga ko'chadi (namuna raqamlar)
+const BAND_DEMO = { listening: [5.5, 6, 6, 6.5, 7], reading: [5, 5.5, 6.5, 6, 6.5], target: [5, 5.5, 6, 6.5, 7] };
+const bandDemo = () => `<section class="lv-band"><div class="lv-t"><h2>Bandingiz testdan testga qanday o'sayotganini ko'rasiz</h2><p>Har bir natija saqlanadi, maqsadgacha qancha qolgani ko'rinib turadi. Bo'limni tanlab ko'ring.</p>
+  <div class="lv-chips">${Object.keys(BAND_DEMO).map((k, i) => `<button type="button" data-bk="${k}" aria-pressed="${!i}" class="${i ? '' : 'on'}">${ic(k, 19)}${k === 'target' ? 'Mock exam' : k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+  <div class="lv-now"><b>7.0</b><span></span></div></div>
+  <figure><svg viewBox="0 0 560 320" role="img" aria-label="Namuna: beshta testdagi band o'sishi">${[5, 6, 7, 8].map((y) => `<path class="g" d="M10 ${290 - (y - 4.5) * 72}H510"/><text x="528" y="${295 - (y - 4.5) * 72}">${y}</text>`).join('')}<path class="goal" d="M10 ${290 - 2.5 * 72}H510"/><path class="ar"/><path class="ln" pathLength="1"/>${[0, 1, 2, 3, 4].map((i) => `<g class="pt"><circle r="7"/><text class="v" text-anchor="middle"></text></g><text class="x" x="${40 + i * 110}" y="316" text-anchor="middle">${i + 1}-test</text>`).join('')}</svg><figcaption>Namuna. Uzuq chiziq: maqsad 7.0</figcaption></figure></section>`;
+function bandLive() {
+  const box = $('.lv-band'); if (!box) return;
+  const X = (i) => 40 + i * 110, Y = (v) => 290 - (v - 4.5) * 72, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, S = (q) => box.querySelector(q), pts = [...box.querySelectorAll('.pt')]; let cur = BAND_DEMO.listening.slice(), run = 0;
+  const paint = (v) => {
+    let d = `M${X(0)} ${Y(v[0])}`; for (let i = 1; i < v.length; i++) d += ` C${X(i) - 50} ${Y(v[i - 1])} ${X(i) - 60} ${Y(v[i])} ${X(i)} ${Y(v[i])}`;
+    S('.ln').setAttribute('d', d); S('.ar').setAttribute('d', `${d} L${X(4)} 290 L${X(0)} 290Z`);
+    pts.forEach((g, i) => { g.setAttribute('transform', `translate(${X(i)} ${Y(v[i])})`); const t = g.querySelector('text'); t.setAttribute('y', -17); t.textContent = (Math.round(v[i] * 2) / 2).toFixed(1); });
+    S('.lv-now b').textContent = (Math.round(v[4] * 2) / 2).toFixed(1);
+  };
+  const say = (v) => { const up = v[4] - v[0], left = 7 - v[4]; S('.lv-now span').textContent = `beshta testda +${up.toFixed(1)}, ${left > 0 ? `maqsadgacha ${left.toFixed(1)} qoldi` : 'maqsadga yetdi'}`; };
+  const go = (k) => {
+    const to = BAND_DEMO[k], from = cur.slice(), id = ++run, t0 = performance.now(); say(to);
+    const f = (t) => { if (id !== run) return; const p = calm ? 1 : Math.min(1, Math.max(0, (t - t0) / 650)), e = 1 - (1 - p) ** 3; cur = from.map((x, i) => x + (to[i] - x) * e); paint(cur); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f);
+  };
+  paint(cur); say(cur);
+  $$('[data-bk]').forEach((b) => (b.onclick = () => { $$('[data-bk]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); go(b.dataset.bk); }));
+  onSee(box);
+}
+// element birinchi marta ko'ringanda .in qo'yiladi (kuzatuvchi bo'lmasa darrov)
+function onSee(el) { if (!('IntersectionObserver' in window)) return el.classList.add('in'); const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); el.classList.add('in'); } }, { threshold: .3 }); o.observe(el); }
+const WEEK_DEMO = [['Du', 'Dushanba', ['listening'], 'Listening testi', 30], ['Se', 'Seshanba', ['reading', 'notebook'], 'Reading passage va xatolar ustida ishlash', 35], ['Ch', 'Chorshanba', ['listening', 'notebook'], 'Listening testi va xatolar ustida ishlash', 45], ['Pa', 'Payshanba', ['reading'], 'Reading passage', 20], ['Ju', 'Juma', ['listening', 'reading'], 'Listening testi va Reading passage', 50], ['Sh', 'Shanba', ['notebook'], 'Hafta davomidagi xatolarni takrorlash', 15], ['Ya', 'Yakshanba', ['target'], 'Mock exam', 90]];
+const planDemo = () => `<section class="lv-plan"><h2>Har kuni nima ishlash tayyor turadi</h2><p>Maqsadingiz va imtihon kunini aytasiz, haftalik reja shunga qarab tuziladi.</p>
+  <div class="lv-week" role="group" aria-label="Namuna haftalik reja">${WEEK_DEMO.map(([s, , t], i) => `<button type="button" data-wd="${i}" aria-pressed="${!i}" class="${i ? '' : 'on'}" style="--d:${i}"><span>${s}</span><span class="lv-s">${t.map((k, j) => `<span class="lv-i" style="--j:${j}">${ib(k)}</span>`).join('')}</span></button>`).join('')}</div>
+  <div class="lv-day" aria-live="polite"></div><a class="btn primary go-c" href="${me ? '#/plan' : '#/signin'}">Rejamni tuzish<i>${ic('arrow', 17)}</i></a></section>`;
+function planLive() {
+  const box = $('.lv-plan'); if (!box) return;
+  const pick = (i) => { const [, n, , t, m] = WEEK_DEMO[i]; $$('[data-wd]').forEach((b) => { b.classList.toggle('on', +b.dataset.wd === i); b.setAttribute('aria-pressed', +b.dataset.wd === i); }); box.querySelector('.lv-day').innerHTML = `<p><b>${n}</b><span>${t}</span><small>${ic('clock', 15)} ${m} daqiqa</small></p>`; };
+  $$('[data-wd]').forEach((b) => (b.onclick = () => pick(+b.dataset.wd))); pick(0); onSee(box);
+}
 function landAnimate() {
   $$('[data-img]').forEach((b) => (b.onclick = () => {
     const box = document.createElement('div'); box.className = 'lightbox'; box.innerHTML = `<img src="${b.dataset.img}" alt=""><button type="button" aria-label="Yopish">${ic('x', 20)}</button>`;
