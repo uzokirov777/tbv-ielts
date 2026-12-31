@@ -149,6 +149,7 @@
   const snap = () => (A.state ? A.state() : inputs().filter((e) => (['radio', 'checkbox'].includes(e.type) ? e.checked : e.value)).map((e) => [e.name || '#' + e.id, e.value]));
   const put = (s) => { if (A.restore) return A.restore(s); (s || []).forEach(([n, v]) => { const l = n[0] === '#' ? [document.getElementById(n.slice(1))].filter(Boolean) : inputs().filter((e) => e.name === n); const e = l.find((x) => ['radio', 'checkbox'].includes(x.type) && x.value === v) || l[0]; if (!e) return; if (['radio', 'checkbox'].includes(e.type)) e.checked = true; else e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }); };
   // to'liq testdan bitta passage: qolganlari yashiriladi, vaqt 20 daqiqa
+  let focused = false;
   const only = window.__txOnly, focus = () => {
     if (!only || !has('switchPart')) return;
     get('switchPart')(only); if (has('timeLeft')) { (0, eval)('timeLeft=1200'); if (has('updateTimerDisplay')) get('updateTimerDisplay')(); }
@@ -158,9 +159,9 @@
     const c = document.createElement('style'); c.textContent = '#results-modal,.full-mock-title,#answered-count{display:none!important}'; document.head.append(c);
   };
   const enter = () => { // saytning o'zida hisob bor, test ichidagi parol kerak emas
-    const p = document.getElementById('gate-pass'), t = document.getElementById('taker-id'); if (!p || !p.offsetParent) return;
-    p.value = 'tbv2026'; if (t && !t.value) t.value = 'TopExams'; for (const f of ['tryEnter', 'tryEnterGate']) if (has(f)) { get(f)(); break; }
-    focus();
+    const p = document.getElementById('gate-pass'), t = document.getElementById('taker-id');
+    if (p && p.offsetParent) { p.value = 'tbv2026'; if (t && !t.value) t.value = 'TopExams'; for (const f of ['tryEnter', 'tryEnterGate']) if (has(f)) { get(f)(); break; } }
+    if (!focused) { focused = true; focus(); }
   };
   let last = '';
   addEventListener('message', (e) => {
