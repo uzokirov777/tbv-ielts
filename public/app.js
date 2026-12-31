@@ -253,7 +253,7 @@ function quizResult(a, quiz, all) {
     <section class="res-head"><div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
         <div class="rs-num"><span class="band">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
         ${say ? `<p>${say}</p>` : ''}
-        <div class="rs-btns">${wrong && !tkt ? '<a class="btn primary" href="#/mistakes">Xatolarni qayta ishlash</a>' : ''}<a class="btn${wrong && !tkt ? '' : ' primary'}" href="#/quiz/${a.test_id}">Testni qaytadan ishlash</a></div></div>
+        <div class="rs-btns">${wrong ? '<a class="btn primary" href="#/mistakes">Xatolarni qayta ishlash</a>' : ''}<a class="btn${wrong ? '' : ' primary'}" href="#/quiz/${a.test_id}">Testni qaytadan ishlash</a></div></div>
       <div class="sheet"><div class="sh-dots">${rows.map((r, i) => `<button type="button" class="${st(r)}" data-go="${i}" aria-label="${r.n}-savol: ${NM[st(r)]}">${r.n}</button>`).join('')}</div>
         <p><span class="k-ok">${R.correct} to'g'ri</span>${wrong - blank ? `<span class="k-bad">${wrong - blank} xato</span>` : ''}${blank ? `<span class="k-nil">${blank} javobsiz</span>` : ''}<span class="k-t">${a.seconds ? min + ' daqiqa' : ''}</span></p></div></section>
     <section class="psec"><h2>Savol turlari</h2><div>${Object.entries(types).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).map(([t, [ok, n]]) => `<div class="trow"><span lang="en">${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div></section>
@@ -269,7 +269,7 @@ function quizResult(a, quiz, all) {
     el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
   }));
-  if (!tkt) nextStep($('#next'));
+  if (tkt) $('#next').innerHTML = '<p class="rs-more"><a href="#/tkt">Boshqa TKT testlari</a></p>'; else nextStep($('#next'));
 }
 async function result(id) {
   let timer, alive = true;
