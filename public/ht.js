@@ -1,0 +1,151 @@
+// Tayyor HTML testlar uchun ko'prik. Test alohida (sandbox) oynada ishlaydi, bu fayl uning ichida turib javob va natijani saytga uzatadi.
+(() => {
+  const first = !window.__tx, X = (window.__tx ||= {}), up = (m) => parent !== window && parent.postMessage({ tx: 1, ...m }, '*');
+  if (first) { // 1-chaqiruv: sahifa boshida. Yopiq oynada localStorage yo'q, o'rniga xotiradagi nusxasi
+    for (const n of ['localStorage', 'sessionStorage']) {
+      try { window[n].length; } catch {
+        const m = new Map();
+        const s = { getItem: (k) => (m.has(String(k)) ? m.get(String(k)) : null), setItem: (k, v) => void m.set(String(k), String(v)), removeItem: (k) => void m.delete(String(k)), clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+        Object.defineProperty(window, n, { value: s, configurable: true });
+      }
+    }
+    return;
+  }
+  // ---- ko'rinish: suv belgisi va Telegram havolalari o'rniga Top Exams
+  const css = document.createElement('style');
+  css.textContent = `.watermark-overlay,.tbv-top,.gate-more,#tbv-share,.telegram-row{display:none!important}body::after{content:none!important}
+    .txb{display:inline-flex;align-items:center;gap:8px;font:700 16px/1 system-ui,"Segoe UI",Roboto,sans-serif;color:#20142f;white-space:nowrap;margin-right:10px;flex:none}.txb img{width:26px;height:26px;border-radius:6px;display:block}.txb small{font-weight:500;font-size:13px;color:#65597a}
+    @media(max-width:820px){button[onclick*="submitTest"],.txb small,.brand-sub,.brand-logo,.brand-logo-text,.taker-id-tag,.header-title{display:none!important}.txb{font-size:15px;margin-right:6px}.header,.topbar{padding-left:12px!important;padding-right:12px!important;gap:8px!important}
+      :has(>.resizer){flex-direction:column!important}.resizer{display:none!important}:has(>.resizer)>:first-child{flex:0 0 44%!important;width:auto!important;max-width:none!important;border-bottom:3px solid #d9d2e4}:has(>.resizer)>.questions-panel,.resizer+*{flex:1 1 0!important;width:auto!important;max-width:none!important;min-height:0}
+      .nav-row{overflow-x:auto!important;flex-wrap:nowrap!important;scrollbar-width:none}.nav-row>*{flex:0 0 auto!important}table{max-width:100%}table input{max-width:110px!important;min-width:0!important}}`;
+  document.head.append(css);
+  const logo = () => { const s = document.createElement('span'); s.className = 'txb'; s.innerHTML = '<img src="/icon.png" alt="">Top Exams <small>topexams.uz</small>'; return s; };
+  const dress = () => {
+    document.querySelectorAll('a[href*="t.me/"],img[alt*="topic_based"],.brand-logo-img,.brand img').forEach((e) => {
+      const bar = e.closest('.brand,.header,.topbar,.topbar-left,.top-bar,header,.exam-header'); if (bar && !bar.querySelector('.txb') && !document.querySelector('.txb') && !e.closest('.modal,#results-modal,footer')) e.before(logo());
+      e.remove();
+    });
+    if (/topic_based|TBV/.test(document.body.textContent)) { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (/topic_based|TBV_Library/.test(n.data) && !/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) n.data = n.data.replace(/(?:https?:\/\/)?t\.me\/\w+|@topic_based_vocabulary|@TBV_Library/g, 'topexams.uz'); }
+  };
+  dress();
+  const has = (n) => { try { return typeof (0, eval)(n) !== 'undefined'; } catch { return false; } }, get = (n) => (0, eval)(n);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  const words = (e) => { if (!e) return ''; const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), o = []; let n; while ((n = w.nextNode())) o.push(n.data); return clean(o.join(' ')); };
+  const fieldsOf = (names) => names.flatMap((n) => $$(`input[name="${n}"],select[name="${n}"],textarea[name="${n}"],#${CSS.escape(n)}:is(input,select),[data-name="${n}"],.slot[data-q="${n.replace(/^q/, '')}"]`));
+  const other = (box, own) => $$('input:not([type=button]),select,.slot,[data-name]', box).some((e) => !own.includes(e) && e.type !== 'search' && !e.closest('.a11y,#a11y-panel'));
+  // savol matni: maydon turgan eng kichik mazmunli blok
+  function textOf(own, opts) {
+    let b = own[0]?.parentElement, t = '';
+    const read = (box) => { const c = box.cloneNode(true); $$('script,style,button,audio,.explain', c).forEach((e) => e.remove()); $$('input[type=text],input:not([type]),select,.slot', c).forEach((e) => e.replaceWith(' _____ ')); return words(c); };
+    const bare = (s) => { let x = s; opts.forEach((o) => { x = x.replace(o.text, ' '); }); return clean(x.replace(/_____|\b[A-Z]\b|[\d.)–-]/g, ' ')); };
+    for (let i = 0; b && i < 9 && b !== document.body; i++, b = b.parentElement) { const s = read(b); if (own.every((e) => b.contains(e)) && bare(s).length > 14) { t = s; break; } if (i > 1 && other(b, own) && s.length > 500) break; t = s; }
+    if (own[0]?.type === 'radio' || own[0]?.type === 'checkbox' || own[0]?.dataset?.value) opts.forEach((o) => { t = t.replace(o.text, ' '); });
+    return clean(t).slice(0, 400);
+  }
+  const optsOf = (own) => own.flatMap((e) => {
+    if (e.tagName === 'SELECT') return [...e.options].filter((o) => o.value).map((o) => ({ v: o.value, text: clean(o.textContent) }));
+    if (e.type === 'radio' || e.type === 'checkbox') { const l = e.closest('label') || document.querySelector(`label[for="${CSS.escape(e.id || '-')}"]`) || e.parentElement; return [{ v: e.value, text: words(l) }]; }
+    return e.dataset?.value ? [{ v: e.dataset.value, text: words(e) }] : [];
+  });
+  const typeOf = (own, opts, multi) => { const v = opts.map((o) => o.v.toUpperCase()); if (v.includes('NOT GIVEN')) return v.includes('YES') ? 'Yes/No/Not Given' : 'True/False/Not Given'; if (multi) return 'Multiple choice'; if (own[0]?.tagName === 'SELECT' || own[0]?.classList?.contains('slot')) return 'Matching'; return opts.length ? 'Multiple choice' : 'Note completion'; };
+  const item = (n, names, answers, explain, multi) => {
+    const own = fieldsOf(names), opts = optsOf(own), type = typeOf(own, opts, multi);
+    const options = opts.map((o) => (/^[A-Za-z]$/.test(o.v) ? `${o.v.toUpperCase()}) ${o.text.replace(new RegExp(`^\\(?${o.v}\\b[.):]?\\s*`, 'i'), '') || o.v}` : o.v));
+    return { n, q: textOf(own, opts) || `${n}-savol`, type, options: [...new Set(options)].slice(0, 14), answers: answers.map(String).filter(Boolean).slice(0, 12), explain: clean(explain).slice(0, 600) };
+  };
+
+  // ---- shablonlar
+  let A = null;
+  if (has('submitted') && get('submitted') && typeof get('submitted') === 'object') { /* bir faylda bir nechta imtihon: qo'llanmaydi */ } else if (has('answerKey') && (has('getUserAnswer') || has('getUser'))) {
+    const key = get('answerKey'), ex = has('answerExplanations') ? get('answerExplanations') : {}, two = has('getUser');
+    const ents = Object.keys(key).map((k) => { const m = /^q?(\d+)(?:[_-](\d+))?$/.exec(k); return m && { k, a: +m[1], b: +(m[2] || (Array.isArray(key[k]) && document.querySelector(`input[type=checkbox][name="${k}"]`) ? +m[1] + key[k].length - 1 : m[1])) }; }).filter(Boolean).sort((x, y) => x.a - y.a);
+    const list = (v) => (Array.isArray(v) ? v : [v]);
+    A = {
+      items: () => ents.flatMap((e) => Array.from({ length: e.b - e.a + 1 }, (_, i) => item(e.a + i, [e.k], list(key[e.k]), ex[e.k] || ex[e.a], e.b > e.a))),
+      rows: () => ents.flatMap((e) => {
+        if (e.b > e.a) { const c = $$(`input[name="${e.k}"]:checked`).map((x) => x.value), r = list(key[e.k]).map((x) => String(x).toUpperCase()), hit = c.filter((x) => r.includes(x.toUpperCase())).length; return Array.from({ length: e.b - e.a + 1 }, (_, i) => ({ n: e.a + i, given: c.join(', '), ok: i < hit })); }
+        const v = two ? get('getUser')(e.a) : get('getUserAnswer')(e.k); return [{ n: e.a, given: v || '', ok: !!(two ? get('isOk')(e.a, v) : get('isAnswerCorrect')(e.k, v)) }];
+      }),
+      done: () => has('submitted') && !!get('submitted'), submit: () => get('submitTest')(),
+    };
+  } else if (has('DATA') && get('DATA')?.questionIds && has('getAnswer')) { // Listening: har part alohida oynada
+    const D = get('DATA'), key = (q) => get('correctAnswer')(q);
+    A = {
+      items: () => D.questionIds.map((q) => { const mn = has('multipleNameFor') ? get('multipleNameFor')(q) : ''; return item(+q, [mn || 'q' + q], String(key(q)).split(/\s*\/\s*/), '', !!mn); }),
+      rows: () => D.questionIds.map((q) => ({ n: +q, given: String(get('getAnswer')(q) || ''), ok: !!get('getAnswer')(q) && get('isCorrect')(q) })),
+      done: () => !!get('review'), submit: () => { if (!get('review')) get('finish')(); },
+      state: () => get('collectAnswers')(), restore: (s) => get('restoreAnswers')(s),
+    };
+  } else if (has('CONFIG_DATA') && get('CONFIG_DATA')?.answerKey && document.getElementById('finish-btn')) { // Listening, eski ko'rinish
+    const D = get('CONFIG_DATA'), low = (v) => clean(v).toLowerCase(), key = (q) => Object.values(D.answerKey).map((o) => o?.['q' + q]).find((v) => v != null) ?? '';
+    const val = (q) => { const r = document.querySelector(`input[name="q${q}"]:checked`); return r ? r.value : document.querySelector(`input[name="q${q}"]:not([type=radio]):not([type=checkbox]),select[name="q${q}"]`)?.value || ''; };
+    let over = false; document.getElementById('finish-btn').addEventListener('click', () => { over = true; });
+    A = {
+      items: () => D.questionList.map((q) => item(+q, ['q' + q], [].concat(key(q)), '')),
+      rows: () => D.questionList.map((q) => ({ n: +q, given: val(q), ok: !!val(q) && [].concat(key(q)).some((x) => low(x) === low(val(q))) })),
+      done: () => over, submit: () => { if (!over) document.getElementById('finish-btn').click(); },
+    };
+  } else if (has('correctAnswers') && has('checkAnswers')) {
+    const key = get('correctAnswers');
+    const table = () => $$('#result-details tbody tr').map((r) => [...r.cells].map((c) => clean(c.textContent))).filter((c) => /^\d+$/.test(c[0]));
+    const nums = () => Object.keys(key).map((k) => [k, +(/(\d+)$/.exec(k)?.[1] || 0)]).filter((x) => x[1]);
+    const val = (k) => { const e = document.getElementById(k); return (e && 'value' in e && !['radio', 'checkbox'].includes(e.type) ? e.value : (() => { const r = document.querySelector(`input[name="${k}"]:checked`); return r && (r.value !== 'on' && r.value.length < 3 ? r.value : clean((r.nextSibling?.textContent || '').trim() || r.closest('label')?.textContent).charAt(0)); })()) || ''; };
+    let tab = null; const orig = get('checkAnswers');
+    window.checkAnswers = function (...a) { const r = orig.apply(this, a); tab = table(); setTimeout(() => finishUp(), 0); return r; };
+    A = {
+      items: () => { orig(); const t = table(); const pair = {}; $$('input[type=checkbox][name]').forEach((c) => { const m = /(\d+)\D+(\d+)$/.exec(c.name); if (m) for (let i = +m[1]; i <= +m[2]; i++) pair[i] = c.name; });
+        const rows = t.length ? t.map((c) => [+c[0], c[2]]) : nums().map(([k, n]) => [n, key[k]]);
+        return rows.sort((x, y) => x[0] - y[0]).map(([n, c]) => { const k = nums().find((x) => x[1] === n)?.[0], a = k ? key[k] : String(c).split(/\s*,\s*/); return item(n, [pair[n] || k || 'q' + n], Array.isArray(a) ? a : [a], '', !!pair[n]); }); },
+      rows: () => { if (!tab) { orig(); tab = table(); } return tab.length ? tab.map((c) => ({ n: +c[0], given: c[1] === 'No Answer' ? '' : c[1], ok: /✓|Correct/.test(c[3]) && !/Incorrect/.test(c[3]) })) : nums().map(([k, n]) => { const v = val(k); return { n, given: v, ok: [].concat(key[k]).some((x) => String(x).toLowerCase() === clean(v).toLowerCase()) }; }); },
+      done: () => !!tab, submit: () => { if (!tab) window.checkAnswers(); },
+    };
+  }
+
+  // sarlavhalar: "READING PASSAGE 2" dan keyingi nom va savollar oralig'i
+  const heads = () => { const out = []; $$('h1,h2,h3,h4').forEach((h) => { const t = clean(h.textContent), p = /^READING PASSAGE\s*(\d)?$/i.exec(t), q = /^(?:Section \d+\s*)?Questions?\s*(\d+)\s*[–-]\s*(\d+)/i.exec(t), l = out[out.length - 1]; if (p) out.push({ no: +p[1] || 0, title: '', a: 0, b: 0 }); else if (l && !l.title && !q && t.length > 2) l.title = t.slice(0, 90); else if (l && q && h.tagName === 'H3' && !l.a) { l.a = +q[1]; l.b = +q[2]; } }); return out; };
+
+  // ---- to'rt bo'lakli tashqi oyna: ichki oynalar bilan gaplashadi
+  const outer = has('PARTS') && has('selectPart') && document.getElementById('parts-data');
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let sent = false;
+  function finishUp() { if (sent || !A) return; sent = true; dress(); up({ t: 'result', rows: A.rows() }); }
+  if (outer) {
+    const P = get('PARTS'), F = () => get('frames'), pend = new Map(), got = {}, saved = {}; let id = 0;
+    const askPart = (i, m, ms = 15000) => new Promise((r) => { const k = ++id; pend.set(k, r); F()[i].contentWindow.postMessage({ tx: 1, ...m, k }, '*'); setTimeout(() => { pend.delete(k); r(null); }, ms); });
+    const idx = (w) => Object.keys(F()).find((i) => F()[i].contentWindow === w);
+    addEventListener('message', async (e) => {
+      const m = e.data; if (!m?.tx) return;
+      if (e.source === parent) {
+        if (m.t === 'enter') { Object.assign(saved, m.state || {}); for (const i of Object.keys(got)) if (saved[i]) askPart(i, { t: 'enter', state: saved[i] }, 100); }
+        if (m.t === 'meta') { const all = []; for (let i = 0; i < P.length; i++) { if (!F()[i]) get('selectPart')(i); for (let j = 0; j < 100 && !got[i]; j++) await wait(100); const r = await askPart(i, { t: 'meta' }); all.push(...(r?.items || []).map((x, p) => ({ ...x, n: i * 10 + p + 1 }))); } up({ t: 'meta', items: all, parts: P.map((p) => p.title) }); }
+        if (m.t === 'submit') { const all = []; for (const i of Object.keys(got)) all.push(...((await askPart(i, { t: 'submit' }, 4000))?.rows || []).map((x, p) => ({ ...x, n: i * 10 + p + 1 }))); up({ t: 'result', rows: all }); }
+        return;
+      }
+      const i = idx(e.source); if (i == null) return;
+      if (m.k && pend.has(m.k)) { pend.get(m.k)(m); pend.delete(m.k); return; }
+      if (m.t === 'ready') { got[i] = 1; askPart(i, { t: 'enter', state: saved[i] }, 100); }
+      if (m.t === 'state') { saved[i] = m.s; up({ t: 'state', s: { ...saved } }); }
+    });
+    return up({ t: 'ready', ok: true, parts: P.length });
+  }
+  if (!A) return up({ t: 'ready', ok: false });
+
+  // ---- oddiy test
+  const inputs = () => $$('input,select,textarea').filter((e) => (e.name || e.id) && !/gate|taker|search|note/i.test((e.name || '') + e.id) && e.type !== 'button');
+  const snap = () => (A.state ? A.state() : inputs().filter((e) => (['radio', 'checkbox'].includes(e.type) ? e.checked : e.value)).map((e) => [e.name || '#' + e.id, e.value]));
+  const put = (s) => { if (A.restore) return A.restore(s); (s || []).forEach(([n, v]) => { const l = n[0] === '#' ? [document.getElementById(n.slice(1))].filter(Boolean) : inputs().filter((e) => e.name === n); const e = l.find((x) => ['radio', 'checkbox'].includes(x.type) && x.value === v) || l[0]; if (!e) return; if (['radio', 'checkbox'].includes(e.type)) e.checked = true; else e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }); };
+  const enter = () => { // saytning o'zida hisob bor, test ichidagi parol kerak emas
+    const p = document.getElementById('gate-pass'), t = document.getElementById('taker-id'); if (!p || !p.offsetParent) return;
+    p.value = 'tbv2026'; if (t && !t.value) t.value = 'TopExams'; for (const f of ['tryEnter', 'tryEnterGate']) if (has(f)) { get(f)(); break; }
+  };
+  let last = '';
+  addEventListener('message', (e) => {
+    const m = e.data; if (e.source !== parent || !m?.tx) return;
+    if (m.t === 'enter') { enter(); if (m.state) try { put(m.state); } catch {} last = JSON.stringify(snap()); }
+    if (m.t === 'meta') { enter(); up({ t: 'meta', k: m.k, items: A.items(), heads: heads(), doc: clean(document.title) }); }
+    if (m.t === 'submit') { if (!A.done()) A.submit(); const rows = A.rows(); if (m.k) up({ t: 'result', k: m.k, rows }); else finishUp(); }
+  });
+  setInterval(() => { if (A.done()) { if (!has('review') && !has('CONFIG_DATA')) finishUp(); return; } const s = JSON.stringify(snap()); if (s !== last && s.length < 50000) { last = s; up({ t: 'state', s: JSON.parse(s) }); } }, 1500);
+  up({ t: 'ready', ok: true, keep: has('CONFIG_DATA') });
+})();

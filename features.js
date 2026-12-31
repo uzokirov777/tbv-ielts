@@ -50,6 +50,12 @@ function score(data, given, skill) {
   if (!BANDS[skill]) return { rows, correct, total: rows.length, pct: Math.round((correct / rows.length) * 100), band: null }; // TKT: ball va foiz
   return { rows, correct, total: rows.length, band: bandFor(correct, rows.length, skill) };
 }
+// HTML test: to'g'ri-noto'g'rini testning o'zi aniqlaydi
+function scoreHtml(data, given, oks, skill) {
+  const rows = data.parts.flatMap((p) => p.items).map((x, i) => ({ n: x.n || i + (data.start || 1), explain: x.explain, type: x.type, given: String(given[i] ?? '').slice(0, 200), answer: x.answers.join(' / '), ok: oks[i] === true }));
+  const correct = rows.filter((r) => r.ok).length;
+  return { rows, correct, total: rows.length, band: bandFor(correct, rows.length, skill) };
+}
 function bandFor(correct, total, skill) { const scaled = Math.round((correct * 40) / total); return (BANDS[skill].find(([min]) => scaled >= min) || [0, 2])[1]; }
 // keyingi bandgacha yana nechta to'g'ri javob kerak
 function nextBand(correct, total, skill) {
@@ -61,4 +67,4 @@ function nextBand(correct, total, skill) {
 // javoblarsiz nusxa (foydalanuvchiga)
 const publicData = (d) => ({ audio: d.audio, start: d.start || 1, parts: d.parts.map((p) => ({ title: p.title, text: p.text, items: p.items.map(({ answers, explain, ...rest }) => rest) })) });
 
-module.exports = { parseQuiz, score, nextBand, publicData, isCorrect };
+module.exports = { parseQuiz, score, scoreHtml, nextBand, publicData, isCorrect };

@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const os = require('node:os');
 const { pipeline } = require('node:stream/promises');
-const { parseQuiz, score, nextBand, publicData, isCorrect } = require('./features');
+const { parseQuiz, score, scoreHtml, nextBand, publicData, isCorrect } = require('./features');
 const { DatabaseSync } = require('node:sqlite');
 
 // Cloudflare'da (cf/worker.js) shu kod Durable Object ichida ishlaydi; Railway/Node'da oddiy server
@@ -283,6 +283,10 @@ async function googleUser(credential) {
   if (!ok || p.aud !== GOOGLE_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(p.iss) || !(p.exp > now - 30) || !/^\d{5,30}$/.test(p.sub || '') || !p.email || p.email_verified !== true) bad();
   return { id: p.sub, email: String(p.email).slice(0, 120), name: String(p.name || p.email.split('@')[0]).slice(0, 60) };
 }
+// HTML testdagi audio: yopiq oynadan cookie bormaydi, shuning uchun bir kunlik imzo
+const AUDIO_SECRET = () => { let s = getSetting('audio_secret'); if (!s) { s = crypto.randomBytes(24).toString('hex'); q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('audio_secret', s); } return s; };
+const audioKey = (f, day) => crypto.createHmac('sha256', AUDIO_SECRET()).update(f + '.' + day).digest('hex').slice(0, 32);
+const audioOk = (f, k) => { const d = Math.floor(Date.now() / 864e5); return !!k && (k === audioKey(f, d) || k === audioKey(f, d - 1)); };
 function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   q('INSERT INTO sessions VALUES(?,?,?)').run(token, userId, Date.now() + 30 * 864e5);
@@ -1316,7 +1320,19 @@ async function api(req, res, url) {
       const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
       if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
       await needChannel(user);
-      return send(res, 200, { id: t.id, skill: t.skill, title: t.title, ...publicData(JSON.parse(t.data)) });
+      return send(res, 200, { id: t.id, skill: t.skill, title: t.title, html: !!JSON.parse(t.data).html, ...publicData(JSON.parse(t.data)) });
+    }
+    case 'GET /api/quizzes/:id/page': { // HTML testning o'zi: yopiq (sandbox) oynada, foydalanuvchi hisobiga yeta olmaydi
+      need();
+      const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
+      if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
+      await needChannel(user);
+      const d = JSON.parse(t.data); if (!d.html) fail(404, 'Test topilmadi');
+      const day = Math.floor(Date.now() / 864e5);
+      const page = fs.readFileSync(path.join(FILES, d.html), 'utf8').replace(/\/audio\/([a-f0-9]{24}\.(?:mp3|m4a|ogg))/g, (m, f) => `${m}?k=${audioKey(f, day)}`);
+      res.setHeader('Content-Security-Policy', "sandbox allow-scripts allow-modals allow-popups; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
+      return res.end(page);
     }
     case 'POST /api/quizzes/:id/submit': {
       need();
@@ -1326,7 +1342,7 @@ async function api(req, res, url) {
       const data = JSON.parse(t.data);
       const given = (Array.isArray(b.answers) ? b.answers : []).slice(0, 100).map((x) => str(x, 2000));
       const speaking = t.skill === 'speaking';
-      const result = speaking ? null : score(data, given, t.skill);
+      const result = speaking ? null : data.html ? scoreHtml(data, given, Array.isArray(b.oks) ? b.oks : [], t.skill) : score(data, given, t.skill);
       const snap = { title: t.title, questions: speaking ? data.parts.flatMap((p) => p.items.map((i) => i.q)) : undefined };
       const r = q('INSERT INTO attempts(user_id,test_id,skill,snapshot,answer1,seconds,status,result,band,created) VALUES(?,?,?,?,?,?,?,?,?,?)')
         .run(user.id, t.id, t.skill, JSON.stringify(snap), JSON.stringify(given), Math.max(0, Number(b.seconds) || 0),
@@ -1352,6 +1368,38 @@ async function api(req, res, url) {
       admin(); await readJson(req);
       q('UPDATE quizzes SET hidden=1 WHERE id=?').run(id);
       return send(res, 200, { ok: true });
+    case 'POST /api/admin/html': { // tayyor HTML test fayli (audiosi alohida yuklangan)
+      admin();
+      if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
+      const chunks = []; let n = 0;
+      for await (const c of req) { if ((n += c.length) > 6e6) fail(413, 'HTML fayl 6 MB dan katta'); chunks.push(c); }
+      const file = crypto.randomBytes(12).toString('hex') + '.html';
+      fs.writeFileSync(path.join(FILES, file), Buffer.concat(chunks));
+      return send(res, 200, { file });
+    }
+    case 'POST /api/admin/quizzes/html': {
+      admin();
+      const b = await readJson(req), src = str(b.src, 200);
+      if (!['reading', 'listening'].includes(b.skill) || !str(b.title, 120)) fail(400, 'Tur va nom kerak');
+      if (!/^[a-f0-9]{24}\.html$/.test(b.file || '') || !fs.existsSync(path.join(FILES, b.file))) fail(400, 'HTML fayl topilmadi');
+      const parts = (Array.isArray(b.parts) ? b.parts : []).slice(0, 6).map((p) => ({ title: str(p.title, 140) || 'Part', text: '', items: (Array.isArray(p.items) ? p.items : []).slice(0, 60).map((i) => ({ n: Number(i.n) || 0, q: str(i.q, 400), type: str(i.type, 40) || 'Other',
+        options: (Array.isArray(i.options) ? i.options : []).slice(0, 14).map((o) => str(o, 300)).filter(Boolean), answers: (Array.isArray(i.answers) ? i.answers : []).slice(0, 12).map((o) => str(o, 200)).filter(Boolean), explain: str(i.explain, 600) || undefined })) })).filter((p) => p.items.length);
+      if (!parts.length) fail(400, 'Birorta savol topilmadi');
+      const old = q("SELECT id FROM quizzes WHERE hidden=0 AND json_extract(data,'$.src')=?").get(src); if (src && old) fail(409, 'Bu fayl avval yuklangan');
+      const data = { html: b.file, src, start: parts[0].items[0].n || 1, parts };
+      const r = q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, 0, Date.now());
+      statsCache = null;
+      return send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
+    }
+    case 'GET /api/admin/quizzes/src':
+      admin();
+      return send(res, 200, q("SELECT id, title, json_extract(data,'$.src') src FROM quizzes WHERE hidden=0 AND json_extract(data,'$.src') IS NOT NULL").all());
+    case 'POST /api/admin/quizzes/:id/rename': {
+      admin(); const b = await readJson(req);
+      if (!str(b.title, 120)) fail(400, 'Nomini yozing');
+      q('UPDATE quizzes SET title=? WHERE id=?').run(str(b.title, 120), id);
+      return send(res, 200, { ok: true });
+    }
     case 'POST /api/admin/audio': {
       admin();
       if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
@@ -1749,7 +1797,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 async function handler(req, res) {
@@ -1772,7 +1820,7 @@ async function handler(req, res) {
     if (IS_CF && url.pathname === '/api/enter') return enter(res, url);
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     const au = AUDIO.exec(url.pathname);
-    if (au) { if (!currentUser(req)) fail(401, 'Avval saytga kiring'); return sendFile(req, res, path.join(FILES, au[1]), au[1]); }
+    if (au) { if (!audioOk(au[1], url.searchParams.get('k')) && !currentUser(req)) fail(401, 'Avval saytga kiring'); return sendFile(req, res, path.join(FILES, au[1]), au[1]); }
     let file = STATIC[url.pathname] && path.join(__dirname, 'public', STATIC[url.pathname]);
     const up = /^\/uploads\/([a-f0-9]+\.(png|jpg|webp))$/.exec(url.pathname);
     if (up) file = path.join(UPLOADS, up[1]);

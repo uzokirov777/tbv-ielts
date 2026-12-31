@@ -149,6 +149,7 @@ async function tktPage() {
 }
 
 async function skillTests(skill) {
+  if (tf.skill !== skill) Object.assign(tf, { skill, kind: 'all', find: '' });
   window.QSKILL = '';
   const [all, mine] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : []]);
   const best = new Map();
@@ -175,7 +176,7 @@ async function skillTests(skill) {
     rows = tf.sort === 'new' ? [...rows].sort((a, b) => b.i - a.i) : tf.sort === 'free' ? [...rows].sort((a, b) => a.premium - b.premium || a.i - b.i)
       : [...rows].sort((a, b) => (!!a.locked - !!b.locked) || (best.has(a.title) - best.has(b.title)) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, done = best.has(t.title);
-      return testRow({ icon: skill, cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : ''],
+      return testRow({ icon: skill, cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? esc(t.parts.map((x) => x.replace(/^(Passage|Part) \d:?\s*/, '')).filter(Boolean).join(', ')) || 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : ''],
         res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }).join('')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty(skill, 'Tez orada', `${name} testlari tayyorlanyapti. Chiqishi bilan kanalda aytamiz.`, go(skill === 'reading' ? 'typing' : 'soon')));
   };
@@ -528,6 +529,7 @@ const fullAns = (a, options) => (/^[a-z]$/i.test(a || '') && (options || []).fin
 async function quiz(id, arg) {
   const mock = /^mock-(\d+)$/.exec(arg || '')?.[1];
   const t = await api('quizzes/' + id);
+  if (t.html) return htmlQuiz(t, mock);
   if (t.skill === 'speaking') return speaking(t);
   let n = 0, curPart = 0;
   const qPart = [];
@@ -709,7 +711,7 @@ B) variant
 
 async function adminQuizzes() {
   const list = await api('quizzes');
-  app.innerHTML = `${adminTabs('quizzes')}<h2>Reading / Listening / Speaking / TKT testi</h2>
+  app.innerHTML = `${adminTabs('quizzes')}<div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
     <form class="panel" id="quizForm"><label>Tur</label><select name="skill"><option value="reading">Reading</option><option value="listening">Listening</option><option value="speaking">Speaking</option><option value="tkt">TKT exam</option></select>
       <label>Nomi</label><input name="title" required>
       <label>Listening audio (MP3/M4A/OGG, bir nechta bo'lishi mumkin)</label><input type="file" name="audio" multiple accept=".mp3,.m4a,.ogg">
@@ -719,6 +721,7 @@ async function adminQuizzes() {
     ${list.map((t) => `<div class="panel row"><span>${esc(t.title)} <span class="mute">${esc(t.skill)}, ${t.count} savol</span></span><button data-del="${t.id}">O'chirish</button></div>`).join('')}
     <div id="mockAdmin"></div>
     <h2>Akademik so'z to'plami</h2><form class="panel" id="setForm"><input name="title" placeholder="To'plam nomi" required><label>Har qatorda: word - tarjima</label><textarea name="source" rows="6" required></textarea><button class="primary wide">Qo'shish</button></form>`;
+  htmlUploader($('#hup'));
   $('#quizForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target, data = Object.fromEntries(new FormData(f)), button = e.submitter;
