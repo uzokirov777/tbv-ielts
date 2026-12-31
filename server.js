@@ -5,7 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const os = require('node:os');
 const { pipeline } = require('node:stream/promises');
-const { parseQuiz, score, publicData, isCorrect } = require('./features');
+const { parseQuiz, score, nextBand, publicData, isCorrect } = require('./features');
 const { DatabaseSync } = require('node:sqlite');
 
 // Cloudflare'da (cf/worker.js) shu kod Durable Object ichida ishlaydi; Railway/Node'da oddiy server
@@ -1044,7 +1044,8 @@ async function api(req, res, url) {
     case 'GET /api/attempts/:id': {
       need();
       const a = q('SELECT * FROM attempts WHERE id=? AND user_id=?').get(id, user.id) || fail(404, 'Natija topilmadi');
-      return send(res, 200, { ...a, snapshot: JSON.parse(a.snapshot), result: a.result && JSON.parse(a.result) });
+      const R = a.result && JSON.parse(a.result);
+      return send(res, 200, { ...a, snapshot: JSON.parse(a.snapshot), result: R, next: R?.rows ? nextBand(R.correct, R.total, a.skill) : null });
     }
     case 'POST /api/attempts/:id/grade': {
       need(); await readJson(req);

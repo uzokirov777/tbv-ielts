@@ -236,6 +236,41 @@ const STATUS = {
   limit: 'Javobingiz saqlangan.',
   nokey: '✅ Javobingiz saqlandi.',
 };
+// Reading, Listening, TKT natijasi: band, javoblar varaqasi (har savol bitta doiracha), savol turlari, xatolar, keyingi mashq
+function quizResult(a, quiz, all) {
+  const tkt = a.skill === 'tkt', R = a.result, rows = R.rows, types = {};
+  rows.forEach((r) => { types[r.type] ||= [0, 0]; types[r.type][0] += r.ok; types[r.type][1]++; });
+  const pct = Math.round((R.correct / R.total) * 100), min = Math.max(1, Math.round((a.seconds || 0) / 60));
+  const qs = quiz ? quiz.parts.flatMap((p) => p.items.filter((i) => !i.note)) : [], text = (i) => (qs.length === rows.length ? qs[i].q : '');
+  const blank = rows.filter((r) => !r.given).length, wrong = R.total - R.correct, prev = all.find((x) => x.id < a.id && x.title === a.snapshot.title && x.status === 'done');
+  const was = prev && (tkt ? (prev.rows ? Math.round((prev.rows.filter((x) => x[1]).length / prev.rows.length) * 100) : null) : prev.band);
+  const diff = was == null ? 0 : Math.round(((tkt ? pct : a.band) - was) * 10) / 10, u = tkt ? '%' : ' band';
+  const say = [was == null ? '' : diff > 0 ? `Oldingi natijangizdan ${diff}${u} yuqori.` : diff < 0 ? `Oldingi natijangiz ${was}${tkt ? '%' : ''} edi.` : 'Oldingi natijangiz bilan bir xil.',
+    a.next ? `Yana ${a.next.more} ta to'g'ri javob bo'lsa, band ${a.next.band} bo'lardi.` : '',
+    !tkt && me.goal ? (a.band >= me.goal ? `Maqsadingizga yetdingiz: ${me.goal.toFixed(1)}.` : `Maqsadingiz: ${me.goal.toFixed(1)}.`) : ''].filter(Boolean).join(' ');
+  const st = (r) => (r.ok ? 'ok' : r.given ? 'bad' : 'nil'), NM = { ok: "to'g'ri", bad: 'xato', nil: 'javob berilmagan' };
+  app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
+    <section class="res-head"><div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
+        <div class="rs-num"><span class="band">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
+        ${say ? `<p>${say}</p>` : ''}
+        <div class="rs-btns">${wrong && !tkt ? '<a class="btn primary" href="#/mistakes">Xatolarni qayta ishlash</a>' : ''}<a class="btn${wrong && !tkt ? '' : ' primary'}" href="#/quiz/${a.test_id}">Testni qaytadan ishlash</a></div></div>
+      <div class="sheet"><div class="sh-dots">${rows.map((r, i) => `<button type="button" class="${st(r)}" data-go="${i}" aria-label="${r.n}-savol: ${NM[st(r)]}">${r.n}</button>`).join('')}</div>
+        <p><span class="k-ok">${R.correct} to'g'ri</span>${wrong - blank ? `<span class="k-bad">${wrong - blank} xato</span>` : ''}${blank ? `<span class="k-nil">${blank} javobsiz</span>` : ''}<span class="k-t">${a.seconds ? min + ' daqiqa' : ''}</span></p></div></section>
+    <section class="psec"><h2>Savol turlari</h2><div>${Object.entries(types).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).map(([t, [ok, n]]) => `<div class="trow"><span lang="en">${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div></section>
+    <div id="next"></div>
+    <section class="rs-ans"><header><h2>Javoblar</h2>${wrong && R.correct ? `<div class="seg"><button data-only="1">Xatolar</button><button data-only="">Hammasi</button></div>` : ''}</header>
+      <div class="alist">${rows.map((r, i) => `<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${esc(text(i))}</p>` : ''}
+        <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(r.answer)}</b>`}</span>${r.explain ? `<small>${esc(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
+  const list = $('.alist'), only = (on) => { list.classList.toggle('only', !!on); $$('[data-only]').forEach((b) => b.classList.toggle('on', !!b.dataset.only === !!on)); };
+  only(wrong && R.correct);
+  $$('[data-only]').forEach((b) => (b.onclick = () => only(b.dataset.only)));
+  $$('[data-go]').forEach((b) => (b.onclick = () => {
+    const el = $('#al' + b.dataset.go); if (rows[b.dataset.go].ok) only(false);
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
+  }));
+  if (!tkt) nextStep($('#next'));
+}
 async function result(id) {
   let timer, alive = true;
   cleanup = () => { alive = false; clearTimeout(timer); };
@@ -245,20 +280,9 @@ async function result(id) {
     const names = { task: 'Task response', coherence: 'Coherence', lexis: 'Vocabulary', grammar: 'Grammar' };
     const list = (title, items) => (items?.length ? `<h4>${title}</h4><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
     if (a.skill === 'reading' || a.skill === 'listening' || a.skill === 'tkt') {
-      const tkt = a.skill === 'tkt';
-      const R = a.result, types = {};
-      R.rows.forEach((r) => { types[r.type] ||= [0, 0]; types[r.type][0] += r.ok; types[r.type][1]++; });
-      const mm = Math.floor((a.seconds || 0) / 60), pct = Math.round((R.correct / R.total) * 100);
-      app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
-        <section class="res-head"><div><span class="mute">${esc(tkt ? 'TKT' : a.skill === 'reading' ? 'Reading' : 'Listening')}, ${esc(a.snapshot.title)}</span><div class="band">${tkt ? pct + '%' : Number(a.band)}</div><span class="mute">${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
-          <div class="ring" style="--p:${pct}"><b>${R.correct}/${R.total}</b><small>to'g'ri</small></div>
-          <div class="res-meta"><span>${ic('clock', 15)} ${mm} daqiqa</span><span>${ic('check', 15)} ${pct}% aniqlik</span>
-            <span class="res-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Qayta ishlash</a><a class="btn" href="${tkt ? '#/tkt' : '#/practice/' + a.skill}">Boshqa testlar</a></span></div></section>
-        <div class="panel"><h3 style="margin-top:0">Savol turlari bo'yicha</h3>${Object.entries(types).map(([t, [ok, n]]) => `<div class="trow"><span>${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div>
-        ${tkt ? '' : '<div id="next"></div>'}
-        <div class="panel"><h3 style="margin-top:0">Javoblar</h3><div class="answers${R.rows.some((r) => r.explain) ? ' wide' : ''}">${R.rows.map((r) => `<div class="ans ${r.ok ? 'ok' : 'bad'}"><b>${r.n}</b><span>${esc(r.given) || '—'}${r.ok ? '' : `<em>To'g'ri: ${esc(r.answer)}</em>`}${r.explain ? `<small class="why">${esc(r.explain)}</small>` : ''}</span></div>`).join('')}</div></div>`;
-      if (!tkt) nextStep($('#next'));
-      return;
+      const [quiz, all] = await Promise.all([api('quizzes/' + a.test_id).catch(() => null), api('attempts').catch(() => [])]);
+      if (!alive) return;
+      quizResult(a, quiz, all); return;
     }
     if (a.skill === 'speaking') {
       const r = a.result?.speaking, said = JSON.parse(a.answer1);

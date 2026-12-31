@@ -47,11 +47,18 @@ function score(data, given, skill) {
     return { n: i + (data.start || 1), explain: x.explain, type: x.type, given: String(given[i] ?? '').slice(0, 200), answer: x.answers[0], ok };
   });
   const correct = rows.filter((r) => r.ok).length;
-  const scaled = Math.round((correct * 40) / rows.length);
   if (!BANDS[skill]) return { rows, correct, total: rows.length, pct: Math.round((correct / rows.length) * 100), band: null }; // TKT: ball va foiz
-  return { rows, correct, total: rows.length, band: (BANDS[skill].find(([min]) => scaled >= min) || [0, 2])[1] };
+  return { rows, correct, total: rows.length, band: bandFor(correct, rows.length, skill) };
+}
+function bandFor(correct, total, skill) { const scaled = Math.round((correct * 40) / total); return (BANDS[skill].find(([min]) => scaled >= min) || [0, 2])[1]; }
+// keyingi bandgacha yana nechta to'g'ri javob kerak
+function nextBand(correct, total, skill) {
+  if (!BANDS[skill] || !total) return null;
+  const now = bandFor(correct, total, skill);
+  for (let k = 1; correct + k <= total; k++) { const b = bandFor(correct + k, total, skill); if (b > now) return { more: k, band: b }; }
+  return null;
 }
 // javoblarsiz nusxa (foydalanuvchiga)
 const publicData = (d) => ({ audio: d.audio, start: d.start || 1, parts: d.parts.map((p) => ({ title: p.title, text: p.text, items: p.items.map(({ answers, explain, ...rest }) => rest) })) });
 
-module.exports = { parseQuiz, score, publicData, isCorrect };
+module.exports = { parseQuiz, score, nextBand, publicData, isCorrect };
