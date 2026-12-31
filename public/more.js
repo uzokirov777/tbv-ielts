@@ -154,13 +154,14 @@ async function skillTests(skill) {
   const [all, mine] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : []]);
   const best = new Map();
   mine.filter((a) => a.status === 'done' && a.band != null).forEach((a) => best.set(a.title, Math.max(best.get(a.title) ?? 0, a.band)));
-  const list = all.filter((t) => t.skill === skill).map((t, i) => ({ ...t, i, full: t.parts.length >= FULL[skill], pn: t.parts.length >= FULL[skill] ? 0 : partNo(t) }));
+  const list = all.filter((t) => t.skill === skill).map((t, i) => ({ ...t, i, full: t.parts.length >= FULL[skill], pn: t.parts.length >= FULL[skill] ? 0 : partNo(t) })).filter((t) => skill !== 'reading' || !t.full); // to'liq Reading testlari Mock exam sahifasida
   const parts = [...new Set(list.filter((t) => !t.full && t.pn).map((t) => t.pn))].sort();
-  const kinds = [['all', 'Hammasi'], ['full', 'Full test'], ...parts.map((n) => ['p' + n, (skill === 'reading' ? 'Passage ' : 'Part ') + n])];
+  const kinds = [['all', 'Hammasi'], ...(list.some((t) => t.full) ? [['full', 'Full test']] : []), ...parts.map((n) => ['p' + n, (skill === 'reading' ? 'Passage ' : 'Part ') + n])];
   if (!kinds.some((k) => k[0] === tf.kind)) tf.kind = 'all';
   const [, , name] = SKILLS.find((x) => x[0] === skill);
   app.innerHTML = `${practiceTabs(skill)}
-    ${pHero(skill, name, DESC[skill], list.length ? `${list.length} ta test` : '')}
+    ${pHero(skill, name, DESC[skill], list.length ? `${list.length} ta ${skill === 'reading' ? 'passage' : 'test'}` : '')}
+    ${all.some((t) => t.skill === 'reading' && t.parts.length >= FULL.reading) && skill === 'reading' ? '<p class="mute fulln">Har passage alohida, 20 daqiqadan. 3 ta passage\'li to\'liq testlar <a href="#/mock">Mock exam</a> bo\'limida.</p>' : ''}
     <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tf.find)}"></label>
       ${list.length ? `<div class="seg">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
@@ -176,7 +177,7 @@ async function skillTests(skill) {
     rows = tf.sort === 'new' ? [...rows].sort((a, b) => b.i - a.i) : tf.sort === 'free' ? [...rows].sort((a, b) => a.premium - b.premium || a.i - b.i)
       : [...rows].sort((a, b) => (!!a.locked - !!b.locked) || (best.has(a.title) - best.has(b.title)) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, done = best.has(t.title);
-      return testRow({ icon: skill, cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? esc(t.parts.map((x) => x.replace(/^(Passage|Part) \d:?\s*/, '')).filter(Boolean).join(', ')) || 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : ''],
+      return testRow({ icon: skill, cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? esc(t.parts.map((x) => x.replace(/^(Passage|Part) \d:?\s*/, '')).filter(Boolean).join(', ')) || 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : skill === 'reading' ? '20 daqiqa' : ''],
         res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }).join('')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty(skill, 'Tez orada', `${name} testlari tayyorlanyapti. Chiqishi bilan kanalda aytamiz.`, go(skill === 'reading' ? 'typing' : 'soon')));
   };

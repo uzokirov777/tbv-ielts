@@ -685,3 +685,5 @@ body.in-html main{padding:0!important;max-width:none}body.in-html .site-foot,bod
 .auth .auth-card details{margin-top:24px;padding-top:16px}.auth .auth-card summary{text-align:center}.auth .auth-card summary:hover{color:var(--text)}
 @media(max-width:600px){.auth .auth-card{padding:28px 20px 20px}.auth .or,.auth .qrlogin{display:none}}
 .auth .err:empty{display:none}
+@media(min-width:821px){.hx-top{padding:5px 14px}.hx-top .btn,.hx-top button{padding:5px 12px;font-size:14px}.hx-top b{font-size:14px}}
+.fulln{margin:0 0 14px}.fulln a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}

@@ -158,12 +158,16 @@ const SKILL_MIN = { listening: '≈ 30 daqiqa', reading: '≈ 20 daqiqa / passag
 const stageHref = (s, run) => (s.skill === 'writing' ? `#/test/${s.test}/0/mock-${run}` : `#/quiz/${s.test}/mock-${run}`);
 
 async function mockPage() {
-  const { sets, runs } = await api('mocks');
-  app.innerHTML = `${pHero('target', 'Mock exam', "Imtihon kunidagidek: Listening, Reading va Writing ketma-ket, vaqt bilan. Oxirida umumiy bandingiz chiqadi, rasmini do'stlaringizga yuborsangiz ham bo'ladi.")}
+  const [{ sets, runs }, all, mine] = await Promise.all([api('mocks'), api('quizzes'), me ? api('attempts').catch(() => []) : []]);
+  const full = all.filter((t) => t.skill === 'reading' && t.parts.length >= FULL.reading), best = new Map();
+  mine.filter((a) => a.status === 'done' && a.band != null).forEach((a) => best.set(a.title, Math.max(best.get(a.title) ?? 0, a.band)));
+  app.innerHTML = `${pHero('target', 'Mock exam', sets.length || !full.length ? "Imtihon kunidagidek: Listening, Reading va Writing ketma-ket, vaqt bilan. Oxirida umumiy bandingiz chiqadi, rasmini do'stlaringizga yuborsangiz ham bo'ladi." : "To'liq testlar imtihondagidek vaqt bilan. Oxirida bandingiz chiqadi.")}
     ${sets.length ? `<div class="tlist">${sets.map((m) => `<div class="trw tcard sk-mock">${ib('target')}<div class="tr-n"><b>${esc(m.title)}</b><small>${m.skills.map((s) => `${SKILL_UZ[s]} ${SKILL_MIN[s]}`).join(', ')}</small></div>
       <span class="tr-c"></span><span class="tr-c"></span><span class="tr-r"></span><span class="tr-p ${m.premium || m.locked ? 'is-p' : ''}">${m.premium || m.locked ? 'Premium' : 'Bepul'}</span>
       <button class="btn go" data-start="${m.id}" data-locked="${m.locked ? 1 : ''}">${m.locked ? 'Ochish' : 'Boshlash'}</button></div>`).join('')}</div>`
-      : empty('target', "Hozircha mock exam yo'q", "Tayyorlanyapti. Hozircha testlarni bittalab ishlab turing.", go('reading'))}
+      : full.length ? '' : empty('target', "Hozircha mock exam yo'q", "Tayyorlanyapti. Hozircha testlarni bittalab ishlab turing.", go('reading'))}
+    ${full.length ? `<h2 class="sec">To'liq Reading testlari</h2><p class="mute">3 ta passage, 40 savolga yaqin, 60 daqiqa.</p><div class="tlist">${full.map((t) => { const done = best.has(t.title);
+      return testRow({ icon: 'reading', cls: `sk-reading${done ? ' isdone' : ''}`, title: 'Reading ' + t.title, sub: esc(t.parts.map((x) => x.replace(/^Passage \d:?\s*/, '')).filter((x) => x && !/^Question/.test(x)).join(', ')), cols: [`${t.count} savol`, '60 daqiqa'], res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock: !me || t.locked, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }).join('')}</div>` : ''}
     ${runs.length ? `<h2 class="sec">Topshirganlarim</h2>${runs.map((r) => `<a class="panel row" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><br><span class="mute">${new Date(r.created).toLocaleDateString('uz-UZ')}, ${r.stages.map((s) => `${SKILL_UZ[s.skill][0]}: ${s.band ?? '—'}`).join(', ')}</span></span>
       <b>${r.finished ? 'Band ' + (r.overall ?? '—') : r.waiting ? 'tekshirilmoqda' : 'Davom etish'}</b></a>`).join('')}` : ''}`;
   $$('[data-start]').forEach((b) => (b.onclick = async () => {

@@ -18,16 +18,29 @@
     @media(max-width:820px){button[onclick*="submitTest"],.txb small,.brand-sub,.brand-logo,.brand-logo-text,.taker-id-tag,.header-title{display:none!important}.txb{font-size:15px;margin-right:6px}.header,.topbar{padding-left:12px!important;padding-right:12px!important;gap:8px!important}
       :has(>.resizer){flex-direction:column!important}.resizer{display:none!important}:has(>.resizer)>:first-child{flex:0 0 44%!important;width:auto!important;max-width:none!important;border-bottom:3px solid #d9d2e4}:has(>.resizer)>.questions-panel,.resizer+*{flex:1 1 0!important;width:auto!important;max-width:none!important;min-height:0}
       .nav-row{overflow-x:auto!important;flex-wrap:nowrap!important;scrollbar-width:none}.nav-row>*{flex:0 0 auto!important}table{max-width:100%}table input{max-width:110px!important;min-width:0!important}}`;
+  // pastki panel: hamma shablonda bitta ixcham qator, faqat ochiq passage'ning raqamlari ko'rinadi
+  css.textContent += `.nav-row:has(.nav-seg,.nav-part-row,.subQuestion){flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:14px!important;padding:6px 16px!important;min-height:0!important;overflow-x:auto!important;scrollbar-width:none}
+    .nav-row .nav-seg,.nav-row .nav-part-row{flex:0 0 auto!important;gap:8px!important;align-items:center!important}.nav-row .nav-part-row:not(:has(.current)) .nav-part-questions{display:none!important}
+    .nav-row .nav-seg-questions,.nav-row .nav-part-questions{flex:0 0 auto!important;gap:4px!important}
+    .nav-row .subQuestion{flex:0 0 auto!important;width:28px!important;min-width:28px!important;height:28px!important;padding:0!important;font-size:13px!important;font-weight:500!important;border-radius:5px!important}
+    .nav-row .nav-seg-label,.nav-row .nav-part-label{min-width:0!important;padding:5px 10px!important;font-size:13px!important;font-weight:600!important;letter-spacing:0!important}
+    .nav-row .nav-seg-progress{padding:0!important;border:0!important;background:none!important;font-size:13px!important;font-weight:500!important}
+    .full-mock-title,.taker-id-tag{display:none!important}.txb{gap:10px!important;font-size:17px!important;margin-right:14px!important}.txb img{width:32px!important;height:32px!important;border-radius:8px!important}.txb small{padding-left:12px;border-left:1px solid #dfd9e8;font-size:14px!important;line-height:22px}
+    .nav-row:not(:has(.nav-seg,.nav-part-row)){gap:4px!important}
+    @media(max-width:820px){header h1,.header h1{display:none!important}.nav-row .subQuestion{width:34px!important;min-width:34px!important;height:34px!important}}`;
   document.head.append(css);
   const logo = () => { const s = document.createElement('span'); s.className = 'txb'; s.innerHTML = '<img src="/icon.png" alt="">Top Exams <small>topexams.uz</small>'; return s; };
   const dress = () => {
     document.querySelectorAll('a[href*="t.me/"],img[alt*="topic_based"],.brand-logo-img,.brand img').forEach((e) => {
+      if (e.closest('.txb')) return; // o'zimizning belgi
       const bar = e.closest('.brand,.header,.topbar,.topbar-left,.top-bar,header,.exam-header'); if (bar && !bar.querySelector('.txb') && !document.querySelector('.txb') && !e.closest('.modal,#results-modal,footer')) e.before(logo());
       e.remove();
     });
     if (/topic_based|TBV/.test(document.body.textContent)) { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (/topic_based|TBV_Library/.test(n.data) && !/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) n.data = n.data.replace(/(?:https?:\/\/)?t\.me\/\w+|@topic_based_vocabulary|@TBV_Library/g, 'topexams.uz'); }
   };
   dress();
+  document.querySelectorAll('.txb').forEach((e) => { e.innerHTML = logo().innerHTML; const n = e.nextElementSibling; if (n?.tagName === 'A' && !n.textContent.trim() && !n.querySelector('img,svg')) n.remove(); const h = e.parentElement; if (h.matches('.header,header,.topbar') && h.firstElementChild !== e) h.prepend(e); });
+  document.querySelectorAll('.brand-logo,.brand-logo-text').forEach((e) => { if (/^IELTS\s*\.?$/.test(e.textContent.trim())) e.style.display = 'none'; });
   const has = (n) => { try { return typeof (0, eval)(n) !== 'undefined'; } catch { return false; } }, get = (n) => (0, eval)(n);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -135,9 +148,19 @@
   const inputs = () => $$('input,select,textarea').filter((e) => (e.name || e.id) && !/gate|taker|search|note/i.test((e.name || '') + e.id) && e.type !== 'button');
   const snap = () => (A.state ? A.state() : inputs().filter((e) => (['radio', 'checkbox'].includes(e.type) ? e.checked : e.value)).map((e) => [e.name || '#' + e.id, e.value]));
   const put = (s) => { if (A.restore) return A.restore(s); (s || []).forEach(([n, v]) => { const l = n[0] === '#' ? [document.getElementById(n.slice(1))].filter(Boolean) : inputs().filter((e) => e.name === n); const e = l.find((x) => ['radio', 'checkbox'].includes(x.type) && x.value === v) || l[0]; if (!e) return; if (['radio', 'checkbox'].includes(e.type)) e.checked = true; else e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }); };
+  // to'liq testdan bitta passage: qolganlari yashiriladi, vaqt 20 daqiqa
+  const only = window.__txOnly, focus = () => {
+    if (!only || !has('switchPart')) return;
+    get('switchPart')(only); if (has('timeLeft')) { (0, eval)('timeLeft=1200'); if (has('updateTimerDisplay')) get('updateTimerDisplay')(); }
+    $$('[id^="navq-"]').forEach((e) => { if (e.id !== 'navq-' + only) (e.closest('.nav-seg,.nav-part-row') || e).style.display = 'none'; });
+    const [from, to] = window.__txRange || [], own = document.getElementById('navq-' + only);
+    if (from && own) { for (let n = from; n <= to; n++) { const x = document.getElementById('nav-q' + n); if (x) own.append(x); } $$('.subQuestion', own).forEach((x) => { const n = +x.id.replace(/\D/g, ''); if (n < from || n > to) x.style.display = 'none'; }); }
+    const c = document.createElement('style'); c.textContent = '#results-modal,.full-mock-title,#answered-count{display:none!important}'; document.head.append(c);
+  };
   const enter = () => { // saytning o'zida hisob bor, test ichidagi parol kerak emas
     const p = document.getElementById('gate-pass'), t = document.getElementById('taker-id'); if (!p || !p.offsetParent) return;
     p.value = 'tbv2026'; if (t && !t.value) t.value = 'TopExams'; for (const f of ['tryEnter', 'tryEnterGate']) if (has(f)) { get(f)(); break; }
+    focus();
   };
   let last = '';
   addEventListener('message', (e) => {

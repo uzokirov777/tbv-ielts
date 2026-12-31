@@ -668,6 +668,22 @@ function leaderboard(from, to, limit = 10) {
 // --- saytda o'tkazilgan faol vaqt (soniya, Toshkent kunlari)
 const lastPing = new Map();
 let statsCache = null;
+// To'liq Reading testining har passage'i alohida test bo'lib ham chiqadi (HTML fayl umumiy, `only` qaysi passage ekanini aytadi). Bir matn ikki marta chiqmaydi
+function splitReading() {
+  const key = (t) => String(t).replace(/^(reading\s+)?passage\s*\d\s*:?\s*/i, '').toLowerCase().replace(/[^\p{L}\d]+/gu, '');
+  const all = q("SELECT id, title, data, premium, hidden, created FROM quizzes WHERE skill='reading' ORDER BY id").all().map((t) => ({ ...t, d: JSON.parse(t.data) }));
+  const made = new Set(all.filter((t) => t.d.of).map((t) => t.d.of + ':' + t.d.only)), names = new Set(all.filter((t) => !t.hidden && t.d.parts.length < 3).map((t) => key(t.title)));
+  for (const t of all) {
+    if (t.hidden || !t.d.html || t.d.parts.length !== 3) continue;
+    t.d.parts.forEach((p, i) => {
+      const title = p.title.replace(/^Passage\s*\d\s*:?\s*/i, '').trim(), k = key(title);
+      if (!k || /^questions?\s*\d/i.test(title) || names.has(k) || made.has(t.id + ':' + (i + 1))) return;
+      names.add(k);
+      q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run('reading', title.slice(0, 120), JSON.stringify({ html: t.d.html, of: t.id, only: i + 1, start: p.items[0].n || 1, parts: [p] }), t.premium, 0, t.created);
+    });
+  }
+}
+try { splitReading(); } catch (e) { console.error('Passage:', e.message); }
 const importTokens = kvStore('import', 15 * 60000);
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
@@ -1324,7 +1340,7 @@ async function api(req, res, url) {
       const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
       if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
       await needChannel(user);
-      return send(res, 200, { id: t.id, skill: t.skill, title: t.title, html: !!JSON.parse(t.data).html, ...publicData(JSON.parse(t.data)) });
+      return send(res, 200, { id: t.id, skill: t.skill, title: t.title, html: !!JSON.parse(t.data).html, only: JSON.parse(t.data).only, ...publicData(JSON.parse(t.data)) });
     }
     case 'GET /api/quizzes/:id/page': { // HTML testning o'zi: yopiq (sandbox) oynada, foydalanuvchi hisobiga yeta olmaydi
       need();
@@ -1333,7 +1349,7 @@ async function api(req, res, url) {
       await needChannel(user);
       const d = JSON.parse(t.data); if (!d.html) fail(404, 'Test topilmadi');
       const day = Math.floor(Date.now() / 864e5);
-      const page = fs.readFileSync(path.join(FILES, d.html), 'utf8').replace(/\/audio\/([a-f0-9]{24}\.(?:mp3|m4a|ogg))/g, (m, f) => `${m}?k=${audioKey(f, day)}`);
+      const page = fs.readFileSync(path.join(FILES, d.html), 'utf8').replace('<script src="/ht.js">', (m) => (d.only ? `<script>window.__txOnly=${Number(d.only)};window.__txRange=[${Number(d.parts[0].items[0].n)},${Number(d.parts[0].items.at(-1).n)}]</script>` : '') + m).replace(/\/audio\/([a-f0-9]{24}\.(?:mp3|m4a|ogg))/g, (m, f) => `${m}?k=${audioKey(f, day)}`);
       res.setHeader('Content-Security-Policy', "sandbox allow-scripts allow-modals allow-popups; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org");
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
       return res.end(page);
@@ -1392,6 +1408,7 @@ async function api(req, res, url) {
       const old = q("SELECT id FROM quizzes WHERE hidden=0 AND json_extract(data,'$.src')=?").get(src); if (src && old) fail(409, 'Bu fayl avval yuklangan');
       const data = { html: b.file, src, start: parts[0].items[0].n || 1, parts };
       const r = q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, 0, Date.now());
+      if (b.skill === 'reading') splitReading();
       statsCache = null;
       return send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
     }
@@ -1749,7 +1766,7 @@ async function api(req, res, url) {
     }
     case 'GET /api/stats': { // kirish sahifasi uchun ochiq raqamlar (1 daqiqa keshlanadi)
       if (!statsCache || Date.now() - statsCache.at > 60000) {
-        const by = Object.fromEntries(q('SELECT skill, COUNT(*) n FROM quizzes WHERE hidden=0 GROUP BY skill').all().map((r) => [r.skill, r.n]));
+        const by = Object.fromEntries(q('SELECT skill, COUNT(*) n FROM quizzes WHERE hidden=0 AND json_extract(data,\'$.of\') IS NULL GROUP BY skill').all().map((r) => [r.skill, r.n]));
         statsCache = { at: Date.now(), data: { ...by, writing: q('SELECT COUNT(*) n FROM tests WHERE hidden=0').get().n,
           users: q('SELECT COUNT(*) n FROM users WHERE is_admin=0').get().n, attempts: q('SELECT COUNT(*) n FROM attempts').get().n,
           materials: q('SELECT COUNT(*) n FROM materials').get().n, hours: Math.round(q('SELECT COALESCE(SUM(sec),0) s FROM study').get().s / 3600), collocations: q('SELECT COUNT(*) n FROM colloc').get().n } };
@@ -1770,7 +1787,7 @@ async function api(req, res, url) {
       return send(res, 200, {
         users: q('SELECT COUNT(*) n FROM users').get().n,
         attempts: q('SELECT COUNT(*) n FROM attempts').get().n,
-        tests: q('SELECT (SELECT COUNT(*) FROM tests WHERE hidden=0)+(SELECT COUNT(*) FROM quizzes WHERE hidden=0) n').get().n,
+        tests: q('SELECT (SELECT COUNT(*) FROM tests WHERE hidden=0)+(SELECT COUNT(*) FROM quizzes WHERE hidden=0 AND json_extract(data,\'$.of\') IS NULL) n').get().n,
       });
     default:
       fail(404, 'Topilmadi');
