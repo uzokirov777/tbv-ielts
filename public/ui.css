@@ -23,7 +23,7 @@ main.enter{animation:none}
 /* menyu */
 aside,:root[data-theme=dark] aside{background:var(--deep);width:236px;padding:20px 12px 14px}
 .logo{font-family:"Golos Text",system-ui,sans-serif;font-weight:600;font-size:15px;line-height:1.25;padding:0 10px 22px}
-aside .logo img{box-shadow:none;width:38px;height:38px}
+aside .logo img{box-shadow:none;border-radius:0;width:32px;height:32px}
 aside nav a{font-weight:500;font-size:15px;padding:8px 10px;border-radius:6px;color:#d5c6e8}
 aside nav a:hover{background:#ffffff12;color:#fff}
 aside nav a.on{background:#ffffff1f;color:#fff;box-shadow:none;font-weight:600}
@@ -158,7 +158,7 @@ input,textarea,select{border-radius:6px;font-size:16px}
 .ptab{width:100%;border-collapse:collapse;font-size:15px}.ptab th{text-align:left;font-weight:500;color:var(--mute);padding:0 12px 8px 0}.ptab td{border-top:1px solid var(--line);padding:10px 12px 10px 0}
 
 /* kirish oynasi, reyting, natijalar */
-.auth-card{border-radius:6px;box-shadow:none;border:1px solid var(--line);text-align:left;padding:30px}.auth-logo{width:56px;height:56px;border-radius:50%;display:block;margin-bottom:14px}.auth-card summary{text-align:left}
+.auth-card{border-radius:6px;box-shadow:none;border:1px solid var(--line);text-align:left;padding:30px}.auth-logo{width:56px;height:56px;border-radius:12px;display:block;margin-bottom:14px}.auth-card summary{text-align:left}
 .panel.lb,.lb+.panel{border:0;border-top:1px solid var(--line);border-radius:0;padding:20px 0}.lb-row.me{background:#fdc74130}.rk{font-weight:700}
 a.panel.row{border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0;margin:0;text-decoration:none;color:var(--text)}a.panel.row b{font-weight:600}
 .reg{gap:0 40px}.regcard{border-radius:6px}
