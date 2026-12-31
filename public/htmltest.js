@@ -77,11 +77,25 @@ async function htmlImport(file, note) {
   await api('admin/quizzes/html', { skill: listening ? 'listening' : 'reading', title, file: page, src: file.name, parts, premium: false });
   return { title, skill: listening ? 'Listening' : 'Reading', n: items.length, a: first, b: last };
 }
+// zip ichidagi HTML fayllar: ro'yxat oxiridagi jadvaldan o'qiladi, har fayl navbati kelganda ochiladi
+async function unzipList(z) {
+  const tail = new DataView(await z.slice(Math.max(0, z.size - 66000)).arrayBuffer()); let e = tail.byteLength - 22; while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("Zip fayl ochilmadi (chala yuklab olingan bo'lishi mumkin)");
+  const n = tail.getUint16(e + 10, true), size = tail.getUint32(e + 12, true), at = tail.getUint32(e + 16, true), d = new DataView(await z.slice(at, at + size).arrayBuffer()), out = []; let p = 0;
+  for (let i = 0; i < n && d.getUint32(p, true) === 0x02014b50; i++) {
+    const how = d.getUint16(p + 10, true), len = d.getUint32(p + 20, true), nl = d.getUint16(p + 28, true), skip = d.getUint16(p + 30, true) + d.getUint16(p + 32, true), pos = d.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(d.buffer, p + 46, nl)).split('/').pop(); p += 46 + nl + skip;
+    if (!/\.html?$/i.test(name)) continue;
+    out.push({ name, text: async () => { const h = new DataView(await z.slice(pos, pos + 30).arrayBuffer()), from = pos + 30 + h.getUint16(26, true) + h.getUint16(28, true), b = z.slice(from, from + len); return new Response(how === 8 ? b.stream().pipeThrough(new DecompressionStream('deflate-raw')) : b).text(); } });
+  }
+  return out;
+}
 function htmlUploader(box) {
-  box.innerHTML = `<section class="panel"><h3 style="margin-top:0">HTML testlarni yuklash</h3><p class="mute">Fayllarni birdan tanlang. Savollar, javob kaliti va audio o'zi ajratiladi, test bepul bo'lib qo'shiladi.</p>
-    <input type="file" id="hfiles" multiple accept=".html,.htm"><p id="hsum" role="status"></p><div class="hlog"></div></section>`;
+  box.innerHTML = `<section class="panel"><h3 style="margin-top:0">HTML testlarni yuklash</h3><p class="mute">Zip faylni yoki HTML fayllarning o'zini tanlang. Savollar, javob kaliti va audio o'zi ajratiladi, test bepul bo'lib qo'shiladi.</p>
+    <input type="file" id="hfiles" multiple accept=".zip,.html,.htm"><p id="hsum" role="status"></p><div class="hlog"></div></section>`;
   $('#hfiles').onchange = async (e) => {
-    const files = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), log = $('.hlog'), sum = $('#hsum'); let ok = 0, bad = 0; e.target.disabled = true; onbeforeunload = () => true;
+    let picked = []; try { for (const f of e.target.files) /\.zip$/i.test(f.name) ? picked.push(...await unzipList(f)) : picked.push(f); } catch (x) { $('#hsum').textContent = x.message; return; }
+    const files = picked.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), log = $('.hlog'), sum = $('#hsum'); let ok = 0, bad = 0; e.target.disabled = true; onbeforeunload = () => true;
     const had = new Set((await api('admin/quizzes/src')).map((x) => x.src));
     for (const [i, f] of files.entries()) {
       sum.innerHTML = `<b>${i + 1} / ${files.length}</b> ${esc(f.name)}. Sahifani yopmang.`;
