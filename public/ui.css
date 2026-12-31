@@ -513,3 +513,4 @@ body.in-start .site-foot,body.in-start .tabbar{display:none}
 @media(min-width:821px){body:not(.guest) aside .account{flex-wrap:wrap;gap:0 8px}body:not(.guest) aside .who{flex:1 0 100%;min-height:26px}aside .who b{max-width:130px}body:not(.guest) aside .account .link{min-height:24px;padding:0}aside .account .admin-m{display:none}}
 @media(max-width:520px){.account:has(.admin-m) .badge{display:none}}
 #app>div>.empty:first-child{border-top:0;padding-top:8px}
+.who .badge,aside .badge{align-self:center;margin:0;line-height:1.5}
