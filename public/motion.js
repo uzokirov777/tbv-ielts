@@ -65,7 +65,7 @@
     // yorliq bosilsa, maydon tanlansin; ekran o'quvchi ham maydon nomini aytsin
     each(n, 'label', (l) => { const f = l.nextElementSibling; if (!l.control && f?.matches('input,select,textarea') && !f.labels?.length) { f.id ||= 'fld' + ++uid; l.htmlFor = f.id; } });
     each(n, '.ptabs', (x) => once(x) && tabLine(x));
-    each(n, '.stats + .tabs', (x) => { const on = x.querySelector('.on'); if (on && x.scrollWidth > x.clientWidth) x.scrollLeft = on.offsetLeft - x.offsetLeft - 16; });
+    each(n, '.stats + .tabs', (x) => { const on = x.querySelector('.on, .primary'); if (on && x.scrollWidth > x.clientWidth) x.scrollLeft = on.offsetLeft - x.offsetLeft - 16; });
     if (off()) return;
     each(n, '.res-head .band, .band.big', (x) => once(x) && countUp(x));
     each(n, '.res-head .ring', (x) => once(x) && ring(x));
