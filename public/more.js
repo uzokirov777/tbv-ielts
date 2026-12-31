@@ -120,7 +120,7 @@ async function tktPage() {
   const mods = TKT_MODS.filter(([k]) => list.some((t) => t.mod === k));
   if (!mods.some(([k]) => k === tkf.mod)) tkf.mod = 'all';
   app.innerHTML = `${pHero('cap', 'TKT exam', "Cambridge Teaching Knowledge Test: o'qituvchilar uchun. Module 1, 2, 3 bo'yicha real formatdagi testlar", `${list.length} ta test`)}
-    <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test nomi bo'yicha qidirish" value="${esc(tkf.find)}"></label>
+    <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tkf.find)}"></label>
       ${mods.length ? `<div class="seg">${[['all', 'Hammasi'], ...mods].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
       ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}</div>
@@ -154,7 +154,7 @@ async function skillTests(skill) {
   const [, , name] = SKILLS.find((x) => x[0] === skill);
   app.innerHTML = `${practiceTabs(skill)}
     ${pHero(skill, name, DESC[skill], `${list.length} ta test`)}
-    <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test nomi bo'yicha qidirish" value="${esc(tf.find)}"></label>
+    <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tf.find)}"></label>
       ${list.length ? `<div class="seg">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
       ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}
@@ -271,9 +271,9 @@ async function landing(idp) {
   app.innerHTML = `
   <section class="land-hero">
     <div class="lh-text"><h1>IELTS'ni imtihondagidek oynada mashq qiling</h1>
-      <p>Listening, Reading, Writing va Mock exam, TKT hamda o'zbekcha tarjimali Collocations. Mana kichik namuna, javobni belgilab ko'ring.</p>
+      <p>Listening, Reading, Writing va Mock exam, TKT hamda o'zbekcha tarjimali Collocations. Pastdagi namunada javobni belgilab ko'ring.</p>
       <div class="cta"><a class="btn primary lg" href="${start}">Bepul boshlash</a><a class="btn lg ghost" href="#/practice/reading">Testlarni ko'rish</a></div></div>
-    <div class="demo-t" id="demo"></div>
+    <div class="land-stage"><div class="demo-t" id="demo"></div></div>
   </section>
   ${stats.length ? `<p class="land-now">Hozir platformada ${stats.map(([n, t]) => `<b>${plus(n)}</b> ${t}`).join(', ')}.</p>` : ''}
 
@@ -405,7 +405,7 @@ async function cdTests(skill) {
   app.innerHTML = `${skillTabs('cd-tests')}${tabHero('cd-tests')}
     <div class="quick"><a href="#/mock"><span class="tile sm">${ic('target', 18)}</span><span><b>Mock exam</b><small class="mute">Listening, Reading, Writing, umumiy band</small></span></a>
       <a href="#/mistakes"><span class="tile sm">${ic('notebook', 18)}</span><span><b>Xatolar daftari</b><small class="mute">Xato qilgan savollaringizni qayta ishlang</small></span></a></div>
-    <div class="tools"><input id="find" placeholder="Test nomi bo'yicha qidirish">
+    <div class="tools"><input id="find" placeholder="Test qidirish">
       <div class="tabs">${[['', 'Hammasi'], ['listening', 'Listening'], ['reading', 'Reading'], ['speaking', 'Speaking']].map(([k, n]) => `<button data-s="${k}">${k ? ic(k, 15) : ''} ${n}</button>`).join('')}</div></div>
     <div class="tlist" id="grid"></div><h2 class="sec" style="margin-top:28px">Fayllar</h2><div id="mat"></div>`;
   const draw = () => {

@@ -23,5 +23,6 @@ async function profilePage() {
   <section class="psec"><h2>Mashq</h2><div>${dl(stat)}<p><a href="#/progress">Barcha natijalarim</a></p></div></section>
   <section class="psec"><h2>To'lovlar tarixi</h2><div>
     ${d.payments.length ? `<table class="ptab"><thead><tr><th>Sana</th><th>Tarif</th><th>Summa</th><th>Holat</th></tr></thead><tbody>${d.payments.map((p) => `<tr><td>${dt(p.created)}</td><td>${planName(p.plan_days ?? 0)}</td><td>${p.amount ? som(p.amount) + " so'm" : ''}</td><td>${st[p.status] || ''}</td></tr>`).join('')}</tbody></table>` : `<p class="mute">Hozircha to'lov yo'q.</p>`}</div></section>
-  <section class="psec"><h2>Ma'lumotlar</h2><div>${dl(info)}</div></section>`;
+  <section class="psec"><h2>Ma'lumotlar</h2><div>${dl(info)}<p><button type="button" class="btn" id="pout">Hisobdan chiqish</button></p></div></section>`;
+  $('#pout').onclick = () => document.querySelector('#account button.link').click();
 }

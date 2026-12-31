@@ -72,6 +72,7 @@ async function api(url, body) {
 async function refreshMe() {
   const r = await api('me');
   me = r.user; window.BOT = r.bot; window.AI = r.ai; window.COUNTS = r.counts || {}; if (r.plans?.length) window.PLANS = r.plans;
+  document.body.classList.toggle('guest', !me);
   const pl = document.getElementById('premLink'); if (pl) pl.lastChild.textContent = ' Premium';
   // bo'sh material bo'limlari menyuda "Tez orada" bo'lib turadi (admin uchun emas)
   document.querySelectorAll('aside [data-sec]').forEach((a) => { const soon = !me?.admin && !r.counts?.[a.dataset.sec]; a.classList.toggle('soon', soon); a.title = soon ? "Tez orada qo'shiladi" : ''; });
@@ -91,7 +92,7 @@ async function practice() {
   ${practiceTabs('writing')}
   ${pHero('writing', 'Writing', "Real imtihon savollari. Taymer va so'z hisoblagich bilan yozing")}
   <p class="tylink"><a href="#/typing">Typing trener</a> Kompyuterda yozish tezligingizni oshiring: 30 soniyadan 250 so'zgacha.</p>
-  <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test nomi bo'yicha qidirish" value="${esc(filters.q)}"></label>
+  <div class="pfilters"><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
     <span class="grow"></span><span class="mute" id="count"></span></div>
   <div class="tlist wlist" id="grid"></div><div id="mat"></div>`;

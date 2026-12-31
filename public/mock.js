@@ -218,7 +218,7 @@ async function certificate(v) {
   c.save(); c.beginPath(); c.arc(128, 128, 50, 0, 7); c.closePath(); c.fillStyle = '#fdb927'; c.fill(); if (logo) { c.clip(); c.drawImage(logo, 78, 78, 100, 100); } c.restore();
   c.beginPath(); c.arc(128, 128, 50, 0, 7); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.stroke();
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-  c.font = `800 34px ${F}`; c.fillText('Top Exams', 200, 122);
+  c.fillStyle = '#fff'; c.font = `800 38px ${F}`; c.fillText('Top Exams', 200, 122);
   c.font = `500 24px ${F}`; c.fillStyle = 'rgba(255,255,255,.75)'; c.fillText('IELTS tayyorlov platformasi', 200, 158);
   // sarlavha
   c.textAlign = 'center'; c.fillStyle = 'rgba(255,255,255,.8)'; c.font = `700 26px ${F}`;
