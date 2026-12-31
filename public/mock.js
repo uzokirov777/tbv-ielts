@@ -97,7 +97,7 @@ async function fixRun(id, pi) {
   const x0 = list[0], ns = list.map((x) => x.n), name = mkName(x0);
   app.innerHTML = `<div class="hx"><div class="hx-top"><a class="btn" href="#/mistakes" aria-label="Chiqish">←</a><b>${esc(name[0])}</b><button class="primary" id="hsend">Tekshirish</button></div>
     <p class="fixbar"><b>${list.length} ta xato</b><span>Sariq bilan ajratilgan savol${list.length > 1 ? 'lar' : ''}ga qayta javob bering: ${ns.join(', ')}</span></p>
-    <div class="hx-f"><div class="loading"><span></span><span></span><span></span></div><iframe title="${esc(name[0])}" allow="autoplay; fullscreen" src="/api/quizzes/${id}/page${x0.skill === 'reading' && x0.np === 3 ? '?only=' + (pi + 1) : ''}"></iframe></div><div class="err"></div></div>`;
+    <div class="hx-f"><div class="loading"><span></span><span></span><span></span></div><iframe title="${esc(name[0])}" allow="autoplay; fullscreen" src="/api/quizzes/${id}/page?lang=${window.LANG || 'uz'}${x0.skill === 'reading' && x0.np === 3 ? '&only=' + (pi + 1) : ''}"></iframe></div><div class="err"></div></div>`;
   document.body.classList.add('in-exam', 'in-html');
   const fr = $('.hx iframe'), send = (m) => fr.contentWindow?.postMessage({ tx: 1, ...m }, '*'); let done = false;
   const finish = async (rows) => {

@@ -108,7 +108,7 @@ echo correcting|O'quvchi xatosini savol ohangida qaytarish|She go? deb so'rash
 reformulating|Xatoli gapni to'g'rilab qayta aytish|I go yesterday. — Oh, you went yesterday.
 delayed correction|Xatolarni mashq tugagach muhokama qilish|Ravonlik mashqini bo'lmaslik uchun
 mixed ability|Bitta sinfda har xil darajadagi o'quvchilar|Kuchliroqlarga qo'shimcha vazifa berish`,
-}).flatMap(([m, s]) => s.split('\n').map((l) => { const [t, d, e] = l.split('|'); return { m, t, d, e }; }));
+}).flatMap(([m, s]) => s.split('\n').map((l) => { const [t, d, e] = l.split('|'); const en = window.EN_TERMS?.[t]; return { m, t, d: en ? en[0] : d, e: en ? en[1] : e }; }));
 const tt = { mod: 'all', find: '' };
 function tktTerms() {
   app.innerHTML = `${tktTabs('terms')}${pHero('words', "Atamalar lug'ati", "Avval izohini o'zingiz eslab ko'ring, keyin bosib tekshiring", `${TKT_TERMS.length} ta atama`)}

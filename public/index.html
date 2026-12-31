@@ -32,7 +32,7 @@
       <a href="#/admin" data-nav="admin" id="adminLink" hidden data-ic="admin">Admin</a>
     </div>
   </nav>
-  <div class="foot"><div class="account" id="account"></div><button id="theme" data-ic="moon" title="Yorug'/qorong'i rejim" aria-label="Rejimni almashtirish"></button></div>
+  <div class="foot"><div class="account" id="account"></div><button id="lang" type="button"></button><button id="theme" data-ic="moon" title="Yorug'/qorong'i rejim" aria-label="Rejimni almashtirish"></button></div>
 </aside>
 <div class="page"><main id="app"><div class="loading"><span></span><span></span><span></span></div></main>
 <footer class="site-foot">
@@ -49,6 +49,8 @@
   <a href="#/tkt/terms" data-for="tkt" data-tab="terms" data-ic="words">Atamalar</a>
   <a href="#/progress" data-tab="me" data-ic="progress">Men</a>
 </nav>
+<script>try{if(localStorage.getItem("lang")==="en")document.write('<script src="/en.js"><\/script>')}catch(e){}</script>
+<script src="/i18n.js"></script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="/qrcode.js"></script>
 <script src="/more.js"></script>
