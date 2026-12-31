@@ -683,7 +683,20 @@ function splitReading() {
     });
   }
 }
-try { splitReading(); } catch (e) { console.error('Passage:', e.message); }
+// To'liq Listening va to'liq Reading juftlanib Mock exam bo'ladi. Qaysilari juftlangani settings'da turadi: admin o'chirgani qayta chiqmaydi
+function autoMocks() {
+  const st = q("SELECT value FROM settings WHERE key='auto_mocks'").get(), used = st ? JSON.parse(st.value) : [], L = new Set(used.map((x) => x[0])), R = new Set(used.map((x) => x[1]));
+  const full = (skill, n) => q("SELECT id, data FROM quizzes WHERE hidden=0 AND skill=? AND json_extract(data,'$.of') IS NULL ORDER BY id").all(skill).map((t) => ({ id: t.id, parts: JSON.parse(t.data).parts })).filter((t) => t.parts.length >= n);
+  const seen = [], reads = full('reading', 3).filter((t) => { const k = t.parts.map((p) => p.title.replace(/^Passage\s*\d\s*:?\s*/i, '').toLowerCase()); if (seen.some((s) => k.filter((x) => s.includes(x)).length > 1)) return false; seen.push(k); return true; }).filter((t) => !R.has(t.id));
+  let n = used.length;
+  for (const l of full('listening', 4)) {
+    if (L.has(l.id)) continue;
+    const r = reads.shift(); if (!r) break;
+    q('INSERT INTO mocks(title, listening_id, reading_id, writing_id, premium, created) VALUES(?,?,?,?,?,?)').run('Mock exam ' + ++n, l.id, r.id, null, 0, Date.now()); used.push([l.id, r.id]);
+  }
+  q("INSERT OR REPLACE INTO settings(key,value) VALUES('auto_mocks',?)").run(JSON.stringify(used));
+}
+try { splitReading(); autoMocks(); } catch (e) { console.error('Passage:', e.message); }
 const importTokens = kvStore('import', 15 * 60000);
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
@@ -834,6 +847,7 @@ function adviceOf(user) {
   return { rec, weak: weak && { name: weak.name, pct: weak.pct, ok: weak.ok, n: weak.n }, tested: rl.length, current, goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, left: soon, load, collocN: COLLOC_DAILY, mistakes: mist, days };
 }
 // --- mock exam (Listening -> Reading -> Writing)
+const stageMin = (sk, parts) => (sk === 'writing' ? 60 : sk === 'listening' ? Math.ceil(parts * 7.5) : parts * 20);
 const STAGES = [['listening', 'l', 'listening_id'], ['reading', 'r', 'reading_id'], ['writing', 'w', 'writing_id']];
 function mockLocked(m, user) {
   if (isPremium(user)) return false;
@@ -845,9 +859,9 @@ function runView(run, user) {
   const m = q('SELECT * FROM mocks WHERE id=?').get(run.mock_id);
   if (!m) return null;
   const stages = STAGES.filter(([, , col]) => m[col]).map(([skill, key, col]) => {
-    const t = q(`SELECT title FROM ${skill === 'writing' ? 'tests' : 'quizzes'} WHERE id=?`).get(m[col]);
+    const t = q(skill === 'writing' ? 'SELECT title, 1 n FROM tests WHERE id=?' : "SELECT title, json_array_length(data,'$.parts') n FROM quizzes WHERE id=?").get(m[col]);
     const a = run[key] ? q('SELECT id, status, band FROM attempts WHERE id=?').get(run[key]) : null;
-    return { skill, test: m[col], title: t?.title || '—', attempt: a?.id || null, status: a?.status || null, band: a?.band ?? null };
+    return { skill, test: m[col], title: t?.title || '—', min: stageMin(skill, t?.n || 1), attempt: a?.id || null, status: a?.status || null, band: a?.band ?? null };
   });
   const done = stages.filter((x) => x.band != null), next = stages.find((x) => !x.attempt);
   const waiting = stages.some((x) => x.attempt && ['pending', 'new'].includes(x.status));
@@ -1409,6 +1423,7 @@ async function api(req, res, url) {
       const data = { html: b.file, src, start: parts[0].items[0].n || 1, parts };
       const r = q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, 0, Date.now());
       if (b.skill === 'reading') splitReading();
+      autoMocks();
       statsCache = null;
       return send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
     }
@@ -1630,8 +1645,9 @@ async function api(req, res, url) {
     }
     case 'GET /api/mocks': {
       const sets = q('SELECT * FROM mocks ORDER BY id DESC').all().map((m) => ({ id: m.id, title: m.title, premium: !!m.premium, locked: mockLocked(m, user),
-        skills: STAGES.filter(([, , col]) => m[col]).map(([sk]) => sk) }));
-      const runs = user ? q('SELECT * FROM mock_runs WHERE user_id=? ORDER BY id DESC LIMIT 20').all(user.id).map((r) => runView(r, user)).filter(Boolean) : [];
+        ...(() => { const st = STAGES.filter(([, , col]) => m[col]).map(([sk, , col]) => [sk, sk === 'writing' ? null : JSON.parse(q('SELECT data FROM quizzes WHERE id=?').get(m[col])?.data || '{"parts":[]}').parts]);
+          return { skills: st.map((x) => x[0]), count: st.reduce((n, [, p]) => n + (p ? p.reduce((k, x) => k + x.items.filter((i) => !i.note).length, 0) : 2), 0), min: st.reduce((n, [sk, p]) => n + stageMin(sk, p?.length), 0) }; })() }));
+      const runs = user ? q('SELECT * FROM mock_runs WHERE user_id=? ORDER BY id DESC LIMIT 60').all(user.id).map((r) => runView(r, user)).filter(Boolean) : [];
       return send(res, 200, { sets, runs });
     }
     case 'POST /api/mocks/:id/start': {

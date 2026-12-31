@@ -15,7 +15,7 @@ async function htmlQuiz(t, mock) {
       const r = await api(`quizzes/${t.id}/submit`, { answers: items.map((x) => String(by.get(x.n)?.given ?? '')), oks: items.map((x) => by.get(x.n)?.ok === true), seconds: clock.spent(), mock });
       store.del(key); clock.clear(); refreshMe();
       if (!btn.isConnected) return;
-      if (t.only) return (location.hash = '#/result/' + r.id);
+      if (t.only || mock) return (location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id);
       const c = rows.filter((x) => x.ok).length;
       say.textContent = `Saqlandi: ${n} tadan ${c} tasi to'g'ri`; btn.disabled = false; btn.textContent = mock ? 'Keyingi bosqich' : "Natijani ko'rish"; btn.onclick = () => { location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id; };
     } catch (x) { saved = false; btn.disabled = false; say.textContent = ''; $('.hx .err').textContent = x.message; waiting = rows; }

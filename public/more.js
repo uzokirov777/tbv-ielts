@@ -153,7 +153,7 @@ async function skillTests(skill) {
   window.QSKILL = '';
   const [all, mine] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : []]);
   const best = new Map();
-  mine.filter((a) => a.status === 'done' && a.band != null).forEach((a) => best.set(a.title, Math.max(best.get(a.title) ?? 0, a.band)));
+  mine.filter((a) => a.skill === skill && a.status === 'done' && a.band != null).forEach((a) => best.set(a.title, Math.max(best.get(a.title) ?? 0, a.band)));
   const list = all.filter((t) => t.skill === skill).map((t, i) => ({ ...t, i, full: t.parts.length >= FULL[skill], pn: t.parts.length >= FULL[skill] ? 0 : partNo(t) })).filter((t) => skill !== 'reading' || !t.full); // to'liq Reading testlari Mock exam sahifasida
   const parts = [...new Set(list.filter((t) => !t.full && t.pn).map((t) => t.pn))].sort();
   const kinds = [['all', 'Hammasi'], ...(list.some((t) => t.full) ? [['full', 'Full test']] : []), ...parts.map((n) => ['p' + n, (skill === 'reading' ? 'Passage ' : 'Part ') + n])];
