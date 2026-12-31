@@ -132,6 +132,37 @@
   let told = 0; const act = () => { if (Date.now() - told > 15000) { told = Date.now(); up({ t: 'act' }); } };
   ['pointerdown', 'keydown', 'scroll', 'touchstart', 'mousemove', 'wheel'].forEach((e) => addEventListener(e, act, { passive: true, capture: true }));
   setInterval(() => { if ($$('audio').some((a) => !a.paused)) act(); }, 15000);
+  // ---- matnni belgilash: tanlanishi bilan "Highlight" va "Izoh" taklif qilinadi. Oyna faqat tashqariga bosilganda yopiladi (click emas: tanlashdan keyingi click uni darrov yopib qo'yardi)
+  let marks = [], drawMarks = () => {};
+  const marker = (roots) => {
+    const css2 = document.createElement('style'), box = document.createElement('div'); let cur = null, on = null;
+    css2.textContent = `#selbar{display:none!important}.txhl{background:#ffe27a!important;color:#20142f!important;border-radius:2px;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}.txhl.nt{border-bottom:2px solid #552583}
+      .txh{position:fixed;z-index:9999;display:none;gap:2px;padding:4px;border-radius:12px;background:#20142f;box-shadow:0 6px 20px #20142f40;font:600 14px/1.2 system-ui,"Segoe UI",Roboto,sans-serif}.txh.on{display:flex;align-items:center;flex-wrap:wrap}.txh button{display:flex;align-items:center;gap:7px;margin:0;padding:10px 12px;border:0;border-radius:9px;background:none;color:#fff;font:inherit;cursor:pointer}.txh button:hover,.txh button:focus-visible{background:#ffffff24;outline:0}.txh i{width:14px;height:14px;border-radius:4px;background:#ffe27a}
+      .txh textarea{display:block;width:240px;max-width:70vw;height:64px;margin:4px;padding:8px;border:0;border-radius:8px;background:#fff;color:#20142f;font:400 16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;resize:none}.txh p{margin:0;padding:8px 10px;max-width:260px;color:#fff;font-weight:400;white-space:pre-wrap;overflow-wrap:anywhere}`;
+    box.className = 'txh'; box.setAttribute('role', 'toolbar'); box.setAttribute('aria-label', 'Matnni belgilash'); document.head.append(css2); document.body.append(box);
+    const hide = () => { box.classList.remove('on'); cur = on = null; }, texts = (r) => { const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, (n) => (n.parentElement.closest('select,script,style,textarea') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)), o = []; let n; while ((n = w.nextNode())) o.push(n); return o; };
+    const at = (r, node, off) => { let k = 0; for (const t of texts(r)) { if (t === node) return k + off; k += t.length; } return k; };
+    const clear = () => roots.forEach((r) => { r.querySelectorAll('.txhl').forEach((m) => m.replaceWith(...m.childNodes)); r.normalize(); });
+    drawMarks = () => { clear(); marks.forEach((m, i) => { const r = roots[m.r]; if (!r) return; let k = 0; for (const t of texts(r)) { const a = Math.max(m.s - k, 0), b = Math.min(m.e - k, t.length), len = t.length; if (a < b && t.data.slice(a, b).trim()) { let x = t; if (b < len) x.splitText(b); if (a) x = x.splitText(a); const h = document.createElement('mark'); h.className = 'txhl' + (m.n ? ' nt' : ''); h.dataset.i = i; if (m.n) h.title = m.n; x.replaceWith(h); h.append(x); } k += len; if (k >= m.e) break; } }); };
+    const save = () => { drawMarks(); up({ t: 'hl', h: marks }); };
+    const place = (q) => { box.classList.add('on'); const w = box.offsetWidth, h = box.offsetHeight, below = matchMedia('(pointer:coarse)').matches || q.top < h + 70; box.style.left = Math.max(8, Math.min(innerWidth - w - 8, q.left + q.width / 2 - w / 2)) + 'px'; box.style.top = Math.max(8, Math.min(innerHeight - h - 8, below ? q.bottom + 14 : q.top - h - 8)) + 'px'; };
+    const btn = (html, fn) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = html; b.onclick = fn; return b; };
+    const add = (n) => { if (!cur) return null; const { r, s, e } = cur; let a = s, b = e, note = n || ''; marks = marks.filter((m) => { if (m.r !== r || m.e < a || m.s > b) return true; a = Math.min(a, m.s); b = Math.max(b, m.e); if (m.n && !note) note = m.n; return false; }); marks.push({ r, s: a, e: b, ...(note ? { n: note } : {}) }); getSelection().removeAllRanges(); save(); return marks.length - 1; };
+    const note = (i, q) => { const m = marks[i], t = document.createElement('textarea'); t.value = m.n || ''; t.maxLength = 300; t.placeholder = 'Izoh yozing'; t.setAttribute('aria-label', 'Izoh'); on = i; box.replaceChildren(t, btn('Saqlash', () => { const v = t.value.trim(); if (v) m.n = v; else delete m.n; save(); hide(); })); place(q); t.focus(); };
+    const offer = () => {
+      if (on != null) return; const s = getSelection(); if (!s || s.isCollapsed || !s.toString().trim()) { if (cur) hide(); return; }
+      const g = s.getRangeAt(0), r = roots.findIndex((x) => x.contains(g.startContainer) && x.contains(g.endContainer)); if (r < 0 || g.startContainer.nodeType !== 3 && !g.toString().trim()) return;
+      const len = g.toString().length, st = g.startContainer.nodeType === 3 ? at(roots[r], g.startContainer, g.startOffset) : at(roots[r], texts(roots[r]).find((t) => g.intersectsNode(t)), 0), en = g.endContainer.nodeType === 3 ? at(roots[r], g.endContainer, g.endOffset) : st + len; if (en <= st) return;
+      const q = g.getBoundingClientRect(); cur = { r, s: st, e: en }; box.replaceChildren(btn('<i></i>Highlight', () => { add(); hide(); }), btn('Izoh', () => { const i = add(); if (i != null) note(i, q); })); place(q);
+    };
+    let T; document.addEventListener('mouseup', (e) => { if (!box.contains(e.target)) setTimeout(offer, 0); }, true);
+    document.addEventListener('selectionchange', () => { if (box.contains(document.activeElement)) return; clearTimeout(T); T = setTimeout(offer, 350); });
+    box.addEventListener('mousedown', (e) => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); });
+    for (const n of ['mousedown', 'touchstart']) document.addEventListener(n, (e) => { if (!box.contains(e.target)) { if (on != null || !getSelection().toString()) hide(); else if (n === 'mousedown') hide(); } }, { capture: true, passive: true });
+    document.addEventListener('scroll', (e) => { if (on == null && !box.contains(e.target)) hide(); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    document.addEventListener('click', (e) => { const h = e.target.closest?.('.txhl'); if (!h || getSelection().toString()) return; const i = +h.dataset.i, m = marks[i], q = h.getBoundingClientRect(); on = i; const l = []; if (m.n) { const p = document.createElement('p'); p.textContent = m.n; l.push(p); } l.push(btn(m.n ? "Izohni o'zgartirish" : 'Izoh', () => note(i, q)), btn("O'chirish", () => { marks.splice(i, 1); save(); hide(); })); box.replaceChildren(...l); place(q); });
+  };
   // ---- bitta tepa qator: chiqish, belgi, vaqt, topshirish. Saytning o'z qatori yashiriladi
   const mobile = matchMedia('(max-width:820px)'), head = location.protocol !== 'about:' && document.querySelector('.txb')?.closest('.header,header,.topbar,.txtop');
   const bar = () => {
@@ -151,6 +182,7 @@
     const split = $$('.resizer').filter((r) => r.nextElementSibling && r.previousElementSibling); // matn | savollar bo'lingan joylar
     split.forEach((r) => { r.parentElement.classList.add('txg'); r.previousElementSibling.classList.add('txm'); r.nextElementSibling.classList.add('txv'); });
     if (split.length) {
+      marker(split.flatMap((r) => [r.previousElementSibling, r.nextElementSibling]));
       const t = document.createElement('div'); t.className = 'txt'; t.setAttribute('role', 'group'); t.innerHTML = '<button type="button" aria-pressed="true">Matn</button><button type="button" aria-pressed="false">Savollar</button>';
       const go = (q) => { document.body.classList.toggle('txq', q); [...t.children].forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === q))); };
       t.children[0].onclick = () => go(false); t.children[1].onclick = () => go(true); head.after(t); document.body.classList.add('txr');
@@ -208,7 +240,7 @@
   let last = '';
   addEventListener('message', (e) => {
     const m = e.data; if (e.source !== parent || !m?.tx) return;
-    if (m.t === 'enter') { enter(); if (m.state) try { put(m.state); } catch {} last = JSON.stringify(snap()); }
+    if (m.t === 'enter') { enter(); if (Array.isArray(m.hl)) { marks = m.hl; try { drawMarks(); } catch {} } if (m.state) try { put(m.state); } catch {} last = JSON.stringify(snap()); }
     if (m.t === 'meta') { enter(); up({ t: 'meta', k: m.k, items: A.items(), heads: heads(), doc: clean(document.title) }); }
     if (m.t === 'count') { let n = null; try { n = A.filled ? A.filled() : A.rows().filter((r) => String(r.given ?? '').trim()).length; } catch {} up({ t: 'count', k: m.k, n }); }
     if (m.t === 'submit') { if (!A.done()) A.submit(); const rows = A.rows(); if (m.k) up({ t: 'result', k: m.k, rows }); else finishUp(); }

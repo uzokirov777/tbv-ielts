@@ -14,7 +14,7 @@ async function htmlQuiz(t, mock) {
     const by = new Map(rows.map((r) => [r.n, r]));
     try {
       const r = await api(`quizzes/${t.id}/submit`, { answers: items.map((x) => String(by.get(x.n)?.given ?? '')), oks: items.map((x) => by.get(x.n)?.ok === true), seconds: clock.spent(), mock });
-      store.del(key); clock.clear(); refreshMe();
+      store.del(key); store.del(key + ':hl'); clock.clear(); refreshMe();
       if (!btn.isConnected) return;
       if (t.only || mock) return (location.hash = mock ? '#/mock/run/' + mock : '#/result/' + r.id);
       const c = rows.filter((x) => x.ok).length;
@@ -23,8 +23,9 @@ async function htmlQuiz(t, mock) {
   };
   const onMsg = (e) => {
     const m = e.data; if (e.source !== f.contentWindow || !m?.tx) return;
-    if (m.t === 'ready') { ready = true; btn.hidden = !m.parts && !m.keep && innerWidth > 820; $('.hx .loading')?.remove(); send({ t: 'enter', state: state?.s }); clock.run(0); }
+    if (m.t === 'ready') { ready = true; btn.hidden = !m.parts && !m.keep && innerWidth > 820; $('.hx .loading')?.remove(); send({ t: 'enter', state: state?.s, hl: store.get(key + ':hl') }); clock.run(0); }
     if (m.t === 'bar') $('.hx')?.classList.add('one');
+    if (m.t === 'hl' && !saved) store.set(key + ':hl', m.h);
     if (m.t === 'back') location.hash = back;
     if (m.t === 'ask') btn.onclick();
     if (m.t === 'count' && counted) counted(m.n);
