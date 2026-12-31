@@ -38,6 +38,7 @@ const ICONS = {
   flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
 };
 const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const ib = (n) => `<span class="ib">${ic(n, 20)}</span>`; // ramkadagi belgi katagi
 const href = (k) => '#/' + (k === 'writing' ? 'practice' : k === 'words' ? 'vocabulary' : k === 'club' ? 'club' : 'practice/' + k);
 const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['collocations', 'Collocations', 'words'], ['books', 'TBV Books', 'reading'],
   ['writing-questions', 'Real Exam Writing', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
@@ -106,7 +107,7 @@ const practiceTabs = (k) => `<nav class="ptabs" aria-label="Mashq bo'limlari">${
   return `<a href="#/practice/${key}" title="${(TABS.find((t) => t[0] === key) || [, n])[1]}" class="${key === k ? 'on' : ''}${soon ? ' soon' : ''}"${soon ? ' title="Tez orada qo\'shiladi"' : ''}>${n}</a>`; }).join('')}</nav>`;
 const pHero = (icon, title, desc, count) => `<header class="phead"><div><h1>${title}</h1><p>${desc}</p></div>${count != null ? `<span class="pcount">${count}</span>` : ''}</header>`;
 // Test ro'yxatidagi bitta qator
-const testRow = ({ cls, title, sub, cols, res, premium, lock, href, act }) => `<div class="trw tcard ${cls}"><div class="tr-n"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+const testRow = ({ icon, cls, title, sub, cols, res, premium, lock, href, act }) => `<div class="trw tcard ${cls}">${ib(icon)}<div class="tr-n"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>
   ${cols.map((c) => `<span class="tr-c">${c}</span>`).join('')}<span class="tr-r">${res}</span><span class="tr-p ${premium ? 'is-p' : ''}">${premium ? `${lock ? ic('lock', 13) : ''}Premium` : 'Bepul'}</span>
   <a class="btn go" href="${href}">${act}</a></div>`;
 const FULL = { listening: 4, reading: 3, speaking: 3 };
@@ -135,7 +136,7 @@ async function tktPage() {
     const rows = list.filter((t) => t.title.toLowerCase().includes(tkf.find.toLowerCase()) && (tkf.mod === 'all' || t.mod === tkf.mod)
       && (tkf.status === 'all' || (tkf.status === 'done') === best.has(t.title))).sort((a, b) => (!!a.locked - !!b.locked) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, r = best.get(t.title);
-      return testRow({ cls: 'sk-tkt' + (r ? ' isdone' : ''), title: t.title, sub: t.mod ? TKT_MODS.find(([k]) => k === t.mod)[1] : '', cols: [`${t.count} savol`, `${t.count} daqiqa`],
+      return testRow({ icon: 'tkt', cls: 'sk-tkt' + (r ? ' isdone' : ''), title: t.title, sub: t.mod ? TKT_MODS.find(([k]) => k === t.mod)[1] : '', cols: [`${t.count} savol`, `${t.count} daqiqa`],
         res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Yana ishlash' : 'Boshlash' }); }).join('')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty('cap', 'Tez orada', "Testlar tayyorlanyapti, chiqishi bilan kanalda aytamiz. Imtihonga esa hozirdan yozilsangiz bo'ladi.", go('tkt')));
   };
@@ -173,7 +174,7 @@ async function skillTests(skill) {
     rows = tf.sort === 'new' ? [...rows].sort((a, b) => b.i - a.i) : tf.sort === 'free' ? [...rows].sort((a, b) => a.premium - b.premium || a.i - b.i)
       : [...rows].sort((a, b) => (!!a.locked - !!b.locked) || (best.has(a.title) - best.has(b.title)) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, done = best.has(t.title);
-      return testRow({ cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : ''],
+      return testRow({ icon: skill, cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : ''],
         res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }).join('')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty(skill, 'Tez orada', `${name} testlari tayyorlanyapti. Chiqishi bilan kanalda aytamiz.`, go(skill === 'reading' ? 'typing' : 'soon')));
   };
@@ -206,8 +207,8 @@ const FEATURES = [
   ['send', 'Telegram bot', "Natija, eslatma va har kuni bitta ibora: @tb_vbot", 'https://t.me/tb_vbot'],
 ];
 const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('premium', 18)}<span><b>Top Exams Premium, ${priceLine()}</b><small>${planSub()}</small></span><span class="go">Batafsil</span></a>`;
-const featuresGrid = () => `<h2 class="sec">Saytda nimalar bor</h2><div class="flinks">${FEATURES.map(([, t, d, h]) =>
-  `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><b>${t}</b><span>${d}</span></a>`).join('')}</div>`;
+const featuresGrid = () => `<h2 class="sec">Saytda nimalar bor</h2><div class="flinks">${FEATURES.map(([k, t, d, h]) =>
+  `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${ib(k)}<b>${t}</b><span>${d}</span></a>`).join('')}</div>`;
 
 const idpBanner = () => `<section class="regs"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
   <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>IDP yoki British Council orqali yozilasiz</small></span><span class="rg-go">Sanalarni ko'rish</span></a>
@@ -266,11 +267,11 @@ async function landing(idp) {
   const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
   const stats = [[st.users || 0, "o'quvchi"], [st.attempts || 0, 'ishlangan test'], [st.hours || 0, 'soat mashq'], [L + R + W + S + T + (st.materials || 0), 'test va material']].filter(([n]) => n >= 5);
   const cnt = (n, w = 'test') => (n ? `${plus(n)} ta ${w}` : 'Tez orada');
-  const prog = [['Listening', '4 qism, 40 savol', '30 daqiqa', cnt(L), '#/practice/listening'], ['Reading', '3 passage, 40 savol', '60 daqiqa', cnt(R), '#/practice/reading'],
-    ['Writing', 'Task 1 va Task 2', '60 daqiqa', cnt(W), '#/practice/writing'], ['Speaking', '3 qism, imtihondagi savollar', '11–14 daqiqa', cnt(S), '#/practice/speaking'],
-    ['TKT', "O'qituvchilar uchun: Module 1, 2, 3", '', cnt(T), '#/tkt'], ['Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cnt(C, 'ibora'), '#/practice/collocations']];
+  const prog = [['listening', 'Listening', '4 qism, 40 savol', '30 daqiqa', cnt(L), '#/practice/listening'], ['reading', 'Reading', '3 passage, 40 savol', '60 daqiqa', cnt(R), '#/practice/reading'],
+    ['writing', 'Writing', 'Task 1 va Task 2', '60 daqiqa', cnt(W), '#/practice/writing'], ['speaking', 'Speaking', '3 qism, imtihondagi savollar', '11–14 daqiqa', cnt(S), '#/practice/speaking'],
+    ['tkt', 'TKT', "O'qituvchilar uchun: Module 1, 2, 3", '', cnt(T), '#/tkt'], ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cnt(C, 'ibora'), '#/practice/collocations']];
   const types = [['True / False / Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
-  const win = [['Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['Belgilash va izoh', "kerakli joyni bo'yab, yoniga yozib qo'yasiz"], ['Savollar qatori', "qaysi savol qolib ketgani ko'rinib turadi"], ['Bayroqcha', "qiyin savolni belgilab, keyin qaytasiz"], ['Shrift va kontrast', "ko'zingizga qulay qilib olasiz"]];
+  const win = [['clock', 'Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['writing', 'Belgilash va izoh', "kerakli joyni bo'yab, yoniga yozib qo'yasiz"], ['practice', 'Savollar qatori', "qaysi savol qolib ketgani ko'rinib turadi"], ['flag', 'Bayroqcha', "qiyin savolni belgilab, keyin qaytasiz"], ['contrast', 'Shrift va kontrast', "ko'zingizga qulay qilib olasiz"]];
   const start = me ? '#/practice/reading' : '#/signin';
   app.innerHTML = `
   <section class="land-hero">
@@ -282,22 +283,23 @@ async function landing(idp) {
   ${stats.length ? `<p class="land-now">Hozir platformada ${stats.map(([n, t]) => `<b>${plus(n)}</b> ${t}`).join(', ')}.</p>` : ''}
 
   <h2 class="sec land-h">Nimalarni ishlaysiz</h2>
-  <div class="prog">${prog.map(([n, d, t, c, h]) => `<a href="${h}"><b>${n}</b><span>${d}</span><span class="pr-t">${t}</span><span class="pr-c">${c}</span></a>`).join('')}</div>
+  <div class="prog">${prog.map(([k, n, d, t, c, h]) => `<a href="${h}">${ib(k)}<b>${n}</b><span class="pr-d">${d}</span><span class="pr-f"><span class="pr-c">${c}</span>${t ? `<span>${t}</span>` : ''}</span></a>`).join('')}</div>
 
   <section class="land-weak">
     <div class="lw-text"><h2>Qayerda ball yo'qotayotganingizni bilib olasiz</h2>
       <p>Har testdan keyin qaysi savollarda ko'p adashayotganingiz ko'rinadi. Xato savollar alohida daftarga yig'iladi, to'g'ri topguningizcha shu yerda turadi.</p>
-      <h3>Test oynasida</h3><dl class="dl">${win.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>
+      </div>
     <figure class="lw-card"><figcaption>Namuna: Reading natijasi mana shunday ko'rinadi</figcaption>
       ${types.map(([n, p]) => `<div class="lw-row${p < 50 ? ' low' : ''}"><span lang="en">${n}</span><span class="lw-bar"><i style="width:${p}%"></i></span><b>${p}%</b></div>`).join('')}
       <p>Keyingi mashq: Matching features</p></figure>
   </section>
+  <ul class="wins" aria-label="Test oynasidagi qulayliklar">${win.map(([k, a, b]) => `<li>${ib(k)}<b>${a}</b><span>${b}</span></li>`).join('')}</ul>
 
   ${resultsBlock(results)}${reviewsBlock(reviews)}
   ${idp}
 
   <section class="land-prem"><div><h2>Premium nima beradi</h2><p>Hamma testlar va o'zimiz tayyorlagan materiallar.</p><a class="btn" href="#/practice/premium">Tariflarni ko'rish</a></div>
-    <ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul></section>
+    <ul class="plist">${PERKS.map(([k, t, d]) => `<li>${ib(k)}<b>${t}</b><span>${d}</span></li>`).join('')}</ul></section>
 
   <section class="land-qa"><h2>Ko'p so'raladigan savollar</h2>
   <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;

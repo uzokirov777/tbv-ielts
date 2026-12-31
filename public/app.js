@@ -112,7 +112,7 @@ async function practice() {
       const show1 = part !== 2 && t.task1, show2 = part !== 1 && t.task2;
       const n = (show1 ? 1 : 0) + (show2 ? 1 : 0);
       const lock = !me || t.locked, types = [show1 && t.task1_type, show2 && t.task2_type].filter(Boolean).map(esc).join(', ');
-      return testRow({ cls: 'sk-writing', title: t.title, sub: `${show1 && show2 ? 'Full test' : show1 ? 'Task 1' : 'Task 2'}${types ? ', ' + types : ''}`, cols: [`${n} ta task`, `${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa`], res: '', premium: t.premium, lock,
+      return testRow({ icon: 'writing', cls: 'sk-writing', title: t.title, sub: `${show1 && show2 ? 'Full test' : show1 ? 'Task 1' : 'Task 2'}${types ? ', ' + types : ''}`, cols: [`${n} ta task`, `${show1 && show2 ? 60 : show1 ? 20 : 40} daqiqa`], res: '', premium: t.premium, lock,
         href: !me ? '#/signin' : t.locked ? '#/practice/premium' : `#/test/${t.id}/${part}`, act: me && t.locked ? 'Ochish' : 'Boshlash' })
         .replace('<a class="btn go"', `<div class="tr-q">${show1 ? `<p lang="en">${esc(t.task1)}</p>` : ''}${show2 ? `<p lang="en">${esc(t.task2)}</p>` : ''}</div><a class="btn go"`);
     }).join('') || empty('writing', 'Test topilmadi', "Boshqa filtrni tanlang yoki qidiruvni o'zgartiring.");
@@ -465,7 +465,7 @@ const mediaOf = (m) => {
 
 const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'words', books: 'reading', 'writing-questions': 'writing', shadowing: 'speaking', articles: 'free-articles', listening: 'listening', bonus: 'premium' };
 // Premium taklifi: bosh sahifa (premium bo'lmaganlar) va Premium sahifasi uchun
-const perkList = () => `<ul class="plist">${PERKS.map(([, t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
+const perkList = () => `<ul class="plist">${PERKS.map(([k, t, d]) => `<li>${ib(k)}<b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
 function offerHTML() {
   return `<div class="offer"><header><h1>Premium obuna</h1>
       <p class="of-lead">Hamma testlar va materiallar ochiladi. Yangilari qo'shilsa, ular ham sizniki.</p></header>

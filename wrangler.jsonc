@@ -13,5 +13,5 @@
   "observability": { "enabled": true },
   // Sir: BOT_TOKEN — faqat Cloudflare panelida kiritiladi, bu faylga yozilmaydi
   "keep_vars": true,
-  "vars": { "COOKIE_SECURE": "1", "DATA_DIR": "/data", "SITE_URL": "https://tbv.uzokirov777-a31.workers.dev", "BOT_USERNAME": "tb_vbot", "REQUIRED_CHANNEL": "@topic_based_vocabulary", "ADMIN_TELEGRAM": "murojaat_u" }
+  "vars": { "COOKIE_SECURE": "1", "DATA_DIR": "/data", "SITE_URL": "https://topexams.uz", "BOT_USERNAME": "tb_vbot", "REQUIRED_CHANNEL": "@topic_based_vocabulary", "ADMIN_TELEGRAM": "murojaat_u" }
 }

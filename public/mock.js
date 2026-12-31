@@ -160,7 +160,7 @@ const stageHref = (s, run) => (s.skill === 'writing' ? `#/test/${s.test}/0/mock-
 async function mockPage() {
   const { sets, runs } = await api('mocks');
   app.innerHTML = `${pHero('', 'Mock exam', "Imtihon kunidagidek: Listening, Reading va Writing ketma-ket, vaqt bilan. Oxirida umumiy bandingiz chiqadi, rasmini do'stlaringizga yuborsangiz ham bo'ladi.")}
-    ${sets.length ? `<div class="tlist">${sets.map((m) => `<div class="trw tcard sk-mock"><div class="tr-n"><b>${esc(m.title)}</b><small>${m.skills.map((s) => `${SKILL_UZ[s]} ${SKILL_MIN[s]}`).join(', ')}</small></div>
+    ${sets.length ? `<div class="tlist">${sets.map((m) => `<div class="trw tcard sk-mock">${ib('target')}<div class="tr-n"><b>${esc(m.title)}</b><small>${m.skills.map((s) => `${SKILL_UZ[s]} ${SKILL_MIN[s]}`).join(', ')}</small></div>
       <span class="tr-c"></span><span class="tr-c"></span><span class="tr-r"></span><span class="tr-p ${m.premium || m.locked ? 'is-p' : ''}">${m.premium || m.locked ? 'Premium' : 'Bepul'}</span>
       <button class="btn go" data-start="${m.id}" data-locked="${m.locked ? 1 : ''}">${m.locked ? 'Ochish' : 'Boshlash'}</button></div>`).join('')}</div>`
       : empty('target', "Hozircha mock exam yo'q", "Tayyorlanyapti. Hozircha testlarni bittalab ishlab turing.", go('reading'))}
@@ -337,7 +337,7 @@ async function dashboard() {
 
   // Yangi qo'shilganlar
   const link = (r) => r.locked ? '#/practice/premium' : r.kind === 'quiz' ? '#/quiz/' + r.id : r.kind === 'test' ? '#/test/' + r.id : '#/practice/' + tabOfSection(r.section);
-  const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}"><span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || { speaking: 'Speaking', tkt: 'TKT' }[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
+  const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}">${ib(r.kind === 'material' ? 'reading' : r.skill)}<span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || { speaking: 'Speaking', tkt: 'TKT' }[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
       ${r.locked ? `<span class="badge gold">Premium</span>` : ''}</a>`).join('')}</div>` : '';
 
   box.innerHTML = `${recCard(p)}<div class="dash2">${plan}${goal}</div>`; bindRec(p);
