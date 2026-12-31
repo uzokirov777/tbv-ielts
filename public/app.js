@@ -150,7 +150,7 @@ function googleButton(box, link, done) {
   const draw = () => {
     if (!box.isConnected) return;
     google.accounts.id.initialize({ client_id: window.GOOGLE, callback: async (r) => { try { await api('google', { credential: r.credential, link }); await done(); } catch (x) { const e = $('.err'); if (e) e.textContent = x.message; } } });
-    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'rectangular', text: link ? 'continue_with' : 'signin_with', width: Math.min(360, box.clientWidth || 300), locale: 'uz' });
+    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'rectangular', text: link ? 'continue_with' : 'signin_with', width: Math.min(400, box.clientWidth || 300), locale: 'uz' });
   };
   if (window.google?.accounts) return draw();
   const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = draw; s.onerror = () => { box.innerHTML = '<span class="mute small">Google yuklanmadi. Boshqa usul bilan kiring.</span>'; }; document.head.append(s);
@@ -161,12 +161,16 @@ function signin() {
     <div class="auth-card">
       <img class="auth-logo" src="/logo.png" alt="">
       <h2>Top Exams'ga kirish</h2>
-      <p class="mute">Kirsangiz, natijalaringiz saqlanib boradi.</p>
-      ${bot ? `<div class="qrlogin"><div id="qr" class="qr"></div>
-          <div class="qrtext"><b>Telegram orqali kirish</b><span class="mute">QR kodni telefon kamerasiga tuting, botda <b>"Ha, saytga kiraman"</b> ni bosing.</span>
-          <a class="btn primary" id="tglink" target="_blank" rel="noopener">Telegram'da ochish</a><span class="mute small" id="qrstate">Botda tasdiqlashingizni kutyapmiz</span></div></div>` : ''}
-      ${window.GOOGLE ? '<div class="gbox"><div id="gbtn"></div></div>' : ''}
-      <details ${bot || window.GOOGLE ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
+      <p class="mute">Natijalaringiz va xatolaringiz hisobingizda saqlanadi.</p>
+      <div class="ways">
+        ${bot ? `<a class="btn tgway" id="tglink" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.6 3.3 2.9 10.6c-.9.4-.9 1.6.1 1.9l4.6 1.4 1.8 5.6c.3.8 1.2 1 1.8.4l2.6-2.5 4.7 3.5c.7.5 1.6.1 1.8-.7L23 4.5c.2-.9-.6-1.6-1.4-1.2ZM9.9 14.6l-.4 3.1-1.3-4.3 9.6-6.2c.3-.2.6.2.3.4l-8.2 7Z"/></svg>Telegram orqali kirish</a>` : ''}
+        ${window.GOOGLE ? '<div class="gbox"><div id="gbtn"></div></div>' : ''}
+        <p class="mute small" id="qrstate" role="status" hidden></p>
+      </div>
+      ${bot ? `<div class="or">yoki telefon orqali</div>
+      <div class="qrlogin"><div id="qr" class="qr"></div>
+        <ol><li>Telefon kamerasini QR kodga tuting.</li><li>Botda <b>"Ha, saytga kiraman"</b> tugmasini bosing.</li><li>Sayt shu yerda o'zi ochiladi.</li></ol></div>` : ''}
+      <details ${bot || window.GOOGLE ? '' : 'open'}><summary>Login va parol bilan kirish</summary>
         <form><input name="username" placeholder="Login" autocomplete="username" required>
           <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
           <button class="primary wide" value="login">Kirish</button><button class="wide" value="register">Yangi hisob ochish</button></form>
@@ -175,6 +179,8 @@ function signin() {
     </div></div>`;
   const done = async () => { await refreshMe(); location.hash = me?.ask ? '#/start' : '#/'; };
   if (bot) {
+    const say = (t) => { const e = $('#qrstate'); if (e) { e.hidden = false; e.textContent = t; } };
+    $('#tglink').onclick = () => say('Botda tasdiqlang, sayt o\'zi ochiladi.');
     let stop = false, timer;
     cleanup = () => { stop = true; clearTimeout(timer); };
     const start = async () => {
@@ -188,9 +194,9 @@ function signin() {
         const poll = async () => {
           if (stop) return;
           const r = await fetch('/api/qr-login/' + code);
-          if (r.status === 410 || Date.now() - began > 540000) { $('#qrstate').textContent = 'Kod yangilanyapti...'; return start(); }
+          if (r.status === 410 || Date.now() - began > 540000) { return start(); }
           const j = await r.json();
-          if (j.ok) { $('#qrstate').textContent = 'Kirdingiz!'; return done(); }
+          if (j.ok) { say('Kirdingiz!'); return done(); }
           timer = setTimeout(poll, 2000);
         };
         poll();
