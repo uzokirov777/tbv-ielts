@@ -288,6 +288,7 @@ function quizResult(a, quiz, all) {
     <section class="res-head"><div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
         <div class="rs-num"><span class="band">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
         ${say ? `<p>${say}</p>` : ''}
+        ${a.pts ? `<a class="rs-pts" href="#/leaderboard">${ic('trophy', 16)} +${a.pts} ball</a>` : a.first ? '' : `<p class="mute small">Bu test uchun ball birinchi topshirganda berilgan.</p>`}
         <div class="rs-btns">${wrong ? '<a class="btn primary" href="#/mistakes">Xatolar ustida ishlash</a>' : ''}<a class="btn${wrong ? '' : ' primary'}" href="#/quiz/${a.test_id}">Yana bir marta ishlash</a></div></div>
       <div class="sheet"><div class="sh-dots">${rows.map((r, i) => `<button type="button" class="${st(r)}" data-go="${i}" aria-label="${r.n}-savol: ${NM[st(r)]}">${r.n}</button>`).join('')}</div>
         <p><span class="k-ok">${R.correct} to'g'ri</span>${wrong - blank ? `<span class="k-bad">${wrong - blank} xato</span>` : ''}${blank ? `<span class="k-nil">${blank} javobsiz</span>` : ''}<span class="k-t">${a.seconds ? min + ' daqiqa' : ''}</span></p></div></section>

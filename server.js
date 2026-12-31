@@ -552,10 +552,9 @@ async function onUpdate(u) {
       return reply(`🔥 Streak: ${st.streak} kun (rekord: ${st.best})\n⏱ Mashq vaqti: bugun ${fmtTime(tm.today)}, bu hafta ${fmtTime(tm.week)}\n\n📈 Oxirgi natijalaringiz:\n\n` + list.map((a) => `• ${JSON.parse(a.snapshot).title} — band ${a.band}`).join('\n'), openBtn("Batafsil ko'rish", '#/progress'));
     }
     if (cmd === '/reyting') {
-      const top = leaderboard(weekStart(), Date.now(), 10), tops = timeBoard(weekStart(), Date.now() + 864e5, 5);
-      if (tops.length) return reply("🏆 Haftalik reyting (dushanbadan beri)\n\n📝 Testlar:\n" + (top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n') || '—') + "\n\n⏱ Mashq vaqti:\n" + tops.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
-      if (!top.length) return reply("Bu hafta hali hech kim test ishlamadi. Birinchi siz bo'ling! 🏆", openBtn('Test ishlash', '#/practice/reading'));
-      return reply("🏆 Haftalik reyting (dushanbadan beri):\n\n" + top.map((r, i) => `${i + 1}. ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha ${r.avg}` : ''}`).join('\n'), openBtn("Reytingni ochish", '#/leaderboard'));
+      const top = pointBoard(weekStart(), Date.now() + 1, 10);
+      if (!top.length) return reply("Bu hafta hali hech kim ball yig'madi. Birinchi siz bo'ling! 🏆", openBtn('Test ishlash', '#/practice/reading'));
+      return reply("🏆 Haftalik reyting (dushanbadan beri)\n\n" + top.map((r, i) => `${i + 1}. ${shortName(r.name)}${r.prem ? ' ⭐' : ''} — ${r.pts} ball`).join('\n') + (me && !me.is_admin && weekPts(me.id) ? `\n\nSizda: ${weekPts(me.id)} ball` : ''), openBtn('Reytingni ochish', '#/leaderboard'));
     }
     if (cmd === '/kunlik') {
       if (!me) return needAcc();
@@ -662,11 +661,6 @@ function weekStart(ms = Date.now()) {
   const d = new Date(ms + TZ); const dow = (d.getUTCDay() + 6) % 7;
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow) - TZ;
 }
-function leaderboard(from, to, limit = 10) {
-  return q(`SELECT u.id, COALESCE(u.tg_name, u.username) name, COUNT(*) n, ROUND(AVG(CASE WHEN a.status='done' THEN a.band END), 1) avg, MAX(CASE WHEN a.status='done' THEN a.band END) best
-    FROM attempts a JOIN users u ON u.id=a.user_id WHERE a.created>=? AND a.created<? AND u.is_admin=0
-    GROUP BY u.id ORDER BY n DESC, avg DESC, best DESC LIMIT ?`).all(from, to, limit);
-}
 // --- saytda o'tkazilgan faol vaqt (soniya, Toshkent kunlari)
 const lastPing = new Map();
 let statsCache = null;
@@ -757,24 +751,19 @@ function timeOf(uid) {
   const total = q('SELECT COALESCE(SUM(sec),0) s FROM study WHERE user_id=?').get(uid).s;
   return { today: days[6], week, days, total };
 }
-function timeBoard(from, to, limit = 10) {
-  return q(`SELECT u.id, COALESCE(u.tg_name, u.username) name, SUM(s.sec) sec FROM study s JOIN users u ON u.id=s.user_id
-    WHERE s.day>=? AND s.day<? AND u.is_admin=0 GROUP BY u.id HAVING sec>=60 ORDER BY sec DESC LIMIT ?`).all(tday(from), tday(to), limit);
-}
 const fmtTime = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} soat ${m} daq` : `${m} daq`; };
 const shortName = (n) => String(n || '').replace(/^tg_\d+$/, 'Foydalanuvchi').slice(0, 28);
 async function postWeeklyWinners(current) {
-  const to = current ? Date.now() : weekStart(), from = current ? weekStart() : to - 7 * 864e5, top = leaderboard(from, to, 5);
-  const tops = timeBoard(from, current ? to + 864e5 : to, 3);
-  if (!top.length && !tops.length) return { ok: false, count: 0 };
+  const to = current ? Date.now() : weekStart(), from = current ? weekStart() : to - 7 * 864e5, top = pointBoard(from, to, 5);
+  if (!top.length) return { ok: false, count: 0 };
   const medal = ['🥇', '🥈', '🥉', '4.', '5.'];
-  const text = `🏆 ${current ? 'Haftalik reyting (hozircha)' : "Hafta g'oliblari"} — Top Exams\n\n${top.length ? `📝 Eng ko'p test:\n${top.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${r.n} ta test${r.avg ? `, o'rtacha band ${r.avg}` : ''}`).join('\n')}` : ''}${tops.length ? `\n\n⏱ Eng ko'p mashq vaqti:\n${tops.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${fmtTime(r.sec)}`).join('\n')}` : ''}\n\nTabriklaymiz! 👏 Bu hafta siz ham ro'yxatga kiring 💪`;
+  const text = `🏆 ${current ? 'Haftalik reyting (hozircha)' : "Hafta g'oliblari"} — Top Exams\n\n${top.map((r, i) => `${medal[i]} ${shortName(r.name)} — ${r.pts} ball (${r.n} ta test, ${fmtTime(r.sec)})`).join('\n')}\n\nTabriklaymiz! 👏 Bu hafta siz ham ro'yxatga kiring 💪`;
   const site = process.env.SITE_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
   const chanMarkup = BOT_USERNAME ? { inline_keyboard: [[{ text: '📚 Test ishlash', url: `https://t.me/${BOT_USERNAME}?start=go` }]] } : undefined;
   const ok = CHANNEL && await botSend(CHANNEL, text, null, chanMarkup);
   const admins = q('SELECT username FROM users WHERE is_admin=1').all().map((r) => tgIdOf(r.username)).filter(Boolean);
   for (const id of admins) botSend(id, ok ? `✅ Hafta g'oliblari ${CHANNEL} kanaliga joylandi.` : `⚠️ Kanalga joylay olmadim (botga kanalda "Post messages" huquqi kerak). Matnni o'zingiz joylashingiz mumkin:\n\n${text}`);
-  if (!current) for (const [i, r] of top.entries()) { const u = q('SELECT username FROM users WHERE id=?').get(r.id); botSend(tgIdOf(u?.username), `🏆 Tabriklaymiz! O'tgan hafta reytingda ${i + 1}-o'rinni egalladingiz (${r.n} ta test).`, null, openBtn('Reytingni ko\'rish', '#/leaderboard')); }
+  if (!current) for (const [i, r] of top.entries()) { const u = q('SELECT username FROM users WHERE id=?').get(r.id); botSend(tgIdOf(u?.username), `🏆 Tabriklaymiz! O'tgan hafta reytingda ${i + 1}-o'rinni egalladingiz (${r.pts} ball).`, null, openBtn('Reytingni ko\'rish', '#/leaderboard')); }
   void site;
   return { ok: !!ok, count: top.length };
 }
@@ -795,6 +784,73 @@ function mistakesOf(uid) {
   }
   return out.sort((x, y) => y.created - x.created || x.n - y.n);
 }
+// --- ball: har bir ish uchun bir marta yoziladi (kind+ref takrorlanmaydi). Mashq vaqti ballari study jadvalidan hisoblanadi
+db.exec('CREATE TABLE IF NOT EXISTS points(user_id INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, n INTEGER NOT NULL, aid INTEGER, created INTEGER NOT NULL, PRIMARY KEY(user_id, kind, ref))');
+db.exec('CREATE INDEX IF NOT EXISTS points_when ON points(created)');
+db.exec('CREATE TABLE IF NOT EXISTS overtaken(user_id INTEGER PRIMARY KEY, day TEXT)');
+const PTS = { ok: 2, part: 5, writing: 10, mock: 30, fix: 1, week: 50, time: 5, timeMax: 30 };
+const LEVELS = [['Boshlovchi', 0], ['Izlanuvchi', 200], ['Kuchli', 800], ['Usta', 2500], ['Chempion', 6000]];
+const levelOf = (p) => { let i = 0; while (LEVELS[i + 1] && p >= LEVELS[i + 1][1]) i++; return { i, name: LEVELS[i][0], from: LEVELS[i][1], next: LEVELS[i + 1]?.[1] ?? null, nextName: LEVELS[i + 1]?.[0] ?? null }; };
+const TIME_PTS = `MIN(${PTS.timeMax}, (s.sec/600)*${PTS.time})`;
+const addPts = (uid, kind, ref, n, aid, at) => (n >= 0 ? q('INSERT OR IGNORE INTO points VALUES(?,?,?,?,?,?)').run(uid, kind, String(ref), n, aid ?? null, at).changes : 0);
+const qKey = (id, d, items, i) => (d.of || id) + ':' + (items[i].n || (d.start || 1) + i); // passage va to'liq test bitta savol hisoblanadi
+function awardAttempt(a, streak = true) {
+  const uid = a.user_id, at = a.created;
+  if (a.skill === 'reading' || a.skill === 'listening' || a.skill === 'tkt') {
+    const t = q('SELECT id, data FROM quizzes WHERE id=?').get(a.test_id), R = a.result && JSON.parse(a.result); if (!t || !R?.rows) return;
+    const d = JSON.parse(t.data), items = quizItems(d); if (items.length !== R.rows.length) return;
+    d.parts.forEach((p, pi) => { // birinchi topshirish hisoblanadi: keyin javoblar ko'rinib qoladi
+      const idx = items.map((x, i) => (x.pi === pi ? i : -1)).filter((i) => i >= 0); if (!idx.length) return;
+      const ok = idx.filter((i) => R.rows[i].ok).length, given = idx.filter((i) => R.rows[i].given).length;
+      addPts(uid, 'part', qKey(t.id, d, items, idx[0]), ok * PTS.ok + (given * 2 >= idx.length ? PTS.part : 0), a.id, at);
+    });
+  } else if (`${a.answer1 || ''} ${a.answer2 || ''}`.trim().split(/\s+/).length >= 150) addPts(uid, 'writing', a.test_id, PTS.writing, a.id, at);
+  if (streak) { const s = streakOf(uid); if (s.today && s.streak && s.streak % 7 === 0) addPts(uid, 'week', tday(at), PTS.week, a.id, at); }
+}
+function awardMock(run) {
+  const m = q('SELECT * FROM mocks WHERE id=?').get(run.mock_id); if (!m || STAGES.some(([, k, col]) => m[col] && !run[k])) return;
+  const ids = STAGES.map(([, k]) => run[k]).filter(Boolean); // bo'sh topshirilgan mock uchun ball yo'q
+  if (!ids.some((x) => q('SELECT COALESCE(SUM(n),0) n FROM points WHERE user_id=? AND aid=?').get(run.user_id, x).n)) return;
+  addPts(run.user_id, 'mock', run.mock_id, PTS.mock, ids.at(-1), q('SELECT created FROM attempts WHERE id=?').get(ids.at(-1))?.created || run.created);
+}
+function awardFixes(uid, quiz, idxs) { // faqat daftarda turgan xato uchun
+  const t = q('SELECT id, data FROM quizzes WHERE id=?').get(quiz); if (!t || !idxs.length) return 0;
+  const d = JSON.parse(t.data), items = quizItems(d), open = new Set(mistakesOf(uid).filter((x) => x.quiz === quiz).map((x) => x.idx));
+  return idxs.filter((i) => open.has(i) && items[i]).reduce((n, i) => n + (addPts(uid, 'fix', qKey(quiz, d, items, i), PTS.fix, null, Date.now()) ? PTS.fix : 0), 0);
+}
+function awardNew(aid, runId) {
+  try {
+    const a = q('SELECT * FROM attempts WHERE id=?').get(aid); awardAttempt(a);
+    const run = runId && q('SELECT * FROM mock_runs WHERE id=? AND user_id=?').get(Number(runId), a.user_id); if (run) awardMock(run);
+  } catch (e) { console.error('Ball:', e.message); }
+}
+function backfillPoints() { // ball joriy bo'lguncha qilingan ishlar ham hisobga olinadi (bir marta)
+  if (getSetting('points_v1')) return;
+  const days = new Map();
+  for (const a of q('SELECT * FROM attempts ORDER BY id').all()) { awardAttempt(a, false); if (!days.has(a.user_id)) days.set(a.user_id, new Map()); days.get(a.user_id).set(tday(a.created), a); }
+  for (const [uid, m] of days) { let run = 0, prev = null; for (const [k, a] of [...m].sort((x, y) => (x[0] < y[0] ? -1 : 1))) { run = prev && Date.parse(k) - Date.parse(prev) === 864e5 ? run + 1 : 1; prev = k; if (run % 7 === 0) addPts(uid, 'week', k, PTS.week, a.id, a.created); } }
+  for (const r of q('SELECT * FROM mock_runs').all()) awardMock(r);
+  for (const f of q('SELECT * FROM fixed').all()) { const t = q('SELECT id, data FROM quizzes WHERE id=?').get(f.quiz_id); if (!t) continue; const d = JSON.parse(t.data), items = quizItems(d); if (items[f.idx]) addPts(f.user_id, 'fix', qKey(t.id, d, items, f.idx), PTS.fix, null, f.created); }
+  q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('points_v1', '1');
+}
+function pointBoard(from, to, limit = 10) {
+  return q(`WITH w AS (SELECT user_id, SUM(n) p, 0 sec FROM points WHERE created>=? AND created<? GROUP BY user_id UNION ALL SELECT s.user_id, SUM(${TIME_PTS}), SUM(s.sec) FROM study s WHERE s.day>=? AND s.day<? GROUP BY s.user_id)
+    SELECT u.id, u.username, COALESCE(u.tg_name, u.username) name, u.premium_until>? prem, SUM(w.p) pts, SUM(w.sec) sec, (SELECT COUNT(*) FROM attempts a WHERE a.user_id=u.id AND a.created>=? AND a.created<?) n
+    FROM w JOIN users u ON u.id=w.user_id WHERE u.is_admin=0 GROUP BY u.id HAVING pts>0 ORDER BY pts DESC, n DESC, sec DESC, u.id LIMIT ?`).all(from, to, tday(from), tday(to + 864e5 - 1), Date.now(), from, to, limit);
+}
+const totalPts = (uid) => q('SELECT COALESCE(SUM(n),0) n FROM points WHERE user_id=?').get(uid).n + q(`SELECT COALESCE(SUM(${TIME_PTS}),0) n FROM study s WHERE s.user_id=?`).get(uid).n;
+// o'zib ketilganlarga botdan xabar: bir kishiga kuniga ko'pi bilan bitta, kechasi yuborilmaydi
+function notifyOvertaken(uid, before) {
+  try {
+    const now = pointBoard(weekStart(), Date.now() + 1, 1000), me = now.find((r) => r.id === uid), hour = new Date(Date.now() + TZ).getUTCHours(); if (!me || hour < 9 || hour >= 22) return;
+    for (const r of now.filter((r) => r.id !== uid && r.pts > before && r.pts < me.pts).slice(0, 3)) {
+      const tg = tgIdOf(r.username); if (!tg || q('SELECT day FROM overtaken WHERE user_id=?').get(r.id)?.day === tday(Date.now())) continue;
+      q('INSERT OR REPLACE INTO overtaken VALUES(?,?)').run(r.id, tday(Date.now()));
+      botSend(tg, `🏃 ${shortName(me.name)} reytingda sizdan o'zib ketdi: ${me.pts} ball. Sizda ${r.pts} ball.\nBitta test ishlasangiz, qaytib o'zib ketasiz.`, null, openBtn("Reytingni ko'rish", '#/leaderboard'));
+    }
+  } catch (e) { console.error('Ball:', e.message); }
+}
+const weekPts = (uid) => pointBoard(weekStart(), Date.now() + 1, 1000).find((r) => r.id === uid)?.pts || 0;
 // --- tavsiya va haftalik reja: faqat statistika, tashqi xizmat yo'q
 const typeKey = (t) => String(t || 'Other').toLowerCase().replace(/\s+/g, ' ').trim();
 const COLLOC_DAILY = 10;
@@ -970,7 +1026,7 @@ const movedTo = () => (IS_CF ? '' : getSetting('moved_to')); // eski server: ko'
 const botLive = () => (IS_CF ? !!getSetting('bot_live') : !movedTo());
 const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
 // ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
-const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts'];
+const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts'];
 const migSign = (ts, body) => crypto.createHmac('sha256', BOT_TOKEN).update(`migrate.${ts}.`).update(crypto.createHash('sha256').update(body).digest('hex')).digest('hex');
 const enterSign = (uid, ts) => crypto.createHmac('sha256', BOT_TOKEN).update(`enter.${uid}.${ts}`).digest('hex');
 async function migrateOut(to, user, dry) {
@@ -1179,6 +1235,7 @@ async function api(req, res, url) {
         .run(user.id, t.id, JSON.stringify(snap), str(b.answer1, 8000), str(b.answer2, 8000), Math.max(0, Number(b.seconds) || 0), 'new', Date.now());
       const aid = Number(r.lastInsertRowid);
       if (part === 0) linkMock(user, b.mock, 'writing', t.id, aid);
+      awardNew(aid, b.mock);
       queueGrading(user, aid);
       return send(res, 200, { id: aid });
     }
@@ -1190,7 +1247,7 @@ async function api(req, res, url) {
       need();
       const a = q('SELECT * FROM attempts WHERE id=? AND user_id=?').get(id, user.id) || fail(404, 'Natija topilmadi');
       const R = a.result && JSON.parse(a.result);
-      return send(res, 200, { ...a, snapshot: JSON.parse(a.snapshot), result: R, next: R?.rows ? nextBand(R.correct, R.total, a.skill) : null });
+      return send(res, 200, { ...a, snapshot: JSON.parse(a.snapshot), result: R, next: R?.rows ? nextBand(R.correct, R.total, a.skill) : null, pts: q('SELECT COALESCE(SUM(n),0) n FROM points WHERE user_id=? AND aid=?').get(user.id, a.id).n, first: !!q('SELECT 1 FROM points WHERE user_id=? AND aid=?').get(user.id, a.id) });
     }
     case 'POST /api/attempts/:id/grade': {
       need(); await readJson(req);
@@ -1427,7 +1484,9 @@ async function api(req, res, url) {
         .run(user.id, t.id, t.skill, JSON.stringify(snap), JSON.stringify(given), Math.max(0, Number(b.seconds) || 0),
           speaking ? 'new' : 'done', result && JSON.stringify(result), result?.band ?? null, Date.now());
       const aid = Number(r.lastInsertRowid);
-      linkMock(user, b.mock, t.skill, t.id, aid);
+      const p0 = weekPts(user.id);
+      linkMock(user, b.mock, t.skill, t.id, aid); awardNew(aid, b.mock);
+      if (!user.is_admin) notifyOvertaken(user.id, p0);
       if (speaking) queueGrading(user, aid);
       else botSend(tgIdOf(user.username), `📊 ${t.title}\nNatija: ${result.correct}/${result.total} to'g'ri · ${result.band != null ? 'taxminiy band ' + result.band : result.pct + '%'}`, null, openBtn("Natijani ko'rish", '#/result/' + aid));
       return send(res, 200, { id: aid });
@@ -1685,6 +1744,7 @@ async function api(req, res, url) {
       const t = q('SELECT data FROM quizzes WHERE id=?').get(Number(b.quiz)) || fail(404, 'Test topilmadi');
       const it = quizItems(JSON.parse(t.data))[Number(b.idx)] || fail(404, 'Savol topilmadi');
       const ok = isCorrect(it, str(b.answer, 500));
+      if (ok) awardFixes(user.id, Number(b.quiz), [Number(b.idx)]);
       if (ok) q('INSERT OR REPLACE INTO fixed VALUES(?,?,?,?)').run(user.id, Number(b.quiz), Number(b.idx), Date.now());
       return send(res, 200, { ok, answer: it.answers[0], explain: it.explain || null });
     }
@@ -1694,8 +1754,9 @@ async function api(req, res, url) {
     case 'POST /api/mistakes/fix': { // testning o'zida qayta ishlangan xatolar
       need();
       const b = await readJson(req), id = Number(b.quiz), t = q('SELECT data FROM quizzes WHERE id=?').get(id) || fail(404, 'Test topilmadi'), n = quizItems(JSON.parse(t.data)).length;
-      for (const x of (Array.isArray(b.ok) ? b.ok : []).slice(0, 60)) if (Number.isInteger(x) && x >= 0 && x < n) q('INSERT OR REPLACE INTO fixed VALUES(?,?,?,?)').run(user.id, id, x, Date.now());
-      return send(res, 200, { ok: true });
+      const good = (Array.isArray(b.ok) ? b.ok : []).slice(0, 60).filter((x) => Number.isInteger(x) && x >= 0 && x < n), pts = awardFixes(user.id, id, good);
+      for (const x of good) q('INSERT OR REPLACE INTO fixed VALUES(?,?,?,?)').run(user.id, id, x, Date.now());
+      return send(res, 200, { ok: true, pts });
     }
     case 'POST /api/admin/quizzes/:id/texts': { // savol matnlarini yangilash (javoblar va soni o'zgarmaydi)
       admin(); const b = await readJson(req), t = q('SELECT data FROM quizzes WHERE id=?').get(id) || fail(404, 'Test topilmadi'), d = JSON.parse(t.data), by = new Map((Array.isArray(b.items) ? b.items : []).map((x) => [Number(x.n), str(x.q, 400)])); let k = 0;
@@ -1850,14 +1911,11 @@ async function api(req, res, url) {
       return send(res, 200, statsCache.data);
     }
     case 'GET /api/leaderboard': {
-      const from = weekStart(), all = leaderboard(from, Date.now(), 1000);
-      const tall = timeBoard(from, Date.now() + 864e5, 1000), tmine = user ? tall.findIndex((r) => r.id === user.id) : -1;
-      const tpub = (r, i) => ({ rank: i + 1, name: shortName(r.name), sec: r.sec, me: !!user && r.id === user.id });
-      const time = { top: tall.slice(0, 100).map(tpub), me: tmine >= 0 ? tpub(tall[tmine], tmine) : null, total: tall.length, last: timeBoard(from - 7 * 864e5, from, 3).map(tpub) };
-      const mine = user ? all.findIndex((r) => r.id === user.id) : -1;
-      const pub = (r, i) => ({ rank: i + 1, name: shortName(r.name), n: r.n, avg: r.avg, best: r.best, me: !!user && r.id === user.id });
-      const lastTop = leaderboard(from - 7 * 864e5, from, 3).map(pub);
-      return send(res, 200, { top: all.slice(0, 100).map(pub), me: mine >= 0 ? pub(all[mine], mine) : null, total: all.length, ends: from + 7 * 864e5, last: lastTop, time });
+      const from = weekStart(), all = pointBoard(from, Date.now() + 1, 1000), last = pointBoard(from - 7 * 864e5, from, 3), champ = last[0]?.id;
+      const pub = (r, i) => ({ rank: i + 1, name: shortName(r.name), pts: r.pts, n: r.n, sec: r.sec, prem: !!r.prem, champ: r.id === champ, level: levelOf(totalPts(r.id)).i, me: !!user && r.id === user.id });
+      const k = user ? all.findIndex((r) => r.id === user.id) : -1, total = user ? totalPts(user.id) : 0;
+      return send(res, 200, { top: all.slice(0, 100).map(pub), me: k >= 0 ? pub(all[k], k) : null, total: all.length, ends: from + 7 * 864e5, last: last.map(pub), pts: PTS, levels: LEVELS,
+        mine: user ? { admin: !!user.is_admin, total, ...levelOf(total), week: k >= 0 ? all[k].pts : 0, rank: k + 1, gap: k > 0 ? all[k - 1].pts - all[k].pts : 0, ahead: k > 0 ? shortName(all[k - 1].name) : null } : null });
     }
     case 'GET /api/stats':
       return send(res, 200, {
@@ -1934,6 +1992,7 @@ async function handler(req, res) {
     if (!res.headersSent) send(res, e.code || 500, { error: e instanceof HttpError ? e.message : 'Serverda xatolik', channel: e.channel });
   }
 }
+try { backfillPoints(); } catch (e) { console.error('Ball:', e.message); }
 if (IS_CF) module.exports = { handler, drain, tick: () => { for (const f of jobs) { try { f(); } catch (e) { console.error(e); } } if (q('SELECT 1 FROM outbox LIMIT 1').get()) pumpQueue(); } };
 else {
   http.createServer(handler).listen(PORT, () => console.log(`Top Exams: http://localhost:${PORT}  |  AI: ${API_KEY ? MODEL : "o'chiq (kalit yo'q)"}`));

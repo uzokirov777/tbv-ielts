@@ -103,11 +103,11 @@ async function fixRun(id, pi) {
   const finish = async (rows) => {
     if (done) return; done = true; const by = new Map(rows.map((r) => [r.n, r]));
     list.forEach((x) => { const r = by.get(x.n); x.now = r?.ok === true; x.mine = String(r?.given ?? ''); });
-    const ok = list.filter((x) => x.now); try { await api('mistakes/fix', { quiz: id, ok: ok.map((x) => x.idx) }); } catch (e) { done = false; $('.hx .err').textContent = e.message; return; }
+    const ok = list.filter((x) => x.now); let got = 0; try { got = (await api('mistakes/fix', { quiz: id, ok: ok.map((x) => x.idx) })).pts || 0; } catch (e) { done = false; $('.hx .err').textContent = e.message; return; }
     cleanup?.(); cleanup = null; scrollTo(0, 0);
     const rest = all.filter((x) => !(x.quiz === id && x.pi === pi)), nx = rest[0], left = here.length - ok.length;
     app.innerHTML = `<h1 class="me-h">${ok.length === list.length ? 'Hammasini topdingiz!' : `${list.length} tadan ${ok.length} tasini topdingiz`}</h1>
-      <p class="mute">${ok.length ? "To'g'ri topganlaringiz daftardan o'chdi." : ''}${left ? ` ${left} tasi daftarda qoldi. Izohini o'qib, keyinroq yana urinib ko'ring.` : ''}</p>
+      <p class="mute">${ok.length ? "To'g'ri topganlaringiz daftardan o'chdi." : ''}${left ? ` ${left} tasi daftarda qoldi. Izohini o'qib, keyinroq yana urinib ko'ring.` : ''}</p>${got ? `<a class="rs-pts" href="#/leaderboard">${ic('trophy', 16)} +${got} ball</a>` : ''}
       <div class="cta">${left ? `<button class="btn" id="again">Qolganini yana ishlash</button>` : ''}${nx ? `<a class="btn primary" href="#/fix/${nx.quiz}/${nx.pi}">Keyingi: ${esc(mkName(nx)[0])}</a>` : ''}<a class="btn" href="#/mistakes">Xatolar daftari</a></div>
       <section class="panel mkg">${[...list].sort((a, b) => a.now - b.now || a.n - b.n).map(mkItem).join('')}</section>`;
     if ($('#again')) $('#again').onclick = () => route();
@@ -368,7 +368,7 @@ async function dashboard() {
   const DOWS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
   const week = (me.week || []).map((on, i) => `<span class="wd${on ? ' on' : ''}${i === 6 ? ' now' : ''}" >${DOWS[new Date(Date.now() - (6 - i) * 864e5).getDay()]}</span>`).join('');
   const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><div><h3>${all ? 'Bugungi reja tayyor!' : 'Bugungi reja'}</h3>
-      <div class="pstreak"><span class="fire">Streak: ${me.streak || 0} kun</span><span class="wds">${week}</span>${me.best > 1 ? `<small class="mute">rekord ${me.best}</small>` : ''}${me.time ? `<a class="ptime" href="#/leaderboard" onclick="lbMode='time'">Bugun ${fmtT(me.time.today)} shug'ullandingiz</a>` : ''}</div></div>
+      <div class="pstreak"><span class="fire">Streak: ${me.streak || 0} kun</span><span class="wds">${week}</span>${me.best > 1 ? `<small class="mute">rekord ${me.best}</small>` : ''}${me.time ? `<a class="ptime" href="#/leaderboard">Bugun ${fmtT(me.time.today)} shug'ullandingiz</a>` : ''}</div></div>
       ${tasks.length ? `<span class="pring"><b>${nDone}/${tasks.length}</b></span>` : ''}</div>
     ${today.exam ? "<p><b>Bugun imtihon.</b> Dars yo'q, omad!</p>" : tasks.map((t) => taskRow(t, p)).join('')}
     <p class="plink"><a href="#/plan">Haftalik reja</a></p></div>`;
