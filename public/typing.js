@@ -61,7 +61,7 @@ async function typingPage() {
   try { hist = await api('typing'); } catch {}
   const touch = matchMedia('(pointer:coarse)').matches;
   app.innerHTML = `${practiceTabs('writing')}
-    ${pHero('', 'Typing trener', 'IELTS\'da esse klaviaturada yoziladi. Tez va xatosiz yozishni shu yerda o\'rganing')}
+    ${pHero('writing', 'Typing trener', 'IELTS\'da esse klaviaturada yoziladi. Tez va xatosiz yozishni shu yerda o\'rganing')}
     ${touch ? `<div class="panel mute">Bu mashqni klaviaturada qilgan ma'qul, kompyuterdan kiring.</div>` : ''}
     <div class="ty" id="tyroot" data-size="${size}">
       <div class="ty-modes">${Object.entries(TY_MODES).map(([k, v]) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${v[0]}</button>`).join('')}<span class="grow"></span><span class="mute" id="tybest"></span><div class="ty-size" title="Harf o'lchami">${[['s', 'A'], ['m', 'A'], ['l', 'A']].map(([k, l], i) => `<button data-sz="${k}" class="${k === size ? 'on' : ''}" style="font-size:${12 + i * 3}px">${l}</button>`).join('')}</div></div>

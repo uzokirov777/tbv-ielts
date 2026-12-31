@@ -1245,6 +1245,14 @@ async function api(req, res, url) {
       if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ Top Exams Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Endi hamma narsa siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
       return send(res, 200, { ok: true, until });
     }
+    case 'GET /api/sample': { // kirish sahifasidagi namuna: birinchi bepul Reading testining bir necha savoli
+      const t = q("SELECT * FROM quizzes WHERE hidden=0 AND premium=0 AND skill='reading' ORDER BY id LIMIT 1").get();
+      if (!t) return send(res, 200, null);
+      const d = JSON.parse(t.data), p = d.parts[0], items = p.items.filter((i) => !i.note);
+      const qs = items.slice(0, 5).filter((i) => i.options.length > 1).map((i) => ({ q: i.q, options: i.options, answer: i.options.findIndex((o) => isCorrect({ ...i }, o)), explain: i.explain || '' })).filter((i) => i.answer >= 0);
+      if (qs.length < 3) return send(res, 200, null);
+      return send(res, 200, { id: t.id, title: t.title, part: p.title, text: p.text.trim(), start: d.start || 1, total: items.length, qs });
+    }
     case 'GET /api/quizzes':
       return send(res, 200, q('SELECT * FROM quizzes WHERE hidden=0 ORDER BY id').all().map((t) => {
         const d = JSON.parse(t.data);

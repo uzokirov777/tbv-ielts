@@ -110,7 +110,7 @@
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const go = async () => {
       await wait(900); if (stop || !box.isConnected) return;
-      const b = box.querySelector('[data-q="0"][data-o="TRUE"]'), B = box.getBoundingClientRect(), r = b.getBoundingClientRect();
+      const b = box.querySelector('[data-play]'), B = box.getBoundingClientRect(), r = b.getBoundingClientRect();
       const x = r.left - B.left + r.width * .6, y = r.top - B.top + r.height * .55;
       box.append(cur);
       await cur.animate([{ transform: `translate(${B.width * .62}px,${Math.min(B.height * .8, 330)}px)`, opacity: 0 }, { opacity: 1, offset: .2 }, { transform: `translate(${x}px,${y}px)`, opacity: 1 }], { duration: 950, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' }).finished.catch(() => {});

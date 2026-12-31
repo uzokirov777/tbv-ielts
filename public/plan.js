@@ -40,7 +40,7 @@ async function planPage() {
     p.exam && p.left != null ? ['Imtihon', p.left ? `${p.left} kun qoldi` : 'bugun'] : null, p.weak ? ['Zaif savol turi', `${esc(p.weak.name)}, ${p.weak.pct}% to'g'ri`] : null].filter(Boolean);
   const why = p.load === 3 ? (p.left != null && p.left <= 30 ? "Imtihonga 30 kun ham qolmadi, shuning uchun kuniga 3 tagacha topshiriq bor." : "Maqsadgacha hali 1.5 band bor, shuning uchun kuniga 3 tagacha topshiriq qo'ydik.") : 'Kuniga ikkita topshiriq: bittasi asosiy, bittasi yengil.';
   const ask = !p.goal || p.left == null;
-  app.innerHTML = `${pHero('', 'Haftalik reja', "Natijangiz, maqsadingiz va imtihon sanasiga qarab tuzildi. Test ishlaganingiz sari o'zgarib boradi.")}
+  app.innerHTML = `${pHero('plan', 'Haftalik reja', "Natijangiz, maqsadingiz va imtihon sanasiga qarab tuzildi. Test ishlaganingiz sari o'zgarib boradi.")}
   <section class="psec"><h2>Nimaga qarab</h2><div><dl class="dl">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><p class="mute">${why}</p>
     <p><a href="#/" data-goal>${ask ? (p.goal ? 'Imtihon sanasini kiritish' : 'Maqsad va imtihon sanasini kiritish') : "Maqsad yoki sanani o'zgartirish"}</a></p></div></section>
   ${p.days.map((d, i) => `<section class="psec pday${i ? '' : ' now'}"><h2>${i === 0 ? 'Bugun' : i === 1 ? 'Ertaga' : PLAN_DAYS[d.dow]}<small>${dt(d.date)}</small></h2><div>${d.exam ? "<p><b>Imtihon kuni.</b> Bugun dars yo'q. Pasportni unutmang, markazga ertaroq boring.</p>"

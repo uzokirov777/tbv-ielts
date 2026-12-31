@@ -721,7 +721,8 @@ async function route() {
     tkt: tktPage, typing: typingPage, profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': home, signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
-    practice: async () => { const k = { '': 'listening', 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;
+    practice: async () => { if (!a) return hubPage();
+      const k = { 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;
       return ['listening', 'reading', 'speaking'].includes(k) ? skillTests(k) : k === 'writing' ? practice() : k === 'premium' ? (await refreshMe(), premium()) : TABS.some((t) => t[0] === k) ? sectionPage(k) : skillTests('listening'); },
     test: () => (me ? exam(+a, +b || 0, c) : signin()),
     quiz: () => (me ? quiz(+a, b) : signin()),

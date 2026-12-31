@@ -159,7 +159,7 @@ const stageHref = (s, run) => (s.skill === 'writing' ? `#/test/${s.test}/0/mock-
 
 async function mockPage() {
   const { sets, runs } = await api('mocks');
-  app.innerHTML = `${pHero('', 'Mock exam', "Imtihon kunidagidek: Listening, Reading va Writing ketma-ket, vaqt bilan. Oxirida umumiy bandingiz chiqadi, rasmini do'stlaringizga yuborsangiz ham bo'ladi.")}
+  app.innerHTML = `${pHero('target', 'Mock exam', "Imtihon kunidagidek: Listening, Reading va Writing ketma-ket, vaqt bilan. Oxirida umumiy bandingiz chiqadi, rasmini do'stlaringizga yuborsangiz ham bo'ladi.")}
     ${sets.length ? `<div class="tlist">${sets.map((m) => `<div class="trw tcard sk-mock">${ib('target')}<div class="tr-n"><b>${esc(m.title)}</b><small>${m.skills.map((s) => `${SKILL_UZ[s]} ${SKILL_MIN[s]}`).join(', ')}</small></div>
       <span class="tr-c"></span><span class="tr-c"></span><span class="tr-r"></span><span class="tr-p ${m.premium || m.locked ? 'is-p' : ''}">${m.premium || m.locked ? 'Premium' : 'Bepul'}</span>
       <button class="btn go" data-start="${m.id}" data-locked="${m.locked ? 1 : ''}">${m.locked ? 'Ochish' : 'Boshlash'}</button></div>`).join('')}</div>`
@@ -209,8 +209,7 @@ async function mockRun(id) {
 async function certificate(v) {
   const cv = $('#cert');
   if (!cv) return;
-  try { await Promise.all(['800 40px "Golos Text"', '600 20px "Golos Text"'].map((f) => document.fonts.load(f))); } catch {}
-  const c = cv.getContext('2d'), W = 1080, H = 1350, F = '"Golos Text", system-ui, sans-serif';
+  const c = cv.getContext('2d'), W = 1080, H = 1350, F = 'system-ui, "Segoe UI", Roboto, sans-serif';
   const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
   c.fillStyle = '#3d1a68'; c.fillRect(0, 0, W, H);
   // logo
