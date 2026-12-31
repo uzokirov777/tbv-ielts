@@ -172,8 +172,8 @@ function signin() {
         <ol><li>Telefon kamerasini QR kodga tuting.</li><li>Botda <b>"Ha, saytga kiraman"</b> tugmasini bosing.</li><li>Sayt shu yerda o'zi ochiladi.</li></ol></div>` : ''}
       <details ${bot || window.GOOGLE ? '' : 'open'}><summary>Login va parol bilan kirish</summary>
         <form><input name="username" placeholder="Login" autocomplete="username" required>
-          <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
-          <button class="primary wide" value="login">Kirish</button><button class="wide" value="register">Yangi hisob ochish</button></form>
+          <input name="password" type="password" placeholder="Parol" autocomplete="current-password" required>
+          <button class="primary wide" value="login">Kirish</button>${bot || window.GOOGLE ? '<p class="mute small">Faqat oldin login bilan ochilgan hisoblar uchun. Yangi hisob Telegram yoki Google orqali ochiladi.</p>' : '<button class="wide" value="register">Yangi hisob ochish</button>'}</form>
       </details>
       <div class="err"></div>
     </div></div>`;
