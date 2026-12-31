@@ -28,6 +28,11 @@
     .full-mock-title,.taker-id-tag{display:none!important}.txb{gap:10px!important;font-size:17px!important;margin-right:14px!important}.txb img{width:32px!important;height:32px!important;border-radius:8px!important}.txb small{padding-left:12px;border-left:1px solid #dfd9e8;font-size:14px!important;line-height:22px}
     .nav-row:not(:has(.nav-seg,.nav-part-row)){gap:4px!important}
     @media(max-width:820px){header h1,.header h1{display:none!important}.nav-row .subQuestion{width:34px!important;min-width:34px!important;height:34px!important}}`;
+  // Listening shablonlari: pleyer matn ustida suzmaydi, telefonda keng jadval o'z ichida suriladi
+  css.textContent += `html:has(.audio-player-container){scroll-padding-top:120px}.audio-player-container{top:60px!important;left:0!important;right:0!important;width:100%!important;max-width:none!important;transform:none!important;height:46px!important;border:0!important;border-bottom:1px solid #e0e0e0!important;border-radius:0!important;box-shadow:none!important;padding:0 20px!important}.audio-player-container~.main-container{margin-top:118px!important}
+    body:has(>.txtop){margin:0!important}.txtop{display:flex;align-items:center;height:60px;padding:0 20px;background:#fff;border-bottom:1px solid #dfd9e8}
+    @media(max-width:820px){.nav-arrows{display:none!important}.main-container table,.container table{display:block!important;overflow-x:auto!important;max-width:100%!important}.main-container td,.container td{min-width:110px}.container{padding:18px!important;margin:16px 0!important}body:has(>.container){padding:0 12px 24px!important}.bottom-bar .actions{max-width:100%;overflow-x:auto;scrollbar-width:none}.bottom-bar .actions>*{flex:none}.bottom-bar .nav{flex-wrap:nowrap!important;overflow-x:auto;max-width:100%;scrollbar-width:none}.bottom-bar .nav>*{flex:none}
+      .bottom-bar:has(.bb-left){height:auto!important;flex-direction:column!important;align-items:stretch!important;gap:8px!important;padding:8px 12px!important}.bb-left,.bb-center{display:flex!important;align-items:center;gap:8px;max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none}.bb-center>*,.q-nav-container>*{flex:none!important}.q-nav-container{flex-wrap:nowrap!important}#test-pages-container{padding-bottom:70px}}`;
   document.head.append(css);
   const logo = () => { const s = document.createElement('span'); s.className = 'txb'; s.innerHTML = '<img src="/icon.png" alt="">Top Exams <small>topexams.uz</small>'; return s; };
   const dress = () => {
@@ -40,6 +45,9 @@
   };
   dress();
   document.querySelectorAll('.txb').forEach((e) => { e.innerHTML = logo().innerHTML; const n = e.nextElementSibling; if (n?.tagName === 'A' && !n.textContent.trim() && !n.querySelector('img,svg')) n.remove(); const h = e.parentElement; if (h.matches('.header,header,.topbar') && h.firstElementChild !== e) h.prepend(e); });
+  if (!document.querySelector('.txb') && location.protocol !== 'about:') { // tepasi yo'q shablon
+    const bar = document.createElement('div'), st = getComputedStyle(document.body); bar.className = 'txtop'; bar.append(logo()); bar.style.margin = `-${st.paddingTop} -${st.paddingRight} 0 -${st.paddingLeft}`; document.body.prepend(bar);
+  }
   document.querySelectorAll('.brand-logo,.brand-logo-text').forEach((e) => { if (/^IELTS\s*\.?$/.test(e.textContent.trim())) e.style.display = 'none'; });
   const has = (n) => { try { return typeof (0, eval)(n) !== 'undefined'; } catch { return false; } }, get = (n) => (0, eval)(n);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -161,7 +169,7 @@
   const enter = () => { // saytning o'zida hisob bor, test ichidagi parol kerak emas
     const p = document.getElementById('gate-pass'), t = document.getElementById('taker-id');
     if (p && p.offsetParent) { p.value = 'tbv2026'; if (t && !t.value) t.value = 'TopExams'; for (const f of ['tryEnter', 'tryEnterGate']) if (has(f)) { get(f)(); break; } }
-    if (!focused) { focused = true; focus(); }
+    if (!focused) { focused = true; focus(); if (document.querySelector('.audio-player-container')) [0, 400].forEach((ms) => setTimeout(() => scrollTo({ top: 0, behavior: 'instant' }), ms)); }
   };
   let last = '';
   addEventListener('message', (e) => {
