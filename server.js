@@ -265,6 +265,8 @@ function currentUser(req) {
 }
 // ---------- Google (Gmail) orqali kirish: brauzer bergan ID token imzosi Google'ning ochiq kalitlari bilan tekshiriladi
 const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
+// jonli saytda (HTTPS) parol bilan kirish yopiq: faqat Telegram va Google. Parol faqat lokal ishga tushirish va testlar uchun
+const noPassword = () => { if (SECURE && (BOT_TOKEN || GOOGLE_ID)) fail(403, 'Telegram yoki Google orqali kiring'); };
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_id) WHERE google_id IS NOT NULL');
 db.exec('CREATE TABLE IF NOT EXISTS drafts(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, k TEXT NOT NULL, v TEXT, at INTEGER, PRIMARY KEY(user_id, k))');
 let gKeys = { at: 0, keys: [] };
@@ -1002,6 +1004,7 @@ async function api(req, res, url) {
         user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, track: user.track ?? null,
           ask: user.focus == null && user.goal == null && !user.is_admin && !q('SELECT 1 FROM attempts WHERE user_id=? LIMIT 1').get(user.id), ...streakOf(user.id), time: timeOf(user.id) } : null });
     case 'POST /api/register': {
+      noPassword();
       rateLimit(req);
       const b = await readJson(req);
       const name = str(b.username, 30).toLowerCase(), pass = String(b.password ?? '');
@@ -1012,6 +1015,7 @@ async function api(req, res, url) {
       return startSession(res, Number(r.lastInsertRowid));
     }
     case 'POST /api/login': {
+      noPassword();
       rateLimit(req);
       const b = await readJson(req);
       const u = q('SELECT * FROM users WHERE username=?').get(str(b.username, 30).toLowerCase());

@@ -170,11 +170,9 @@ function signin() {
       ${bot ? `<div class="or">yoki telefon orqali</div>
       <div class="qrlogin"><div id="qr" class="qr"></div>
         <ol><li>Telefon kamerasini QR kodga tuting.</li><li>Botda <b>"Ha, saytga kiraman"</b> tugmasini bosing.</li><li>Sayt shu yerda o'zi ochiladi.</li></ol></div>` : ''}
-      <details ${bot || window.GOOGLE ? '' : 'open'}><summary>Login va parol bilan kirish</summary>
-        <form><input name="username" placeholder="Login" autocomplete="username" required>
+      ${bot || window.GOOGLE ? '' : `<form><input name="username" placeholder="Login" autocomplete="username" required>
           <input name="password" type="password" placeholder="Parol" autocomplete="current-password" required>
-          <button class="primary wide" value="login">Kirish</button>${bot || window.GOOGLE ? '<p class="mute small">Faqat oldin login bilan ochilgan hisoblar uchun. Yangi hisob Telegram yoki Google orqali ochiladi.</p>' : '<button class="wide" value="register">Yangi hisob ochish</button>'}</form>
-      </details>
+          <button class="primary wide" value="login">Kirish</button><button class="wide" value="register">Yangi hisob ochish</button></form>`}
       <div class="err"></div>
     </div></div>`;
   const done = async () => { await refreshMe(); location.hash = me?.ask ? '#/start' : '#/'; };
@@ -205,7 +203,7 @@ function signin() {
     start();
   }
   googleButton($('#gbtn'), false, done);
-  $('form').onsubmit = async (e) => {
+  if ($('.auth form')) $('.auth form').onsubmit = async (e) => {
     e.preventDefault();
     try { await api(e.submitter.value, Object.fromEntries(new FormData(e.target))); await done(); }
     catch (x) { $('.err').textContent = x.message; }
