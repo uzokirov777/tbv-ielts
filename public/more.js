@@ -812,21 +812,6 @@ const MONTHS = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avg
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const CITY_UZ = { Tashkent: 'Toshkent', Samarkand: 'Samarqand', Namangan: 'Namangan', Fergana: "Farg'ona", Urgench: 'Urganch', Andijan: 'Andijon', Bukhara: 'Buxoro', Jizzakh: 'Jizzax', Navoi: 'Navoiy', Termez: 'Termiz', Nukus: 'Nukus', Karshi: 'Qarshi' };
-// shahar belgilari (48x48): teleminora, Registon, Minorai Kalon, Kalta Minor, Fayoztepa, o'tov, eski ko'prik ...
-const CITY_ART = {
-  Tashkent: ['M24 4v14', 'M21 18h6l1.5 5h-9z', 'M22 23v20M26 23v20', 'M22 29 13 43M26 29l9 14', 'M8 43h32'],
-  Samarkand: ['M14 43V15h20v28', 'M18.5 43V29c0-4 2.500-6.500 5.500-8.500 3 2 5.500 4.500 5.500 8.500v14', 'M6 43V15h4v28M38 43V15h4v28', 'M5 15h6M37 15h6', 'M3 43h42'],
-  Bukhara: ['M19.500 43 21 15h6l1.500 28', 'M19 15h10M20 15V9h8v6', 'M20 9c1-4 7-4 8 0M24 6V3', 'M20.800 23h6.400M20.400 31h7.200', 'M19.500 35H7v8M28.500 35H41v8', 'M4 43h40'],
-  Urgench: ['M13 43l3-27h16l3 27', 'M15 16h18', 'M15.200 23h17.600M14.500 30h19M13.700 37h20.600', 'M6 43h36'],
-  Termez: ['M8 43v-6h32v6', 'M12 37v-6h24v6', 'M15 31c0-8 4-12 9-12s9 4 9 12', 'M24 19v-5M24 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6', 'M5 43h38'],
-  Nukus: ['M10 43V29h28v14', 'M8 29c4-8 10-12 16-12s12 4 16 12z', 'M19 17c1-4 9-4 10 0M14 23.500h20', 'M20.500 43V33h7v10', 'M5 43h38'],
-  Karshi: ['M4 19h40v6H4z', 'M7 43V35a5.500 5.500 0 0 1 11 0v8', 'M18.500 43V35a5.500 5.500 0 0 1 11 0v8', 'M30 43V35a5.500 5.500 0 0 1 11 0v8', 'M4 43h40'],
-  Namangan: ['M24 13a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9', 'M20 14c-3-7 11-7 8 0M28 14c7-3 7 10 0 7M28 21c3 7-11 7-8 0M20 21c-7 3-7-10 0-7', 'M24 26v17', 'M24 38c-6 0-9-3-9-7 6 0 9 3 9 7M24 41c5 0 8-2 8-6-5 0-8 2-8 6'],
-  Andijan: ['M6 34v-7l7-3 5-8h13l6 8 5 3v7h-4M10 34H6M18 34h12', 'M13 24h24M24 16v8', 'M14 30a4 4 0 1 0 0 8 4 4 0 0 0 0-8', 'M34 30a4 4 0 1 0 0 8 4 4 0 0 0 0-8'],
-  Fergana: ['M3 41 17 17l8 13 5-7 15 18z', 'M12.500 25l4.500 3 4-4', 'M35 7a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9'],
-  Jizzakh: ['M4 43 12 14l5 6 4 23z', 'M27 43l4-26 5-5 8 31z', 'M24 43v-5M24 33v-5M24 23v-4'],
-  Navoi: ['M24 14c-4-4-11-4-18-3v26c7-1 14-1 18 3 4-4 11-4 18-3V11c-7-1-14-1-18 3z', 'M24 14v26', 'M12 19c3-.3 5 0 7 1M12 26c3-.3 5 0 7 1M36 19c-3-.3-5 0-7 1M36 26c-3-.3-5 0-7 1'],
-};
 const SLOT_ART = { '': ['M12 5v14M5 12h14'], morning: ['M3 19h18', 'M7 19a5 5 0 0 1 10 0', 'M12 10V6M5.500 12.500 4 11M18.500 12.500 20 11'], afternoon: ['M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8', 'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600 19 19M19 5l-1.400 1.400M6.400 17.600 5 19'], evening: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9'] };
 SLOT_ART[''] = ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18', 'M12 7v5l3 2'];
 const art = (ps, box, s) => `<svg class="art" width="${s}" height="${s}" viewBox="0 0 ${box} ${box}" fill="none" stroke="currentColor" stroke-width="${box === 48 ? 2.4 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ps.map((d, i) => `<path pathLength="1" style="--i:${i}" d="${d}"/>`).join('')}</svg>`;
@@ -839,7 +824,7 @@ async function examPage() {
       <h2>Tashkilot</h2>
       <div class="rg-p">${Object.entries(PROVIDERS).map(([k, p]) => `<button type="button" data-p="${k}"><img src="${LOGO[k]}" alt="${p.name}"><span class="rg-ok">${ic('check', 15)}</span></button>`).join('')}</div>
       <h2>Shahar</h2>
-      <div class="rg-c">${CITIES.map((c) => `<button type="button" data-city="${c}">${art(CITY_ART[c], 48, 44)}<span>${CITY_UZ[c]}</span></button>`).join('')}</div>
+      <div class="rg-c">${CITIES.map((c) => `<button type="button" data-city="${c}">${ic('check', 16)}<span>${CITY_UZ[c]}</span></button>`).join('')}</div>
       <h2>Vaqt</h2>
       <div class="rg-s">${[['', 'Farqi yo\'q'], ...Object.entries(SLOT_NAME)].map(([k, n]) => `<button type="button" data-slot="${k}">${art(SLOT_ART[k], 24, 24)}<span>${n}</span></button>`).join('')}</div>
       <h2>Kun</h2>
