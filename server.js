@@ -57,7 +57,7 @@ try { db.exec("ALTER TABLE attempts ADD COLUMN skill TEXT DEFAULT 'writing'"); }
 try { db.exec('ALTER TABLE users ADD COLUMN tg_name TEXT'); } catch {}
 db.exec('CREATE TABLE IF NOT EXISTS testimonials(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, overall REAL, bands TEXT, quote TEXT, image TEXT, created INTEGER)');
 db.exec('CREATE TABLE IF NOT EXISTS prem_notes(user_id INTEGER, until INTEGER, kind INTEGER, PRIMARY KEY(user_id, until, kind))');
-for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0', 'focus TEXT', 'track TEXT']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
+for (const col of ['goal REAL', 'exam_date TEXT', 'last_seen INTEGER', 'daily_opt INTEGER DEFAULT 0', 'ref_by INTEGER', 'reminded INTEGER', 'ref_rewarded INTEGER DEFAULT 0', 'focus TEXT', 'track TEXT', 'google_id TEXT', 'email TEXT']) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch {} }
 db.exec(`CREATE TABLE IF NOT EXISTS fixed(user_id INTEGER, quiz_id INTEGER, idx INTEGER, created INTEGER, PRIMARY KEY(user_id, quiz_id, idx));
 CREATE TABLE IF NOT EXISTS mocks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, listening_id INTEGER, reading_id INTEGER, writing_id INTEGER, premium INTEGER DEFAULT 0, created INTEGER);
 CREATE TABLE IF NOT EXISTS mock_runs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mock_id INTEGER NOT NULL, l INTEGER, r INTEGER, w INTEGER, created INTEGER);`);
@@ -262,6 +262,26 @@ function currentUser(req) {
   const u = t ? q('SELECT u.id,u.username,u.tg_name,u.is_admin,u.premium_until,u.goal,u.exam_date,u.focus,u.track FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(t, Date.now()) : undefined;
   if (u) q('UPDATE users SET last_seen=? WHERE id=? AND (last_seen IS NULL OR last_seen<?)').run(Date.now(), u.id, Date.now() - 3600000);
   return u;
+}
+// ---------- Google (Gmail) orqali kirish: brauzer bergan ID token imzosi Google'ning ochiq kalitlari bilan tekshiriladi
+const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_id) WHERE google_id IS NOT NULL');
+db.exec('CREATE TABLE IF NOT EXISTS drafts(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, k TEXT NOT NULL, v TEXT, at INTEGER, PRIMARY KEY(user_id, k))');
+let gKeys = { at: 0, keys: [] };
+async function googleUser(credential) {
+  const bad = () => fail(401, "Google ma'lumoti tasdiqlanmadi, qayta urinib ko'ring");
+  const parts = String(credential || '').split('.'); if (parts.length !== 3) bad();
+  let head, p; try { [head, p] = parts.slice(0, 2).map((x) => JSON.parse(Buffer.from(x, 'base64url').toString())); } catch { bad(); }
+  if (head?.alg !== 'RS256' || !p) bad();
+  const load = async () => { const r = await fetch(process.env.GOOGLE_CERTS || 'https://www.googleapis.com/oauth2/v3/certs'); if (!r.ok) fail(503, "Google javob bermadi, birozdan keyin urinib ko'ring"); gKeys = { at: Date.now(), keys: (await r.json()).keys || [] }; };
+  if (Date.now() - gKeys.at > 36e5) await load();
+  let jwk = gKeys.keys.find((k) => k.kid === head.kid);
+  if (!jwk && Date.now() - gKeys.at > 6e4) { await load(); jwk = gKeys.keys.find((k) => k.kid === head.kid); }
+  if (!jwk) bad();
+  const ok = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), crypto.createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(parts[2], 'base64url'));
+  const now = Date.now() / 1000;
+  if (!ok || p.aud !== GOOGLE_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(p.iss) || !(p.exp > now - 30) || !/^\d{5,30}$/.test(p.sub || '') || !p.email || p.email_verified !== true) bad();
+  return { id: p.sub, email: String(p.email).slice(0, 120), name: String(p.name || p.email.split('@')[0]).slice(0, 60) };
 }
 function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
@@ -870,7 +890,7 @@ const movedTo = () => (IS_CF ? '' : getSetting('moved_to')); // eski server: ko'
 const botLive = () => (IS_CF ? !!getSetting('bot_live') : !movedTo());
 const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
 // ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
-const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates'];
+const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts'];
 const migSign = (ts, body) => crypto.createHmac('sha256', BOT_TOKEN).update(`migrate.${ts}.`).update(crypto.createHash('sha256').update(body).digest('hex')).digest('hex');
 const enterSign = (uid, ts) => crypto.createHmac('sha256', BOT_TOKEN).update(`enter.${uid}.${ts}`).digest('hex');
 async function migrateOut(to, user, dry) {
@@ -973,7 +993,7 @@ async function api(req, res, url) {
       return send(res, 200, { ok: !!r.ok, info: r.description });
     }
     case 'GET /api/me':
-      return send(res, 200, { bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, plans: plans(),
+      return send(res, 200, { google: GOOGLE_ID || null, bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, plans: plans(),
         counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...(q('SELECT COUNT(*) n FROM colloc').get().n ? { collocations: q('SELECT COUNT(*) n FROM colloc').get().n } : {}) },
         user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, track: user.track ?? null,
           ask: user.focus == null && user.goal == null && !user.is_admin && !q('SELECT 1 FROM attempts WHERE user_id=? LIMIT 1').get(user.id), ...streakOf(user.id), time: timeOf(user.id) } : null });
@@ -1019,6 +1039,37 @@ async function api(req, res, url) {
       if (!sameHex(String(b.hash || ''), crypto.createHmac('sha256', secret).update(check).digest('hex'))) fail(401, "Telegram ma'lumoti tasdiqlanmadi");
       if (Date.now() / 1000 - Number(b.auth_date) > 86400) fail(401, 'Qayta urinib ko\'ring');
       return startSession(res, tgUser({ id: Number(b.id), username: b.username, first_name: b.first_name, last_name: b.last_name }));
+    }
+    case 'POST /api/google': { // kirmagan bo'lsa kiradi yoki hisob ochadi; kirgan bo'lsa Gmail'ni shu hisobga ulaydi
+      rateLimit(req);
+      const b = await readJson(req);
+      if (!GOOGLE_ID) fail(503, 'Gmail orqali kirish hali yoqilmagan');
+      const g = await googleUser(str(b.credential, 5000)), own = q('SELECT id FROM users WHERE google_id=?').get(g.id);
+      if (user && b.link) {
+        if (own && own.id !== user.id) fail(409, 'Bu Gmail boshqa hisobga ulangan');
+        q('UPDATE users SET google_id=?, email=? WHERE id=?').run(g.id, g.email, user.id);
+        return send(res, 200, { ok: true });
+      }
+      if (own) { q('UPDATE users SET email=? WHERE id=?').run(g.email, own.id); return startSession(res, own.id); }
+      const r = q('INSERT INTO users(username,pass,tg_name,google_id,email,created) VALUES(?,?,?,?,?,?)').run('g_' + g.id, hash(crypto.randomBytes(24).toString('hex')), g.name, g.id, g.email, Date.now());
+      return startSession(res, Number(r.lastInsertRowid));
+    }
+    // Chala testlar: javoblar hisobda ham turadi, boshqa qurilmada davom ettirsa bo'ladi
+    case 'GET /api/drafts':
+      need();
+      return send(res, 200, q('SELECT k, v, at FROM drafts WHERE user_id=? ORDER BY at DESC LIMIT 200').all(user.id));
+    case 'POST /api/drafts': {
+      need();
+      const { items } = await readJson(req);
+      if (!Array.isArray(items) || items.length > 60) fail(400, "Noto'g'ri so'rov");
+      for (const x of items) {
+        const k = str(x?.k, 160), at = Math.min(Number(x?.at) || 0, Date.now());
+        if (!k || !at) continue;
+        const v = x.v == null ? null : JSON.stringify(x.v); if (v && v.length > 60000) continue;
+        q('INSERT INTO drafts VALUES(?,?,?,?) ON CONFLICT(user_id,k) DO UPDATE SET v=excluded.v, at=excluded.at WHERE excluded.at>=drafts.at').run(user.id, k, v, at);
+      }
+      q('DELETE FROM drafts WHERE user_id=? AND (at<? OR k NOT IN (SELECT k FROM drafts WHERE user_id=? ORDER BY at DESC LIMIT 200))').run(user.id, Date.now() - 180 * 864e5, user.id);
+      return send(res, 200, { ok: true });
     }
     case 'POST /api/logout': {
       await readJson(req);
@@ -1124,9 +1175,9 @@ async function api(req, res, url) {
     }
     case 'GET /api/profile': {
       need();
-      const row = q('SELECT username, tg_name, created, premium_until, goal, exam_date, focus FROM users WHERE id=?').get(user.id);
+      const row = q('SELECT username, tg_name, created, premium_until, goal, exam_date, focus, email, google_id FROM users WHERE id=?').get(user.id);
       const cnt = (t) => { try { return q(`SELECT COUNT(*) n FROM ${t} WHERE user_id=?`).get(user.id).n; } catch { return 0; } };
-      return send(res, 200, { name: row.tg_name || row.username, tg: /^tg_/.test(row.username), created: row.created, until: row.premium_until, admin: !!user.is_admin, goal: row.goal ?? null, exam: row.exam_date ?? null, focus: row.focus ?? null,
+      return send(res, 200, { name: row.tg_name || row.username, tg: /^tg_/.test(row.username), email: row.google_id ? row.email : null, viaGoogle: /^g_/.test(row.username), created: row.created, until: row.premium_until, admin: !!user.is_admin, goal: row.goal ?? null, exam: row.exam_date ?? null, focus: row.focus ?? null,
         payments: q('SELECT id,status,created,plan_days,amount FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(user.id),
         writings: cnt('attempts'), mocks: cnt('mock_runs'), ...streakOf(user.id), time: timeOf(user.id) });
     }

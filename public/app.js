@@ -14,10 +14,31 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const $ = (s, el = app) => el.querySelector(s);
 const $$ = (s, el = app) => [...el.querySelectorAll(s)];
 const words = (s) => (s.trim().match(/[A-Za-z0-9’'\-.,%]*[A-Za-z0-9][A-Za-z0-9’'\-.,%]*/g) || []).length;
+// Chala testlar serverga ham yoziladi (har 6 soniyada to'planib), boshqa qurilmada kirsa ham joyida turadi
+const drafts = {
+  dirty: new Map(), who: null,
+  mine: (k) => me && k.includes(`:${me.username}:`),
+  mark(k, v) { if (!this.mine(k)) return; const at = Date.now(); this.dirty.set(k, { k, v, at }); try { const s = JSON.parse(localStorage.getItem('draft-at') || '{}'); s[k] = at; localStorage.setItem('draft-at', JSON.stringify(s)); } catch {} },
+  flush(keep) {
+    if (!me || !this.dirty.size) return; const items = [...this.dirty.values()].slice(0, 60); items.forEach((x) => this.dirty.delete(x.k));
+    fetch('/api/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }), keepalive: !!keep })
+      .then((r) => { if (!r.ok && r.status >= 500) throw 0; }).catch(() => items.forEach((x) => { if (!this.dirty.has(x.k)) this.dirty.set(x.k, x); }));
+  },
+  async pull() { // serverdagi yangiroq bo'lsa, qurilmadagini almashtiradi
+    if (!me || this.who === me.username) return; this.who = me.username;
+    try {
+      const list = await api('drafts'), s = JSON.parse(localStorage.getItem('draft-at') || '{}');
+      list.forEach(({ k, v, at }) => { if (at <= (s[k] || 0) || !this.mine(k)) return; v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); s[k] = at; });
+      localStorage.setItem('draft-at', JSON.stringify(s));
+    } catch {}
+  },
+};
+setInterval(() => drafts.flush(), 6000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) drafts.flush(true); }); addEventListener('pagehide', () => drafts.flush(true));
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
-  del(k) { try { localStorage.removeItem(k); } catch {} },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} drafts.mark(k, v); },
+  del(k) { try { localStorage.removeItem(k); } catch {} drafts.mark(k, null); },
 };
 
 // Chiroyli tasdiqlash oynasi (brauzer confirm() o'rniga)
@@ -72,7 +93,7 @@ async function api(url, body) {
 
 async function refreshMe() {
   const r = await api('me');
-  me = r.user; window.BOT = r.bot; window.AI = r.ai; window.COUNTS = r.counts || {}; if (r.plans?.length) window.PLANS = r.plans;
+  me = r.user; window.BOT = r.bot; window.GOOGLE = r.google; await drafts.pull(); window.AI = r.ai; window.COUNTS = r.counts || {}; if (r.plans?.length) window.PLANS = r.plans;
   document.body.classList.toggle('guest', !me); syncTrack();
   const pl = document.getElementById('premLink'); if (pl) pl.lastChild.textContent = ' Premium';
   // bo'sh material bo'limlari menyuda "Tez orada" bo'lib turadi (admin uchun emas)
@@ -83,7 +104,7 @@ async function refreshMe() {
     ? `<a class="who" href="#/profile" title="Profilim" style="text-decoration:none;color:inherit"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">${me.streak} kun</span>` : ''}</a>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
     : `<a class="btn primary" href="#/signin">Kirish</a>`;
   const out = box.querySelector('button.link');
-  if (out) out.onclick = async () => { await api('logout', {}); await refreshMe(); location.hash = '#/'; route(); };
+  if (out) out.onclick = async () => { drafts.flush(true); drafts.who = null; await api('logout', {}); await refreshMe(); location.hash = '#/'; route(); };
 }
 
 // ---------- Practice ----------
@@ -123,6 +144,17 @@ async function practice() {
 }
 
 // ---------- Kirish ----------
+// Google tugmasi: skript faqat kerak bo'lganda yuklanadi. Telegram ichida Google kirishga ruxsat bermaydi, u yerda ko'rsatilmaydi
+function googleButton(box, link, done) {
+  if (!box || !window.GOOGLE || window.Telegram?.WebApp?.initData) { box?.remove(); return; }
+  const draw = () => {
+    if (!box.isConnected) return;
+    google.accounts.id.initialize({ client_id: window.GOOGLE, callback: async (r) => { try { await api('google', { credential: r.credential, link }); await done(); } catch (x) { const e = $('.err'); if (e) e.textContent = x.message; } } });
+    google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'rectangular', text: link ? 'continue_with' : 'signin_with', width: Math.min(360, box.clientWidth || 300), locale: 'uz' });
+  };
+  if (window.google?.accounts) return draw();
+  const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = draw; s.onerror = () => { box.innerHTML = '<span class="mute small">Google yuklanmadi. Boshqa usul bilan kiring.</span>'; }; document.head.append(s);
+}
 function signin() {
   const bot = window.BOT;
   app.innerHTML = `<div class="auth">
@@ -133,7 +165,8 @@ function signin() {
       ${bot ? `<div class="qrlogin"><div id="qr" class="qr"></div>
           <div class="qrtext"><b>Telegram orqali kirish</b><span class="mute">QR kodni telefon kamerasiga tuting, botda <b>"Ha, saytga kiraman"</b> ni bosing.</span>
           <a class="btn primary" id="tglink" target="_blank" rel="noopener">Telegram'da ochish</a><span class="mute small" id="qrstate">Botda tasdiqlashingizni kutyapmiz</span></div></div>` : ''}
-      <details ${bot ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
+      ${window.GOOGLE ? '<div class="gbox"><div id="gbtn"></div></div>' : ''}
+      <details ${bot || window.GOOGLE ? '' : 'open'}><summary>${bot ? 'Login va parol bilan kirish' : 'Login va parol bilan kirish'}</summary>
         <form><input name="username" placeholder="Login" autocomplete="username" required>
           <input name="password" type="password" placeholder="Parol (kamida 8 belgi)" autocomplete="current-password" required>
           <button class="primary wide" value="login">Kirish</button><button class="wide" value="register">Yangi hisob ochish</button></form>
@@ -165,6 +198,7 @@ function signin() {
     };
     start();
   }
+  googleButton($('#gbtn'), false, done);
   $('form').onsubmit = async (e) => {
     e.preventDefault();
     try { await api(e.submitter.value, Object.fromEntries(new FormData(e.target))); await done(); }

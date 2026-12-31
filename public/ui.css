@@ -667,3 +667,4 @@ body.in-start .trk,body.in-exam .trk{display:none!important}
 .land-try{text-align:center;font-size:26px;margin:64px 0 0}.land-try+.land-stage{margin-top:22px}
 @media(max-width:820px){.land-hero .pick a{padding:20px 16px}.land-try{font-size:22px;margin-top:44px}}
 .pt-line{display:none!important}.tk-hero{padding-bottom:44px}
+.gbox{margin:16px 0;min-height:44px}#glink{margin:0 0 16px;min-height:44px}

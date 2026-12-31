@@ -9,7 +9,7 @@ async function profilePage() {
   const dt = (t) => new Date(t).toLocaleDateString('uz-UZ');
   const hm = (s) => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} soat ${m % 60} daq` : `${m} daq`; };
   const pend = d.payments.some((p) => p.status === 'pending');
-  const info = [['Kirish usuli', d.tg ? 'Telegram' : 'Login va parol'], ["Ro'yxatdan o'tgan", d.created ? dt(d.created) : ''], ['Maqsad band', d.goal ? Number(d.goal).toFixed(1) : ''], ['Imtihon sanasi', d.exam ? esc(String(d.exam)) : ''], ["Qiyin bo'lim", { listening: 'Listening', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' }[d.focus] || '']].filter((x) => x[1]);
+  const info = [['Kirish usuli', [d.tg && 'Telegram', d.email && 'Gmail', !d.tg && !d.viaGoogle && 'Login va parol'].filter(Boolean).join(', ')], ['Gmail', d.email ? esc(d.email) : ''], ["Ro'yxatdan o'tgan", d.created ? dt(d.created) : ''], ['Maqsad band', d.goal ? Number(d.goal).toFixed(1) : ''], ['Imtihon sanasi', d.exam ? esc(String(d.exam)) : ''], ["Qiyin bo'lim", { listening: 'Listening', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' }[d.focus] || '']].filter((x) => x[1]);
   const stat = [['Bugun', hm(d.time?.today)], ['Shu hafta', hm(d.time?.week)], ['Jami', hm(d.time?.total)], ['Streak', `${d.streak || 0} kun`], ['Eng uzun streak', `${d.best || 0} kun`], ['Writing', `${d.writings || 0} marta`], ['Mock exam', `${d.mocks || 0} marta`]];
   const dl = (rows) => `<dl class="dl">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   app.innerHTML = `
@@ -23,6 +23,7 @@ async function profilePage() {
   <section class="psec"><h2>Mashq</h2><div class="nums">${dl(stat)}<p><a href="#/progress">Hamma natijalarim</a></p></div></section>
   <section class="psec"><h2>To'lovlar tarixi</h2><div>
     ${d.payments.length ? `<table class="ptab"><thead><tr><th>Sana</th><th>Tarif</th><th>Summa</th><th>Holat</th></tr></thead><tbody>${d.payments.map((p) => `<tr><td>${dt(p.created)}</td><td>${planName(p.plan_days ?? 0)}</td><td>${p.amount ? som(p.amount) + " so'm" : ''}</td><td>${st[p.status] || ''}</td></tr>`).join('')}</tbody></table>` : `<p class="mute">Hali to'lov qilmagansiz.</p>`}</div></section>
-  <section class="psec"><h2>Ma'lumotlar</h2><div>${dl(info)}<p class="pbtns"><a class="btn" href="#/start">Maqsad va rejani yangilash</a> <button type="button" class="btn" id="pout">Hisobdan chiqish</button></p></div></section>`;
+  <section class="psec"><h2>Ma'lumotlar</h2><div>${dl(info)}${window.GOOGLE && !d.email ? '<p class="mute">Gmail ulasangiz, Telegram ochilmay qolganda ham shu hisobga kirasiz.</p><div id="glink"></div>' : ''}<div class="err"></div><p class="pbtns"><a class="btn" href="#/start">Maqsad va rejani yangilash</a> <button type="button" class="btn" id="pout">Hisobdan chiqish</button></p></div></section>`;
+  googleButton($('#glink'), true, profilePage);
   $('#pout').onclick = () => document.querySelector('#account button.link').click();
 }
