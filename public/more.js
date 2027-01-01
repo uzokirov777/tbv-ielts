@@ -495,7 +495,7 @@ async function landing(idp) {
   const results = tms.filter((t) => t.kind === 'result'), reviews = tms.filter((t) => t.kind === 'review');
   const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
   const types = [['True / False / Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
-  const win = [['clock', 'Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['writing', 'Matnni belgilash', "kerakli joyni bo'yab, izoh yozib qo'yasiz"], ['practice', 'Savollar qatori', "qaysi savol qolgani ko'rinib turadi"], ['flag', 'Bayroqcha', "qiyin savolni belgilab, keyin qaytasiz"], ['contrast', 'Shrift va kontrast', "ko'zingizga moslab olasiz"]];
+  const win = [['clock', 'Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['writing', 'Matnni belgilash', "kerakli joyni bo'yab, izoh yozib qo'yasiz"], ['practice', 'Savollar qatori', "qaysi savol qolgani ko'rinib turadi"], ['words', "So'z saqlash", "notanish so'zni belgilab, lug'atingizga qo'shasiz"], ['contrast', 'Shrift va kontrast', "ko'zingizga moslab olasiz"]];
   const start = me ? '#/practice/reading' : '#/signin';
   app.innerHTML = `
   ${heroBlock(st, start, tms)}
