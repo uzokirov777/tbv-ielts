@@ -22,3 +22,4 @@ const ARTS = (() => {
   };
 })();
 const arIc = (k) => `<span class="ar" style="--t:${ARTS[k][0]}"><svg viewBox="0 0 64 64" aria-hidden="true">${ARTS[k][1]}</svg></span>`;
+const arBig = (k) => `<svg viewBox="0 0 64 64" aria-hidden="true">${ARTS[k][1]}</svg>`;

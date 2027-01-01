@@ -291,28 +291,16 @@ const idpBanner = () => `<section class="bn-wrap"><h2 class="sec">Imtihonga ro'y
 const BONUS_IN = [['book1', 'Collocations in Use I', "12 mavzu, 500+ ibora"], ['book2', 'Collocations in Use II', '12 mavzu, 240+ ibora'], ['paper', 'Article Challenge', '42 kun, har kuni bitta maqola'], ['mic', 'Shadowing marafoni', '30 kun talaffuz va intonatsiya'], ['ears', 'Stop-Repeat-Write', '27 kun: tinglang, takrorlang, yozing']];
 const bonusTop = () => `<section class="bn bn-top"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><p class="bn-k">IDP yoki British Council'da biz yoki bizning havolamiz orqali ro'yxatdan o'tsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
     <ol class="bn-s"><li>Pastda kunni tanlab, rasmiy saytda ro'yxatdan o'ting</li><li>Kelgan tasdiq xatini shu sahifaga yuklang</li><li>Tekshirib, Premium'ni ochib beramiz</li></ol><a class="bn-more" href="#hp">Yana 8 ta bepul xizmat</a></div>${bonusStage()}</section>`;
-// IDP orqali yozilganlarga bepul xizmatlar: uch bosqich (telefonda bittadan, kompyuterda yonma-yon)
+// IDP orqali yozilganlarga bepul xizmatlar: uch bosqich, har birida bitta katta va ikkita kichik karta
 const HELP = [
-  ["Ro'yxatdan o'tishda", [['reg', "Bepul ro'yxatdan o'tkazib qo'yamiz", "Xizmatimiz uchun pul olmaymiz"], ['seat', "Qo'shimcha joylar", "Joylar tugagan bo'lsa ham topishga harakat qilamiz"], ['move', 'Sanani bepul ko\'chirish', "<s>700 000 so'm</s> Imtihonga 10 kun qolgan bo'lsa ham"]]],
-  ['Tayyorgarlikda', [['tests', '400+ CDI test va kitoblar', 'Xuddi imtihondagi formatda'], ['mock', 'IDP markazida bepul mock', "Imtihon bo'ladigan markazning o'zida, kompyuterda"], ['crown', '3 oylik Premium', "Saytdagi hamma materiallar ochiladi"]]],
-  ['Imtihondan keyin', [['money', '7+ uchun kompensatsiya', "Imtihon pulini qaytarib olishda bepul yordam beramiz"], ['retake', 'One Skill Retake va EOR', 'Qayta topshirish yoki apellyatsiyada bepul yordam beramiz'], ['cert', 'Sertifikatning ikkinchi nusxasi', "Yo'qotib qo'ysangiz, bir marta bepul olib beramiz"]]],
+  ["Ro'yxatdan o'tishda", ['move', "Sanani bepul ko'chirasiz", "Imtihonga 10 kun qolgan bo'lsa ham", "700 000 so'm"], ['reg', "Ro'yxatdan o'tkazib qo'yamiz", 'Xizmatimiz bepul'], ['seat', "Qo'shimcha joylar", "Joy tugagan bo'lsa ham qidiramiz"]],
+  ['Tayyorgarlikda', ['mock', 'IDP markazida bepul mock', "Imtihon bo'ladigan joyning o'zida, kompyuterda"], ['tests', '400+ CDI test va kitoblar', 'Xuddi imtihondagidek'], ['crown', '3 oylik Premium', 'Top Exams saytida']],
+  ['Imtihondan keyin', ['money', '7+ oldingizmi? Pulingizni qaytaring', 'Kompensatsiya olishda bepul yordam beramiz'], ['retake', 'One Skill Retake va EOR', 'Qayta topshirish va apellyatsiyada yordam'], ['cert', 'Sertifikat nusxasi', "Yo'qolsa, bir marta bepul olib beramiz"]],
 ];
-const helpBlock = () => `<section class="hp"><h2>Imtihondan keyin ham yordam beramiz</h2><p>Bularning hammasi IDP'da biz orqali ro'yxatdan o'tganlarga bepul. 3 oylik Premium British Council'ni tanlaganlarga ham beriladi.</p>
-  <div class="hp-t" role="group" aria-label="Bosqichni tanlang">${HELP.map(([n], i) => `<button type="button" data-hp="${i}" aria-pressed="${!i}"${i ? '' : ' class="on"'}>${n}</button>`).join('')}</div>
-  <div class="hp-w" aria-hidden="true"><i class="hp-l"></i>${[['idp'], ['target'], ['trophy']].map(([k], i) => `<span style="--i:${i}">${ic(k, 22)}</span>`).join('')}<b class="hp-m">${ic('send', 18)}</b></div>
-  <div class="hp-g" data-on="0">${HELP.map(([n, l]) => `<div><h3>${n}</h3><ul>${l.map(([k, t, d], j) => `<li style="--j:${j}">${arIc(k)}<span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul></div>`).join('')}</div>
-  <p class="hp-a"><a class="btn" href="${CONTACT}" target="_blank" rel="noopener">Ro'yxatdan o'tishda yordam olish</a><span class="mute">Telegram: @murojaat_u</span></p></section>`;
-function helpLive() {
-  const box = $('.hp'), B = $$('[data-hp]'); if (!box) return; let k = 0, t = 0;
-  const pick = (i) => { k = i; B.forEach((x, n) => { x.classList.toggle('on', n === i); x.setAttribute('aria-pressed', n === i); }); $('.hp-g').dataset.on = i; };
-  const stop = () => { clearInterval(t); t = 0; box.classList.remove('auto'); };
-  B.forEach((b) => (b.onclick = () => { stop(); pick(+b.dataset.hp); }));
-  box.addEventListener('pointerdown', stop, { passive: true });
-  onSee(box);
-  if (innerWidth > 820 || matchMedia('(prefers-reduced-motion:reduce)').matches || !('IntersectionObserver' in window)) return;
-  // telefonda bosqichlar o'zi almashib turadi, barmoq tekkanda to'xtaydi
-  const o = new IntersectionObserver((e) => { if (!e.some((x) => x.isIntersecting)) return; o.disconnect(); box.classList.add('auto'); t = setInterval(() => { if (!box.isConnected) return clearInterval(t); if (k === 2) return stop(); pick(k + 1); }, 4200); }, { threshold: .5 }); o.observe($('.hp-g'));
-}
+const helpBlock = () => `<section class="hj"><h2>Ro'yxatdan sertifikatgacha yoningizdamiz</h2><p>IDP'da biz orqali ro'yxatdan o'tganlarga hammasi bepul. British Council'ni tanlaganlarga 3 oylik Premium beriladi.</p>
+  <div class="hj-g">${HELP.map(([n, [k, t, d, s], ...l], i) => `<div class="hj-c c${i}"><h3>${n}</h3><div class="hj-b"><div><b>${t}</b>${s ? `<span class="hj-s"><s>${s}</s><strong>0 so'm</strong></span>` : ''}<small>${d}</small></div>${arBig(k)}</div>${l.map(([q, a, b]) => `<div class="hj-k" style="--t:${ARTS[q][0]}">${arBig(q)}<b>${a}</b><small>${b}</small></div>`).join('')}</div>`).join('')}</div>
+  <div class="hj-a"><div><b>Qaysi kunni tanlashni bilmayapsizmi?</b><span>Yozing, joy bor sanalarni topib beramiz.</span></div><a class="btn" href="${CONTACT}" target="_blank" rel="noopener">${ic('send', 20)} @murojaat_u</a></div></section>`;
+const helpLive = () => { const box = $('.hj'); if (box) onSee(box); };
 // Tasdiqni yuklash oynasi
 async function bonusClaim() {
   const box = $('#claim'); if (!box) return;
@@ -1061,7 +1049,7 @@ async function examPage() {
       <div class="panel rg-k"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><p class="mute" id="none"></p></div>
       <p class="mute small">${updated ? 'Sanalar yangilangan: ' + new Date(updated).toLocaleDateString('ru-RU') + '. ' : ''}Joy bor-yo'qligi ro'yxatdan o'tayotganda ko'rinadi.</p>
     </div><section class="tk" id="day" aria-live="polite"></section></div><section class="bn-claim" id="claim"></section>${helpBlock()}`;
-  bonusClaim(); helpLive(); giftLive(); $('.bn-more').onclick = (e) => { e.preventDefault(); $('.hp').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  bonusClaim(); helpLive(); giftLive(); $('.bn-more').onclick = (e) => { e.preventDefault(); $('.hj').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const set = (box, h) => { if (box && box.innerHTML !== h) { box.innerHTML = h; box.classList.remove('new'); void box.offsetWidth; box.classList.add('new'); } };
   $('#day').innerHTML = `<div class="tk-t"><img id="tkl" alt=""><small>Tanlaganingiz</small></div><div class="tk-b"><div><small>Shahar</small><b id="tkc"></b></div><div><small>Kun</small><b id="tkd"></b></div><div><small>Vaqt</small><b id="tks"></b></div><p class="tk-g">+ 3 oylik Premium sovg'a</p><span class="tk-st" aria-hidden="true"><b>3 oy</b>Premium</span><a class="btn primary" id="tkgo" target="_blank" rel="noopener"></a></div>`;
   $('#tkgo').addEventListener('click', () => setTimeout(() => $('#claim')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400)); // qaytganida tasdiq yuklash joyi ko'rinib turadi
