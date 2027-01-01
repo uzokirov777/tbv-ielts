@@ -113,6 +113,9 @@ const pHero = (icon, title, desc, count) => `<header class="phead">${ICONS[icon]
 const testRow = ({ icon, cls, title, sub, cols, res, premium, lock, href, act, mark }) => `<div class="trw tcard ${cls}">${mark != null ? `<span class="ib tb">${mark}</span>` : ib(icon)}<div class="tr-n"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>
   ${cols.map((c) => `<span class="tr-c">${c}</span>`).join('')}<span class="tr-r">${res}</span><span class="tr-p ${premium ? 'is-p' : ''}">${premium ? `${lock ? ic('lock', 13) : ''}Premium` : 'Bepul'}</span>
   <a class="btn go" href="${href}">${act}</a></div>`;
+// Premium devori: yopiq testlarning bir nechtasi xira ko'rinadi, ustida qulf va tugma
+const lowPrice = () => { const p = (window.PLANS || []).filter((x) => x.d).map((x) => Math.round(x.p / (x.d === 365 ? 12 : x.d / 30) / 100) * 100); return p.length ? Math.min(...p) : 0; };
+const premWall = (n, what, inner, cls = '') => `<section class="pw ${cls}"><div class="pw-b" aria-hidden="true" inert>${inner}</div><div class="pw-c"><span class="pw-i">${ic('lock', 26)}</span><h2>Yana ${n} ta ${what}</h2><p>Premium bilan hammasi ochiladi${lowPrice() ? `, oyiga ${som(lowPrice())} so'mdan` : ''}.</p><a class="btn" href="#/practice/premium">Premium'ni ochish</a></div></section>`;
 const FULL = { listening: 4, reading: 3, speaking: 3 };
 const MINS = { listening: 30, reading: 60, speaking: 14 };
 const partNo = (t) => +((t.parts.join(' ').match(/(?:part|passage|section)\s*(\d)/i) || [])[1] || 0);
@@ -161,10 +164,11 @@ async function skillTests(skill) {
   const kinds = [['all', 'Hammasi'], ...(list.some((t) => t.full) ? [['full', 'Full test']] : []), ...parts.map((n) => ['p' + n, (skill === 'reading' ? 'Passage ' : 'Part ') + n])];
   if (!kinds.some((k) => k[0] === tf.kind)) tf.kind = 'all';
   const [, , name] = SKILLS.find((x) => x[0] === skill);
+  const openN = Math.max(1, list.filter((t) => !t.locked).length), mineN = list.filter((t) => !t.locked && best.has(t.title)).length;
   app.innerHTML = `${practiceTabs(skill)}
     ${pHero(skill, name, DESC[skill], list.length ? `${list.length} ta ${skill === 'reading' ? 'passage' : 'test'}` : '')}
     ${all.some((t) => t.skill === 'reading' && t.parts.length >= FULL.reading) && skill === 'reading' ? '<p class="mute fulln">Har bir passage alohida, 20 daqiqadan. 3 ta passage\'li to\'liq testlar <a href="#/mock">Mock exam</a> bo\'limida.</p>' : ''}
-    ${list.length > 3 ? `<div class="pgx"><div class="pgx-t">${me ? `<b>${list.filter((t) => best.has(t.title)).length}<small>/${list.length}</small></b><span>${skill === 'reading' ? 'passage' : 'test'} ishladingiz</span><div class="pgx-b"><i style="width:${Math.max(1, (list.filter((t) => best.has(t.title)).length / list.length) * 100)}%"></i></div>` : `<b>${list.length}</b><span>ta ${skill === 'reading' ? 'passage' : 'test'} sizni kutyapti</span>`}</div><button type="button" class="btn" id="rnd">${ic('shuffle', 18)}Tasodifiy test</button></div>` : ''}
+    ${list.length > 3 ? `<div class="pgx"><div class="pgx-t">${me ? `<b>${mineN}<small>/${openN}</small></b><span>${openN < list.length ? 'bepul ' : ''}${skill === 'reading' ? 'passage' : 'test'} ishladingiz</span><div class="pgx-b"><i style="width:${Math.max(1, (mineN / openN) * 100)}%"></i></div>` : `<b>${openN}</b><span>ta bepul ${skill === 'reading' ? 'passage' : 'test'} sizni kutyapti</span>`}</div><button type="button" class="btn" id="rnd">${ic('shuffle', 18)}Tasodifiy test</button></div>` : ''}
     <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tf.find)}"></label>
       ${list.length ? `<div class="seg">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
@@ -179,9 +183,10 @@ async function skillTests(skill) {
       && (tf.status === 'all' || (tf.status === 'done') === best.has(t.title)));
     rows = tf.sort === 'new' ? [...rows].sort((a, b) => b.i - a.i) : tf.sort === 'free' ? [...rows].sort((a, b) => a.premium - b.premium || a.i - b.i)
       : [...rows].sort((a, b) => (!!a.locked - !!b.locked) || (best.has(a.title) - best.has(b.title)) || a.i - b.i);
-    $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, done = best.has(t.title);
+    const one = (t) => { const lock = !me || t.locked, done = best.has(t.title);
       return testRow({ icon: skill, cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? esc(t.parts.map((x) => x.replace(/^(Passage|Part) \d:?\s*/, '')).filter(Boolean).join(', ')) || 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : skill === 'reading' ? '20 daqiqa' : ''],
-        mark: done ? best.get(t.title) : null, res: done ? 'Ishlangan' : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }).join('')
+        mark: done ? best.get(t.title) : null, res: done ? 'Ishlangan' : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }, free = rows.filter((t) => !t.locked), shut = rows.filter((t) => t.locked);
+    $('#grid').innerHTML = free.map(one).join('') + (shut.length ? premWall(shut.length, skill === 'reading' ? 'passage' : 'test', shut.slice(0, 5).map(one).join('')) : '')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty(skill, 'Tez orada', `${name} testlari tayyorlanyapti. Chiqqanda kanalda yozamiz.`, go(skill === 'reading' ? 'typing' : 'soon')));
   };
   if ($('#rnd')) $('#rnd').onclick = () => { // avval ishlanmaganlaridan
@@ -992,7 +997,9 @@ B) variant
 
 async function adminQuizzes() {
   const list = await api('quizzes');
-  app.innerHTML = `${adminTabs('quizzes')}<div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
+  const fr = (await api('pay-info')).free, cnt = (f) => list.filter(f).length;
+  app.innerHTML = `${adminTabs('quizzes')}<form class="panel" id="freeForm"><h3 style="margin-top:0">Bepul testlar soni</h3><p class="mute">Boshidagi shuncha test bepul, qolgani qulflanib, Premium bilan ochiladi. Hozir bepul: ${cnt((t) => t.skill === 'reading' && t.parts.length < 3 && !t.premium)} passage, ${cnt((t) => t.skill === 'listening' && !t.premium)} Listening.</p>
+      <div class="planset">${[['reading', 'Reading passage'], ['listening', 'Listening test'], ['mock', 'Mock exam']].map(([k, n]) => `<label><span>${n}</span><input name="${k}" type="number" min="0" max="1000" required value="${fr[k]}"></label>`).join('')}</div><button class="primary wide">Saqlash</button><div class="err"></div></form><div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
     <form class="panel" id="quizForm"><label>Tur</label><select name="skill"><option value="reading">Reading</option><option value="listening">Listening</option><option value="speaking">Speaking</option><option value="tkt">TKT exam</option></select>
       <label>Nomi</label><input name="title" required>
       <label>Listening audio (MP3/M4A/OGG, bir nechta bo'lishi mumkin)</label><input type="file" name="audio" multiple accept=".mp3,.m4a,.ogg">
@@ -1003,6 +1010,7 @@ async function adminQuizzes() {
     <div id="mockAdmin"></div>
     <h2>Akademik so'z to'plami</h2><form class="panel" id="setForm"><input name="title" placeholder="To'plam nomi" required><label>Har qatorda: word - tarjima</label><textarea name="source" rows="6" required></textarea><button class="primary wide">Qo'shish</button></form>`;
   htmlUploader($('#hup'));
+  $('#freeForm').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/settings', { free: Object.fromEntries(new FormData(e.target)) }); adminQuizzes(); } catch (x) { $('#freeForm .err').textContent = x.message; } };
   $('#quizForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target, data = Object.fromEntries(new FormData(f)), button = e.submitter;
@@ -1151,7 +1159,7 @@ async function quickSearch() {
     const pages = QS_PAGES.filter((p) => hit(p[1])).map(([i, t, h]) => ({ i, t, h, s: '' })), tests = q.length && qsData ? qsData.filter((x) => hit(x.t + ' ' + x.s)) : [];
     const rank = (r) => { const w = nrm(r.t).split(/[^\p{L}\p{N}']+/u); return q.filter((x) => !w.includes(x)).length; }; // to'liq mos so'z oldin
     rows = q.length ? [...pages, ...tests].map((r, n) => [rank(r), n, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((r) => r[2]).slice(0, 30) : pages.slice(0, 9); at = 0;
-    box.innerHTML = rows.map((r, k) => `<a href="${r.h}" role="option" data-at="${k}"${k ? '' : ' class="on"'}>${ib(r.i)}<span><b>${esc(r.t)}</b>${r.s ? `<small>${r.s}</small>` : ''}</span>${ic('arrow', 16)}</a>`).join('') || `<p class="mute">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>`;
+    box.innerHTML = rows.map((r, k) => `<a href="${r.h}" role="option" data-at="${k}"${k ? '' : ' class="on"'}>${ib(r.i)}<span><b>${esc(r.t)}</b>${r.s ? `<small>${r.s}</small>` : ''}</span>${r.lk ? `<em class="qs-p">${ic('lock', 13)}Premium</em>` : ''}${ic('arrow', 16)}</a>`).join('') || `<p class="mute">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>`;
   };
   const move = (k) => { if (!rows.length) return; at = (at + k + rows.length) % rows.length; box.querySelectorAll('a').forEach((x, n) => x.classList.toggle('on', n === at)); box.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); };
   function keys(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowDown') { e.preventDefault(); move(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); } else if (e.key === 'Enter' && rows[at]) { e.preventDefault(); const h = rows[at].h; close(); location.hash = h; } }
@@ -1160,7 +1168,7 @@ async function quickSearch() {
   inp.oninput = draw; draw(); inp.focus();
   if (!qsData) { // testlar va mocklar bir marta yuklanadi
     const [t, mk] = await Promise.all([api('quizzes').catch(() => []), api('mocks').catch(() => ({ sets: [] }))]);
-    qsData = [...t.filter((x) => x.skill !== 'reading' || x.parts.length < FULL.reading).map((x) => ({ i: x.skill, t: x.title, s: `${SKILL_UZ[x.skill] || 'TKT'}, ${x.count} savol`, h: !me ? '#/signin' : x.locked ? '#/practice/premium' : '#/quiz/' + x.id })), ...mk.sets.map((x) => ({ i: 'target', t: x.title, s: 'Listening + Reading', h: '#/mock' }))];
+    qsData = [...t.filter((x) => x.skill !== 'reading' || x.parts.length < FULL.reading).map((x) => ({ i: x.skill, t: x.title, s: `${SKILL_UZ[x.skill] || 'TKT'}, ${x.count} savol`, h: x.locked ? '#/practice/premium' : !me ? '#/signin' : '#/quiz/' + x.id, lk: x.locked })), ...mk.sets.map((x) => ({ i: 'target', t: x.title, s: 'Listening + Reading', h: '#/mock' }))];
     if (d.isConnected && inp.value.trim()) draw();
   }
 }

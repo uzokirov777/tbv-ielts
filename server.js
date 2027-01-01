@@ -713,6 +713,20 @@ function hideDupes() {
   }
   q("UPDATE settings SET value=? WHERE key='auto_mocks'").run(JSON.stringify(keep));
 }
+// Bepul va Premium: boshidagi N tasi bepul, qolgani Premium. Soni admin bo'limida o'zgaradi. Bepul mockning ichidagi Listening va Reading ham bepul bo'ladi
+const FREE_DEF = { reading: 20, listening: 5, mock: 3 };
+const freeN = () => { try { return { ...FREE_DEF, ...JSON.parse(getSetting('free_n') || '{}') }; } catch { return FREE_DEF; } };
+function applyFree() {
+  const F = freeN(), num = (a, b) => String(a.title).localeCompare(String(b.title), undefined, { numeric: true }), open = new Set();
+  const Q = q("SELECT id, skill, title, premium, json_array_length(data,'$.parts') np FROM quizzes WHERE hidden=0 AND skill IN ('reading','listening') ORDER BY id").all();
+  q('SELECT * FROM mocks').all().sort(num).forEach((m, i) => { const on = i < F.mock; if (on) [m.listening_id, m.reading_id].forEach((x) => x && open.add(x)); if (!!m.premium === on) q('UPDATE mocks SET premium=? WHERE id=?').run(on ? 0 : 1, m.id); });
+  Q.filter((t) => t.skill === 'reading' && t.np < 3).slice(0, F.reading).forEach((t) => open.add(t.id));
+  let n = Q.filter((t) => t.skill === 'listening' && open.has(t.id)).length; for (const t of Q.filter((t) => t.skill === 'listening' && !open.has(t.id)).sort(num)) { if (n >= F.listening) break; open.add(t.id); n++; }
+  for (const t of Q) if (!!t.premium === open.has(t.id)) q('UPDATE quizzes SET premium=? WHERE id=?').run(open.has(t.id) ? 0 : 1, t.id);
+}
+// Yopiq test: Premium kerak. O'quvchi avval ishlagan yoki boshlagan mockining ichidagi test ochiq qoladi
+const doneIds = (uid) => new Set(q("SELECT DISTINCT test_id id FROM attempts WHERE user_id=? AND skill IN ('reading','listening','tkt','speaking')").all(uid).map((x) => x.id));
+const quizShut = (t, user) => !!t.premium && !isPremium(user) && !(user && (q("SELECT 1 FROM attempts WHERE user_id=? AND test_id=? AND skill=? LIMIT 1").get(user.id, t.id, t.skill) || q('SELECT 1 FROM mock_runs r JOIN mocks m ON m.id=r.mock_id WHERE r.user_id=? AND (m.listening_id=? OR m.reading_id=?) LIMIT 1').get(user.id, t.id, t.id)));
 // "Full Test" raqamlari uzilishsiz ketadi (natijalardagi nom ham birga yangilanadi)
 function renumber() {
   for (const skill of ['listening', 'reading']) q("SELECT id, title FROM quizzes WHERE hidden=0 AND skill=? AND title GLOB 'Full Test [0-9]*' ORDER BY id").all(skill).forEach((t, i) => {
@@ -737,7 +751,7 @@ function repair() {
   }
   q("UPDATE tests SET hidden=1 WHERE title LIKE 'Namuna test (o_chirib tashlang)'").run();
 }
-try { repair(); splitReading(); hideDupes(); autoMocks(); renumber(); } catch (e) { console.error('Passage:', e.message); }
+try { repair(); splitReading(); hideDupes(); autoMocks(); renumber(); applyFree(); } catch (e) { console.error('Passage:', e.message); }
 const importTokens = kvStore('import', 15 * 60000);
 function addStudy(uid, sec) {
   const now = Date.now(), prev = lastPing.get(uid) || 0;
@@ -971,7 +985,7 @@ function adviceOf(user) {
 const stageMin = (sk, parts) => (sk === 'writing' ? 60 : sk === 'listening' ? Math.ceil(parts * 7.5) : parts * 20);
 const STAGES = [['listening', 'l', 'listening_id'], ['reading', 'r', 'reading_id'], ['writing', 'w', 'writing_id']];
 function mockLocked(m, user) {
-  if (isPremium(user)) return false;
+  if (isPremium(user) || (user && q('SELECT 1 FROM mock_runs WHERE user_id=? AND mock_id=? LIMIT 1').get(user.id, m.id))) return false; // boshlagan mocki ochiq qoladi
   if (m.premium) return true;
   return STAGES.some(([sk, , col]) => m[col] && q(`SELECT premium FROM ${sk === 'writing' ? 'tests' : 'quizzes'} WHERE id=?`).get(m[col])?.premium);
 }
@@ -1342,7 +1356,7 @@ async function api(req, res, url) {
         tests: cnt('attempts'), mocks: cnt('mock_runs'), ...streakOf(user.id), time: timeOf(user.id) });
     }
     case 'GET /api/pay-info':
-      return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: plans()[0].p, plans: plans(),
+      return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: plans()[0].p, plans: plans(), free: freeN(),
         mine: user ? q('SELECT id,status,note,created,plan_days,amount FROM payments WHERE user_id=? AND COALESCE(amount,1)<>0 ORDER BY id DESC LIMIT 1').get(user.id) || null : null });
     case 'GET /api/bonus':
       return send(res, 200, { days: BONUS.d, mine: user ? q('SELECT status,note,created FROM payments WHERE user_id=? AND amount=0 ORDER BY id DESC LIMIT 1').get(user.id) || null : null, forever: !!user && (!!user.is_admin || user.premium_until >= FOREVER) });
@@ -1390,6 +1404,10 @@ async function api(req, res, url) {
       admin();
       const b = await readJson(req);
       for (const k of ['card', 'holder']) if (k in b) q('INSERT OR REPLACE INTO settings VALUES(?,?)').run(k, str(b[k], 60));
+      if (b.free && typeof b.free === 'object') {
+        const n = (v) => { const x = Math.round(Number(v)); if (!(x >= 0 && x <= 1000)) fail(400, "Son 0 dan 1000 gacha bo'lsin"); return x; };
+        q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('free_n', JSON.stringify({ reading: n(b.free.reading), listening: n(b.free.listening), mock: n(b.free.mock) })); applyFree();
+      }
       if (Array.isArray(b.plans)) {
         const ps = b.plans.map((x) => ({ d: Math.round(Number(x.d)), p: Math.round(Number(x.p)) })).filter((x) => x.d >= 0 && x.d <= 3650 && x.p >= 1000 && x.p <= 1e8);
         if (!ps.length) fail(400, 'Kamida bitta tarif kerak (narx 1 000 so\'mdan)');
@@ -1467,24 +1485,26 @@ async function api(req, res, url) {
       if (qs.length < 3) return send(res, 200, null);
       return send(res, 200, { id: t.id, title: t.title, part: p.title, text: p.text.trim(), start: d.start || 1, total: items.length, qs });
     }
-    case 'GET /api/quizzes':
+    case 'GET /api/quizzes': {
+      const prem = isPremium(user), mineQ = user ? doneIds(user.id) : new Set();
       return send(res, 200, q('SELECT * FROM quizzes WHERE hidden=0 ORDER BY id').all().map((t) => {
         const d = JSON.parse(t.data);
-        return { id: t.id, skill: t.skill, title: t.title, premium: t.premium, real_exam: t.real_exam, locked: !!t.premium && !isPremium(user),
+        return { id: t.id, skill: t.skill, title: t.title, premium: t.premium, real_exam: t.real_exam, locked: !!t.premium && !prem && !mineQ.has(t.id),
           parts: d.parts.map((p) => p.title), count: d.parts.reduce((n, p) => n + p.items.filter((i) => !i.note).length, 0),
           types: [...new Set(d.parts.flatMap((p) => p.items.filter((i) => !i.note && i.type).map((i) => i.type)))] };
       }));
+    }
     case 'GET /api/quizzes/:id': {
       need();
       const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
-      if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
+      if (quizShut(t, user)) fail(403, "Bu test Premium bilan ochiladi");
       await needChannel(user);
       return send(res, 200, { id: t.id, skill: t.skill, title: t.title, html: !!JSON.parse(t.data).html, only: JSON.parse(t.data).only, ...publicData(JSON.parse(t.data)) });
     }
     case 'GET /api/quizzes/:id/page': { // HTML testning o'zi: yopiq (sandbox) oynada, foydalanuvchi hisobiga yeta olmaydi
       need();
       const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
-      if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
+      if (quizShut(t, user)) fail(403, "Bu test Premium bilan ochiladi");
       await needChannel(user);
       const d = JSON.parse(t.data); if (!d.html) fail(404, 'Test topilmadi');
       const day = Math.floor(Date.now() / 864e5);
@@ -1498,7 +1518,7 @@ async function api(req, res, url) {
       need();
       const b = await readJson(req);
       const t = q('SELECT * FROM quizzes WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
-      if (t.premium && !isPremium(user)) fail(403, "Bu test Premium bilan ochiladi");
+      if (quizShut(t, user)) fail(403, "Bu test Premium bilan ochiladi");
       const data = JSON.parse(t.data);
       const given = (Array.isArray(b.answers) ? b.answers : []).slice(0, 100).map((x) => str(x, 2000));
       const speaking = t.skill === 'speaking';
@@ -1524,6 +1544,7 @@ async function api(req, res, url) {
       data.audio = (Array.isArray(b.audio) ? b.audio : []).filter((x) => /^[a-f0-9]{24}\.(mp3|m4a|ogg)$/.test(x));
       if (b.skill === 'listening' && !data.audio.length) fail(400, 'Listening uchun audio yuklang');
       q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, b.real_exam ? 1 : 0, Date.now());
+      if (['reading', 'listening'].includes(b.skill)) applyFree();
       return send(res, 200, { ok: true });
     }
     case 'POST /api/admin/quizzes/:id/delete':
@@ -1551,7 +1572,7 @@ async function api(req, res, url) {
       const data = { html: b.file, src, start: parts[0].items[0].n || 1, parts };
       const r = q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, 0, Date.now());
       if (b.skill === 'reading') splitReading();
-      hideDupes(); autoMocks(); renumber();
+      hideDupes(); autoMocks(); renumber(); applyFree();
       statsCache = null;
       return send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
     }
@@ -1857,6 +1878,7 @@ async function api(req, res, url) {
       if (ids.writing_id && !q('SELECT 1 FROM tests WHERE id=? AND task1 IS NOT NULL AND task2 IS NOT NULL').get(ids.writing_id)) fail(400, "Writing uchun Task 1 va Task 2 bor test tanlang");
       q('INSERT INTO mocks(title, listening_id, reading_id, writing_id, premium, created) VALUES(?,?,?,?,?,?)')
         .run(str(b.title, 120) || 'Mock exam', ids.listening_id, ids.reading_id, ids.writing_id, b.premium ? 1 : 0, Date.now());
+      applyFree();
       return send(res, 200, { ok: true });
     }
     case 'POST /api/admin/mocks/:id/delete':
