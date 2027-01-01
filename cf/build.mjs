@@ -18,7 +18,11 @@ for (const f of ['/en.js', '/admin.js', '/qrcode.js']) writeFileSync('dist' + f,
 const seen = new Set(), v = (f) => { seen.add(f); return createHash('sha256').update(readFileSync('dist' + f)).digest('hex').slice(0, 10); };
 writeFileSync('dist/index.html', html.replace(/"(\/[\w-]+\.(?:js|css))"/g, (_, f) => `"${f}?v=${v(f)}"`));
 writeFileSync('dist/privacy.html', src('/privacy.html').replace(/"(\/en\.js)"/, (_, f) => `"${f}?v=${v(f)}"`));
+// http:// bilan kirganlar https:// ga o'tkaziladi ("Not secure" yozuvi chiqmasligi uchun)
+const SAFE = "<script>if(location.protocol==='http:'&&/(^|\\.)topexams\\.uz$/.test(location.hostname))location.replace('https:'+location.href.slice(5))</script>";
+for (const f of readdirSync('dist').filter((n) => n.endsWith('.html'))) { const t = readFileSync('dist/' + f, 'utf8'); writeFileSync('dist/' + f, t.replace(/<head[^>]*>/i, (m) => m + SAFE)); }
 writeFileSync('dist/_headers', `/*
+  Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Content-Security-Policy: frame-ancestors 'self' https://web.telegram.org https://*.telegram.org
 /fonts/*

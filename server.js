@@ -340,6 +340,14 @@ async function askAI(system, content) {
   return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 }
 // --- Collocations trener
+for (const c of ['ipa', 'sec', 'exu', 'ans', 'gapuz']) if (!db.prepare("SELECT 1 FROM pragma_table_info('colloc') WHERE name=?").get(c)) db.exec(`ALTER TABLE colloc ADD COLUMN ${c} TEXT`);
+db.exec('CREATE TABLE IF NOT EXISTS colloc_topics(name TEXT PRIMARY KEY, uz TEXT, free INTEGER DEFAULT 0, story TEXT, ord INTEGER)');
+// mavzu yo'li: bo'limlar 7 tadan ko'p bo'lmagan bosqichlarga bo'linadi; lv = -1 yakuniy sinov, -2 tezkor raund rekordi
+db.exec('CREATE TABLE IF NOT EXISTS topic_stars(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, topic TEXT NOT NULL, lv INTEGER NOT NULL, stars INTEGER NOT NULL, created INTEGER, PRIMARY KEY(user_id, topic, lv))');
+const topicLevels = (rows) => { const by = new Map(); for (const r of rows) { const s = r.sec || ''; if (!by.has(s)) by.set(s, []); by.get(s).push(r.id); }
+  return [...by].flatMap(([sec, ids]) => { const k = Math.ceil(ids.length / 7), n = Math.ceil(ids.length / k); return Array.from({ length: k }, (_, i) => ({ sec, part: k > 1 ? i + 1 : 0, ids: ids.slice(i * n, (i + 1) * n) })); }).filter((l) => l.ids.length); };
+const topicMeta = () => new Map(q('SELECT name, uz, free, story, ord FROM colloc_topics ORDER BY ord').all().map((t) => [t.name, t]));
+const collocOut = (r, prog) => ({ id: r.id, topic: r.topic || 'Umumiy', phrase: r.phrase, uz: r.uz, ipa: r.ipa || undefined, sec: r.sec || undefined, examples: r.examples ? JSON.parse(r.examples) : [], exu: r.exu ? JSON.parse(r.exu) : undefined, ans: r.ans || undefined, gap: r.gap, gapuz: r.gapuz || undefined, box: prog.get(r.id)?.box || 0, due: prog.get(r.id)?.due || 0, seen: prog.has(r.id) });
 const COLLOC_FREE = Number(process.env.COLLOC_FREE || 20); // Premium'siz ochiq iboralar soni
 const COLLOC_SYSTEM = `You write IELTS vocabulary practice material. For each collocation produce:
 - "examples": exactly 2 natural, academic IELTS-style English sentences (12-25 words) that use the collocation exactly as given (inflect verbs if needed).
@@ -375,7 +383,8 @@ function collocRows(user) {
   const prem = isPremium(user);
   const all = q('SELECT * FROM colloc ORDER BY id').all();
   const prog = user ? new Map(q('SELECT cid, box, due FROM colloc_prog WHERE user_id=?').all(user.id).map((p) => [p.cid, p])) : new Map();
-  return { prem, all, prog, open: prem ? all : all.slice(0, COLLOC_FREE) };
+  const meta = topicMeta();
+  return { prem, all, prog, meta, open: prem ? all : meta.size ? all.filter((r) => meta.get(r.topic)?.free) : all.slice(0, COLLOC_FREE) };
 }
 
 function bandOf(j, keys) {
@@ -813,7 +822,7 @@ function mistakesOf(uid) {
 db.exec('CREATE TABLE IF NOT EXISTS points(user_id INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, n INTEGER NOT NULL, aid INTEGER, created INTEGER NOT NULL, PRIMARY KEY(user_id, kind, ref))');
 db.exec('CREATE INDEX IF NOT EXISTS points_when ON points(created)');
 db.exec('CREATE TABLE IF NOT EXISTS overtaken(user_id INTEGER PRIMARY KEY, day TEXT)');
-const PTS = { ok: 2, part: 5, writing: 10, mock: 30, fix: 1, week: 50, time: 5, timeMax: 30, daily: 15 };
+const PTS = { ok: 2, part: 5, writing: 10, mock: 30, fix: 1, week: 50, time: 5, timeMax: 30, daily: 15, colloc: 1, collocMax: 20, level: 5, stars: 3, boss: 20 };
 const LEVELS = [['Boshlovchi', 0], ['Izlanuvchi', 200], ['Kuchli', 800], ['Usta', 2500], ['Chempion', 6000]];
 const levelOf = (p) => { let i = 0; while (LEVELS[i + 1] && p >= LEVELS[i + 1][1]) i++; return { i, name: LEVELS[i][0], from: LEVELS[i][1], next: LEVELS[i + 1]?.[1] ?? null, nextName: LEVELS[i + 1]?.[0] ?? null }; };
 const TIME_PTS = `MIN(${PTS.timeMax}, (s.sec/600)*${PTS.time})`;
@@ -1757,10 +1766,44 @@ async function api(req, res, url) {
       return send(res, 200, { today, mistakes: mistakesOf(user.id).length, recent });
     }
     case 'GET /api/colloc': {
-      const { prem, all, prog, open } = collocRows(user);
-      const topics = [...new Set(all.map((r) => r.topic || 'Umumiy'))].map((name) => ({ name, n: all.filter((r) => (r.topic || 'Umumiy') === name).length }));
+      const { prem, all, prog, open, meta } = collocRows(user), cnt = new Map(); for (const r of all) { const t = r.topic || 'Umumiy'; cnt.set(t, (cnt.get(t) || 0) + 1); }
+      const won = new Map(user ? q('SELECT topic, SUM(CASE WHEN lv>=0 THEN stars END) s, MAX(lv=-1) b FROM topic_stars WHERE user_id=? GROUP BY topic').all(user.id).map((r) => [r.topic, r]) : []), topics = [...cnt].map(([name, n]) => ({ name, n, stars: won.get(name)?.s || 0, boss: !!won.get(name)?.b, uz: meta.get(name)?.uz || undefined, free: !!meta.get(name)?.free })).sort((a, b) => b.free - a.free || (meta.get(a.name)?.ord ?? 1e9) - (meta.get(b.name)?.ord ?? 1e9));
       return send(res, 200, { total: all.length, locked: all.length - open.length, premium: prem, ai: !!API_KEY, topics,
-        items: open.map((r) => ({ id: r.id, topic: r.topic || 'Umumiy', phrase: r.phrase, uz: r.uz, examples: r.examples ? JSON.parse(r.examples) : [], gap: r.gap, box: prog.get(r.id)?.box || 0, due: prog.get(r.id)?.due || 0, seen: prog.has(r.id) })) });
+        items: open.map((r) => collocOut(r, prog)) });
+    }
+    case 'GET /api/topic': { // bitta mavzu: so'zlar, hikoya
+      const { all, prog, open, meta } = collocRows(user), name = url.searchParams.get('name') || '', rows = all.filter((r) => (r.topic || 'Umumiy') === name), m = meta.get(name);
+      if (!rows.length) fail(404, 'Mavzu topilmadi');
+      const ok = open.some((r) => (r.topic || 'Umumiy') === name), o = new Set(open.map((r) => r.id));
+      return send(res, 200, { name, uz: m?.uz || null, n: rows.length, locked: !ok, secs: [...new Set(rows.map((r) => r.sec).filter(Boolean))], items: rows.filter((r) => o.has(r.id)).map((r) => collocOut(r, prog)), story: ok && m?.story ? JSON.parse(m.story) : null,
+        levels: ok ? topicLevels(rows) : [], stars: user ? Object.fromEntries(q('SELECT lv, stars FROM topic_stars WHERE user_id=? AND topic=?').all(user.id, name).map((r) => [r.lv, r.stars])) : {} });
+    }
+    case 'POST /api/topic/done': { // bosqich, yakuniy sinov yoki tezkor raund tugadi
+      need(); const b = await readJson(req), name = str(b.name, 80), lv = Number(b.lv), { open, prog } = collocRows(user), rows = open.filter((r) => (r.topic || 'Umumiy') === name), L = topicLevels(rows); if (!rows.length) fail(403, 'Bu mavzu Premium olganlar uchun');
+      const was = new Map(q('SELECT lv, stars FROM topic_stars WHERE user_id=? AND topic=?').all(user.id, name).map((r) => [r.lv, r.stars])), now = Date.now();
+      if (!Number.isInteger(lv) || lv < -2 || lv >= L.length) fail(400, 'Bosqich topilmadi');
+      const need1 = lv === -1 ? L.map((_, i) => i) : lv > 0 ? [lv - 1] : []; if (need1.some((i) => !was.get(i))) fail(409, 'Avval oldingi bosqichni tugating');
+      if (lv >= 0 && L[lv].ids.some((i) => !prog.has(i))) fail(400, "Bosqich to'liq ishlanmagan");
+      const val = Math.round(Math.min(Math.max(Number(b.stars) || 0, lv === -2 ? 0 : 1), lv === -2 ? 200 : 3)), best = Math.max(val, was.get(lv) || 0), rec = val > (was.get(lv) || 0);
+      q('INSERT OR REPLACE INTO topic_stars VALUES(?,?,?,?,?)').run(user.id, name, lv, best, now);
+      let pts = 0; if (lv !== -2) { const give = (k, n) => { pts += addPts(user.id, 'topic', `${name}:${lv}:${k}`, n, null, now) ? n : 0; }; give('1', lv === -1 ? PTS.boss : PTS.level); if (best === 3) give('3', PTS.stars); }
+      return send(res, 200, { best, rec, pts });
+    }
+    case 'POST /api/admin/colloc/import': { // tayyor lug'at fayli: qayta yuklansa, o'quvchilarning natijasi saqlanib, matnlar yangilanadi
+      admin(); const b = await readJson(req); if (b.topexams !== 'lugat' || !Array.isArray(b.topics)) fail(400, "Bu lug'at fayli emas");
+      let added = 0, updated = 0, ord = 0;
+      for (const t of b.topics.slice(0, 200)) {
+        const name = str(t.name, 80); if (!name || !Array.isArray(t.items)) continue;
+        q('INSERT OR REPLACE INTO colloc_topics VALUES(?,?,?,?,?)').run(name, str(t.uz, 80), t.free ? 1 : 0, t.story ? JSON.stringify(t.story) : null, ord++);
+        const have = new Map(q('SELECT id, lower(phrase) p FROM colloc WHERE topic=?').all(name).map((r) => [r.p, r.id]));
+        for (const x of t.items.slice(0, 400)) {
+          const p = str(x.p, 120), ex = (Array.isArray(x.ex) ? x.ex : []).slice(0, 4); if (!p) continue;
+          const v = [str(x.uz, 300), str(x.ipa, 60) || null, str(x.sec, 80) || null, JSON.stringify(ex.map((e) => str(e[0], 300))), JSON.stringify(ex.map((e) => str(e[1], 400))), str(x.ans, 120) || null, str(x.gap, 300) || null, str(ex[0]?.[1], 400) || null], id = have.get(p.toLowerCase());
+          if (id) { q('UPDATE colloc SET uz=?,ipa=?,sec=?,examples=?,exu=?,ans=?,gap=?,gapuz=? WHERE id=?').run(...v, id); updated++; }
+          else { have.set(p.toLowerCase(), Number(q('INSERT INTO colloc(topic,phrase,uz,ipa,sec,examples,exu,ans,gap,gapuz,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(name, p, ...v, Date.now()).lastInsertRowid)); added++; }
+        }
+      }
+      return send(res, 200, { topics: ord, added, updated });
     }
     case 'POST /api/colloc/:id/grade': {
       need();
@@ -1771,7 +1814,9 @@ async function api(req, res, url) {
       const box = b.ok ? Math.min(cur + 1, 5) : 0, days = [0, 1, 3, 7, 14, 30][box];
       q('INSERT OR REPLACE INTO colloc_prog VALUES(?,?,?,?)').run(user.id, id, box, Date.now() + days * 864e5);
       q('INSERT INTO colloc_days VALUES(?,?,1) ON CONFLICT(user_id, day) DO UPDATE SET n=n+1').run(user.id, tday(Date.now()));
-      return send(res, 200, { box });
+      // mashqda topilgan har bir yangi ibora uchun bir marta 1 ball, kuniga ko'pi bilan 20
+      const pts = b.q && b.ok && q("SELECT COUNT(*) n FROM points WHERE user_id=? AND kind='colloc' AND created>=?").get(user.id, Date.parse(tday(Date.now())) - TZ).n < PTS.collocMax ? addPts(user.id, 'colloc', id, PTS.colloc, null, Date.now()) : 0;
+      return send(res, 200, { box, pts });
     }
     case 'POST /api/colloc/:id/check': {
       need();
@@ -2053,7 +2098,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/og.jpg': 'og.jpg', '/admin.js': 'admin.js', '/robots.txt': 'robots.txt', '/sitemap.xml': 'sitemap.xml', '/ielts-reading': 'ielts-reading.html', '/ielts-listening': 'ielts-listening.html', '/ielts-mock': 'ielts-mock.html', '/ielts-band-kalkulyator': 'ielts-band-kalkulyator.html', '/ielts-royxatdan-otish': 'ielts-royxatdan-otish.html', '/tkt-exam': 'tkt-exam.html', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/og.jpg': 'og.jpg', '/topic.js': 'topic.js', '/admin.js': 'admin.js', '/robots.txt': 'robots.txt', '/sitemap.xml': 'sitemap.xml', '/ielts-reading': 'ielts-reading.html', '/ielts-listening': 'ielts-listening.html', '/ielts-mock': 'ielts-mock.html', '/ielts-band-kalkulyator': 'ielts-band-kalkulyator.html', '/ielts-royxatdan-otish': 'ielts-royxatdan-otish.html', '/tkt-exam': 'tkt-exam.html', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.txt': 'text/plain', '.xml': 'application/xml', '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 async function handler(req, res) {

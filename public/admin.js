@@ -331,6 +331,7 @@ async function adminColloc(box) {
     <form class="panel" id="cform"><p class="mute small" style="margin-top:0">Har bir qatorda: <b>ibora — tarjima</b>. Mavzuni <b># Mavzu nomi</b> qatori bilan ajrating. Takroriy iboralar o'tkazib yuboriladi.</p>
       <textarea name="text" rows="8" placeholder="# Environment&#10;tackle climate change — iqlim o'zgarishiga qarshi kurashmoq&#10;renewable energy sources — qayta tiklanadigan energiya manbalari"></textarea>
       <button class="primary">Qo'shish</button> <span class="mute small" id="cres"></span></form>
+    <div class="panel"><b>Tayyor lug'at fayli</b><p class="mute small">Mavzular, tarjimalar, misollar va hikoyalar bitta faylda. Qayta yuklansa, matnlar yangilanadi, o'quvchilarning natijasi saqlanadi.</p><input type="file" id="cfile" accept=".json,application/json"><p class="mute" id="cfres" role="status"></p></div>
     <div class="panel"><div class="row"><b>${d.rows.length} ta ibora, ${done} tasiga AI misollar tayyor</b>${d.ai ? `<button id="cenrich">Misollarni qayta yaratish</button>` : '<span class="mute small">AI kalit kiritilmagan — misollar va mashq gaplari kalit qo\'shilgach yaratiladi</span>'}</div>
       ${d.enriching ? '<p class="mute small">AI hozir misollar yozmoqda…</p>' : ''}
       <div class="clist">${d.rows.slice(0, 300).map((r) => `<div class="crow"><span class="cbox ${r.done ? 'b5' : 'b0'}"></span><b>${esc(r.phrase)}</b><span class="mute">${esc(r.uz || '')}, ${esc(r.topic || 'Umumiy')}</span><button class="link" data-cdel="${r.id}">O'chirish</button></div>`).join('')}</div></div>`;
@@ -340,6 +341,7 @@ async function adminColloc(box) {
     $('#cres').textContent = `✓ ${r.added} ta qo'shildi${r.skipped ? `, ${r.skipped} ta o'tkazildi` : ''}${r.ai ? '. AI misollarni tayyorlamoqda…' : ''}`;
     setTimeout(() => adminColloc(box), 1500);
   };
+  $('#cfile').onchange = async (e) => { const f = e.target.files[0], out = $('#cfres'); if (!f) return; out.textContent = 'Yuklanmoqda…'; try { const r = await api('admin/colloc/import', JSON.parse(await f.text())); await adminColloc(box); $('#cfres').textContent = `✓ ${r.topics} ta mavzu: ${r.added} ta ibora qo'shildi, ${r.updated} tasi yangilandi.`; } catch (x) { out.textContent = x instanceof SyntaxError ? "Bu lug'at fayli emas" : x.message; } };
   if ($('#cenrich')) $('#cenrich').onclick = async () => { await api('admin/colloc/enrich', {}); adminColloc(box); };
   $$('[data-cdel]').forEach((b) => (b.onclick = async () => { if (await ask("Ibora o'chirilsinmi?")) { await api(`admin/colloc/${b.dataset.cdel}/delete`, {}); adminColloc(box); } }));
 }
