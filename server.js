@@ -1138,6 +1138,10 @@ function enter(res, url) {
   res.writeHead(302, { Location: '/', 'Set-Cookie': `sid=${token}; HttpOnly; Path=/; Max-Age=2592000${SECURE ? '; SameSite=None; Secure' : '; SameSite=Lax'}` }); res.end();
 }
 
+// ---------- Kunlik zaxira nusxa ----------
+const backup = require('./backup')({ db, DATA, CF, today, fail });
+every(600000, () => bg(backup.job((m) => { for (const a of q('SELECT username FROM users WHERE is_admin=1').all()) botSend(tgIdOf(a.username), `⚠️ Bugungi zaxira nusxa olinmadi: ${m}\nAdmin panel → Zaxira bo'limini oching.`); })));
+
 async function api(req, res, url) {
   const user = currentUser(req);
   if (url.pathname === '/api/qr-login' && req.method === 'POST') {
@@ -1162,6 +1166,16 @@ async function api(req, res, url) {
   const id = Number(url.pathname.match(/\/(\d+)/)?.[1]);
 
   switch (route) {
+    case 'GET /api/admin/backup': admin(); return send(res, 200, await backup.status());
+    case 'POST /api/admin/backup': { admin(); await readJson(req); await backup.run(); return send(res, 200, await backup.status()); }
+    case 'GET /api/admin/backup/file': {
+      admin(); const name = url.searchParams.get('name') || ''; if (!/^[\w-]{10,60}$/.test(name)) fail(400, 'Nusxa nomi');
+      const b = await backup.file(name); res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': b.length, 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="topexams-zaxira-${name}.json.gz"` }); return res.end(b);
+    }
+    case 'POST /api/admin/backup/restore': {
+      admin(); const b = await readJson(req), name = String(b.name || ''); if (!/^[\w-]{10,60}$/.test(name) || b.confirm !== 'QAYTARISH') fail(400, "Tasdiqlash so'zi mos kelmadi");
+      const r = await backup.restore(name); statsCache = null; return send(res, 200, r);
+    }
     case 'POST /api/admin/migrate': { admin(); const b = await readJson(req); return send(res, 200, await migrateOut(String(b.to || ''), user, !!b.dry)); }
     case 'POST /api/admin/moved': { // eski server: botni qo'yib yuborish va hammani yangi manzilga yo'naltirish (bo'sh manzil bekor qiladi)
       admin(); const b = await readJson(req), to = String(b.to || '');

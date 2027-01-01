@@ -1,6 +1,7 @@
 // Cloudflare kirish nuqtasi. Butun sayt bitta Durable Object ichida ishlaydi (server.js o'zgarishsiz), statik fayllarni Cloudflare o'zi tarqatadi.
 import { DurableObject } from 'cloudflare:workers';
 import { Readable, Writable } from 'node:stream';
+import { Store } from '../vault.js';
 
 class Res extends Writable {
   constructor(done) { super({ highWaterMark: 1 << 20 }); this.done = done; this.h = new Headers(); this.statusCode = 200; this.headersSent = false; }
@@ -38,7 +39,7 @@ export class App extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     for (const [k, v] of Object.entries(env)) if (typeof v === 'string') process.env[k] = v;
-    globalThis.__CF = { ctx, bg: (p) => ctx.waitUntil(Promise.resolve(p).catch((e) => console.error(e))), later: (ms) => ctx.storage.setAlarm(Date.now() + ms) };
+    globalThis.__CF = { ctx, vault: env.VAULT.get(env.VAULT.idFromName('main'), { locationHint: 'weur' }), bg: (p) => ctx.waitUntil(Promise.resolve(p).catch((e) => console.error(e))), later: (ms) => ctx.storage.setAlarm(Date.now() + ms) };
     this.app = require('../server.js'); // birinchi chaqirilganda ishga tushadi: jadvallar, boshlang'ich ma'lumot
   }
   fetch(request) {
@@ -46,6 +47,17 @@ export class App extends DurableObject {
   }
   tick() { return this.app.tick(); }
   alarm() { return this.app.drain(); }
+}
+
+// Zaxira nusxalar ombori: asosiy bazadan alohida obyekt
+export class Vault extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.s = new Store((t, ...a) => ctx.storage.sql.exec(t, ...a).toArray()); }
+  put(name, i, data) { this.s.put(name, i, data); }
+  seal(name, size, sha, meta) { this.s.seal(name, size, sha, meta); }
+  list(prefix) { return this.s.list(prefix); }
+  read(name, i) { return this.s.read(name, i); }
+  mark(names, t) { this.s.mark(names, t); }
+  drop(name) { this.s.drop(name); }
 }
 
 const DYNAMIC = /^\/(api|audio|uploads|tg)\//;

@@ -1,5 +1,5 @@
 // Admin sahifalari: faqat admin ochganda yuklanadi
-const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"], ['results', 'Natijalar']]
+const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"], ['results', 'Natijalar'], ['backup', 'Zaxira']]
   .map(([k, n]) => `<a class="btn${on === k ? ' primary' : ''}" href="#/admin/${k}">${n}</a>`).join('')}</div>`;
 async function adminPayments() {
   const [list, info] = await Promise.all([api('admin/payments'), api('pay-info')]);
@@ -55,6 +55,28 @@ async function adminBroadcast() {
     try { const r = await api('admin/broadcast', { ...d, button: !!d.button }); $('#bcres').textContent = `✓ ${r.sent} ta o'quvchiga yuborilmoqda.`; e.target.text.value = ''; }
     catch (x) { $('#bc .err').textContent = x.message; }
   };
+}
+async function adminBackup() {
+  app.innerHTML = `${adminTabs('backup')}<div id="bk">${skeleton ? skeleton() : ''}</div>`;
+  const mb = (n) => (n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB');
+  const draw = (d) => {
+    const box = $('#bk'); if (!box) return; const last = d.list[0];
+    box.innerHTML = `<div class="panel"><h3 style="margin-top:0">Zaxira nusxa</h3>
+      <p class="mute">O'quvchilar, natijalar, to'lovlar va testlar har kuni ertalab alohida omborga ko'chiriladi. Oxirgi 14 kun va har oyning birinchi nusxasi saqlanadi.</p>
+      <p>${last ? `Oxirgi nusxa: <b>${new Date(last.at).toLocaleString('uz-UZ')}</b>` : '<b>Hali nusxa olinmagan.</b>'}<br>Audio, test fayllari va cheklar: <b>${d.total} tadan ${d.files} tasi</b> ko'chirilgan${d.files < d.total ? ", qolgani o'zi davom etadi" : ''} (${mb(d.bytes)})</p>
+      <div class="cta"><button class="primary" id="bknow">Hozir nusxa olish</button></div><div class="err" id="bkerr"></div><p class="mute" id="bkres"></p></div>
+      ${d.list.map((x) => `<div class="panel" style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between"><div><b>${esc(x.name.length > 10 ? x.name.slice(0, 10) + ', qaytarishdan oldingi holat' : x.name)}</b><div class="mute small">${x.users ?? 0} o'quvchi, ${x.attempts ?? 0} natija, ${x.payments ?? 0} chek, ${mb(x.size)}</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/api/admin/backup/file?name=${encodeURIComponent(x.name)}" download>Yuklab olish</a><button data-back="${esc(x.name)}">Shu holatga qaytarish</button></div></div>`).join('')}
+      <p class="mute small">Yuklab olingan faylda o'quvchilarning shaxsiy ma'lumotlari bor, uni hech kimga yubormang.</p>`;
+    const go = async (b, fn) => { $$('#bk button').forEach((x) => (x.disabled = true)); b.textContent = 'Kuting…'; try { await fn(); } catch (x) { draw(d); if ($('#bkerr')) $('#bkerr').textContent = x.message; } };
+    $('#bknow').onclick = (e) => go(e.target, async () => { draw(await api('admin/backup', {})); $('#bkres').textContent = '✓ Nusxa olindi va tekshirildi.'; });
+    $$('[data-back]').forEach((b) => (b.onclick = () => {
+      const w = prompt(`Sayt ${b.dataset.back.slice(0, 10)} kungi holatga qaytadi. Undan keyingi natijalar, yangi o'quvchilar va to'lovlar yo'qoladi (hozirgi holat ham alohida nusxa qilib qo'yiladi).\n\nRozi bo'lsangiz, QAYTARISH deb yozing:`);
+      if (w === null) return;
+      go(b, async () => { const r = await api('admin/backup/restore', { name: b.dataset.back, confirm: w.trim() }); draw(await api('admin/backup')); $('#bkres').textContent = `✓ Qaytarildi: ${r.users} o'quvchi, ${r.attempts} natija${r.files ? `, ${r.files} fayl` : ''}.`; adminStats(); });
+    }));
+  };
+  try { draw(await api('admin/backup')); } catch (x) { $('#bk').innerHTML = `<div class="err">${esc(x.message)}</div>`; }
 }
 async function adminStats() {
   try {

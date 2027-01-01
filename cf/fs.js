@@ -49,4 +49,5 @@ function createWriteStream(f) {
     final(cb) { try { flush(true); seal(f, size); cb(); } catch (e) { cb(e); } },
   });
 }
-module.exports = { existsSync, readFileSync, writeFileSync, rmSync, rm, statSync, createReadStream, createWriteStream, mkdirSync() {} };
+module.exports = { existsSync, readFileSync, writeFileSync, rmSync, rm, statSync, createReadStream, createWriteStream, mkdirSync() {},
+  readdirSync(d) { init(); return sql('SELECT name FROM _files WHERE substr(name,1,?)=?', d.length + 1, d + '/').map((r) => r.name.slice(d.length + 1)); } };
