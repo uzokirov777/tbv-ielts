@@ -399,21 +399,52 @@ async function hubPage() {
       ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cntOf(st.collocations, 'ibora'), '#/practice/collocations'], ['writing', 'Typing trener', 'Klaviaturada tez va xatosiz yozishni mashq qilasiz', '', '', '#/typing'], ['notebook', 'Xatolar daftari', "Xato qilgan savollaringizni qayta ishlaysiz", '', '', '#/mistakes'], ['trophy', 'Reyting', "Shu hafta kim ko'proq ball yig'di", '', '', '#/leaderboard']])}
     <h2 class="sec">Premium materiallar</h2>${secCards([['free-articles', 'Articles', TAB_DESC.articles, 'articles'], ['speaking', 'Shadowing', TAB_DESC.shadowing, 'shadowing'], ['listening', 'Stop-Repeat-Write', TAB_DESC['stop-repeat-write'], 'stop-repeat-write'], ['reading', 'Books', TAB_DESC.books, 'books'], ['notebook', 'Bonus', TAB_DESC.bonus, 'bonus']].map(([i, t, d, k]) => [i, t, d, '', cntOf(n(k), 'material'), '#/practice/' + k]).concat([['premium', 'Premium obuna', 'Hamma materiallar bitta obunada', '', '', '#/practice/premium']]))}`;
 }
+// Kirish ekrani: javob varaqasida xatolar birma-bir tuzaladi, band jonli oshib boradi (Reading jadvali bo'yicha)
+const SHEET_BAD = [3, 6, 9, 11, 14, 16, 17, 20, 23, 25, 28, 30, 31, 34, 35, 37, 39, 40], SHEET_FIX = [9, 20, 31, 3, 25, 37, 14, 34, 6, 28, 17, 39];
+const sheetBand = (n) => (n >= 35 ? 8 : n >= 33 ? 7.5 : n >= 30 ? 7 : n >= 27 ? 6.5 : n >= 23 ? 6 : 5.5);
+const heroBlock = (st, start) => {
+  const nums = [[st.passages || st.reading || 0, 'Reading passage'], [st.listening || 0, 'Listening test'], [st.mocks || 0, 'mock exam']].filter(([n]) => n > 0);
+  return `<section class="hr"><div class="hr-bg" aria-hidden="true"><i></i><i></i><i></i>${Array.from({ length: 9 }, (_, i) => `<b style="--x:${6 + i * 11}%;--s:${[14, 9, 20, 11, 16, 8, 22, 12, 10][i]}px;--t:${13 + (i * 5) % 9}s;--w:${-(i * 3.1).toFixed(1)}s"></b>`).join('')}</div>
+    <div class="hr-in"><div class="hr-x">
+      <div class="hr-trk" role="group" aria-label="Imtihonni tanlang"><button type="button" class="on" aria-pressed="true">IELTS</button><button type="button" id="hrtkt" aria-pressed="false">TKT</button></div>
+      <h1>IELTS'ga <em>xatolaringizni <span>bilib<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 9C70 3 190 2 296 7"/></svg></span></em> tayyorlaning</h1>
+      <p>Test ishlang, qayerda ball yo'qotayotganingizni ko'ring va o'sha joyni tuzating.</p>
+      <div class="hr-c"><a class="btn go-c" href="${start}">Bepul boshlash<i>${ic('arrow', 19)}</i></a><a class="btn hr-2" href="#sinov" id="hrtry">Hozir sinab ko'rish</a></div>
+      ${nums.length ? `<dl class="hr-n">${nums.map(([n, t]) => `<div><dt>${t}</dt><dd data-n="${n}">${n}</dd></div>`).join('')}</dl>` : ''}</div>
+    <div class="hr-v" aria-hidden="true"><div class="sh"><div class="sh-p"><header><b>Reading</b><span>Javoblar varaqasi</span></header>
+      <ol>${Array.from({ length: 40 }, (_, i) => `<li class="${SHEET_BAD.includes(i + 1) ? 'q-n' : 'q-y'}" style="--i:${i}"><i>${i + 1}</i></li>`).join('')}</ol><footer><span><b id="shn">22</b>/40 to'g'ri</span><small>Namuna</small></footer></div>
+      <div class="sh-b"><small>Band</small><b id="shb">5.5</b></div><div class="sh-t"><span id="sht"></span></div></div></div></div></section>`;
+};
+function heroLive() {
+  const h = $('.hr'); if (!h) return;
+  $('#hrtkt').onclick = () => document.querySelector('.trk [data-trk=tkt]').click();
+  $('#hrtry').onclick = (e) => { e.preventDefault(); $('#sinov').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, li = [...h.querySelectorAll('.sh li')], nEl = $('#shn'), bEl = $('#shb'), tip = $('#sht');
+  const set = (n) => { nEl.textContent = n; const b = sheetBand(n).toFixed(1); if (bEl.textContent !== b) { bEl.textContent = b; const x = bEl.parentElement; x.classList.remove('up'); void x.offsetWidth; x.classList.add('up'); } };
+  if (calm) { SHEET_FIX.forEach((k) => (li[k - 1].className = 'q-y')); return set(34); }
+  // raqamlar sanab chiqadi
+  h.querySelectorAll('[data-n]').forEach((d) => { const to = +d.dataset.n, t0 = performance.now(); const f = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / 1100)); d.textContent = Math.round(to * (1 - (1 - p) ** 3)); if (p < 1 && d.isConnected) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  let k = 0, seen = true;
+  if ('IntersectionObserver' in window) new IntersectionObserver((e) => { seen = e[0].isIntersecting; }).observe(h);
+  const tick = () => {
+    if (!h.isConnected) return; if (!seen || document.hidden) return setTimeout(tick, 900);
+    if (k === SHEET_FIX.length) { setTimeout(() => { if (!h.isConnected) return; SHEET_FIX.forEach((x) => (li[x - 1].className = 'q-n')); k = 0; set(22); tip.parentElement.classList.remove('on'); setTimeout(tick, 1300); }, 3600); return; }
+    const c = li[SHEET_FIX[k] - 1]; c.className = 'q-y q-f'; tip.textContent = `${SHEET_FIX[k]}-savol tuzatildi`; tip.parentElement.classList.add('on'); k++; set(22 + k); setTimeout(tick, 720);
+  };
+  setTimeout(tick, 1900);
+  if (matchMedia('(hover:hover)').matches) { const s = h.querySelector('.sh'); h.onpointermove = (e) => { const r = h.getBoundingClientRect(); s.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 16 + 'deg'); s.style.setProperty('--rx', -((e.clientY - r.top) / r.height - .5) * 12 + 'deg'); }; h.onpointerleave = () => { s.style.setProperty('--ry', '0deg'); s.style.setProperty('--rx', '0deg'); }; }
+}
 async function landing(idp) {
   const [st, tms, smp] = await Promise.all([api('stats').catch(() => ({})), api('testimonials').catch(() => []), api('sample').catch(() => null)]);
   const results = tms.filter((t) => t.kind === 'result'), reviews = tms.filter((t) => t.kind === 'review');
   const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
-  const stats = [[st.users || 0, "o'quvchi"], [st.attempts || 0, 'ishlangan test'], [st.hours || 0, 'soat mashq'], [L + R + W + S + T + (st.materials || 0), 'test va material']].filter(([n]) => n >= 5);
   const prog = [...skillCards(st), ['target', 'Mock exam', "Bo'limlarni ketma-ket topshirib, umumiy bandingizni bilasiz", '', '', '#/mock'], ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cntOf(C, 'ibora'), '#/practice/collocations']];
   const types = [['True / False / Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
   const win = [['clock', 'Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['writing', 'Matnni belgilash', "kerakli joyni bo'yab, izoh yozib qo'yasiz"], ['practice', 'Savollar qatori', "qaysi savol qolgani ko'rinib turadi"], ['flag', 'Bayroqcha', "qiyin savolni belgilab, keyin qaytasiz"], ['contrast', 'Shrift va kontrast', "ko'zingizga moslab olasiz"]];
   const start = me ? '#/practice/reading' : '#/signin';
   app.innerHTML = `
-  <section class="land-hero">
-    <div class="lh-text"><h1>Qaysi <em>imtihonga</em> tayyorlanasiz?</h1>
-      <p>Birini tanlang, keyin menyudan almashtirsangiz ham bo'ladi.</p></div>
-    ${trackCards()}<div class="lh-text">
-      ${stats.length ? `<p class="land-now">${stats.map(([n, t]) => `<span><b>${plus(n)}</b> ${t}</span>`).join('')}</p>` : ''}</div>
+  ${heroBlock(st, start)}
+  <section class="land-hero lh-demo" id="sinov">
     <h2 class="land-try">IELTS testini hozir sinab ko'ring</h2><div class="land-stage"><div class="demo-t" id="demo"></div></div>
   </section>
 
@@ -440,7 +471,7 @@ async function landing(idp) {
 
   <section class="land-qa"><h2>Ko'p so'raladigan savollar</h2>
   <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
-  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive(); giftLive();
+  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive(); giftLive(); heroLive();
 }
 // ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
 const BK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };

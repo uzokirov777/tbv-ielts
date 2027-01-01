@@ -1911,7 +1911,7 @@ async function api(req, res, url) {
         const by = Object.fromEntries(q('SELECT skill, COUNT(*) n FROM quizzes WHERE hidden=0 AND json_extract(data,\'$.of\') IS NULL GROUP BY skill').all().map((r) => [r.skill, r.n]));
         statsCache = { at: Date.now(), data: { ...by, passages: q("SELECT COUNT(*) n FROM quizzes WHERE hidden=0 AND skill='reading' AND json_array_length(data,'$.parts')<3").get().n, writing: q('SELECT COUNT(*) n FROM tests WHERE hidden=0').get().n,
           users: q('SELECT COUNT(*) n FROM users WHERE is_admin=0').get().n, attempts: q('SELECT COUNT(*) n FROM attempts').get().n,
-          materials: q('SELECT COUNT(*) n FROM materials').get().n, hours: Math.round(q('SELECT COALESCE(SUM(sec),0) s FROM study').get().s / 3600), collocations: q('SELECT COUNT(*) n FROM colloc').get().n } };
+          mocks: q('SELECT COUNT(*) n FROM mocks').get().n, materials: q('SELECT COUNT(*) n FROM materials').get().n, hours: Math.round(q('SELECT COALESCE(SUM(sec),0) s FROM study').get().s / 3600), collocations: q('SELECT COUNT(*) n FROM colloc').get().n } };
       }
       return send(res, 200, statsCache.data);
     }
