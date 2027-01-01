@@ -414,12 +414,10 @@ const mediaOf = (m) => {
 
 const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'words', books: 'reading', 'writing-questions': 'writing', shadowing: 'speaking', articles: 'free-articles', listening: 'listening', bonus: 'premium' };
 // Premium taklifi: bosh sahifa (premium bo'lmaganlar) va Premium sahifasi uchun
-const perkList = () => `<ul class="plist">${PERKS.map(([k, t, d]) => `<li>${ib(k)}<b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
 // bo'lim hali bo'sh bo'lsa, "Tez orada" deb ochiq yoziladi
 const PERK_SEC = { 'Listening Challenge': 'stop-repeat-write', 'Collocations in Use I': 'books', 'Collocations in Use II': 'books', '42-Day Article Challenge': 'articles', 'Shadowing marafoni': 'shadowing' };
-const perkSoon = ([k, t]) => { const s = k === 'words' ? 'collocations' : PERK_SEC[t]; return !!s && !!window.COUNTS && !COUNTS[TAB_SECTION[s] || s]; };
-const PX_SKIN = ['#552583', '#17705a', '#b0356f', '#3d1a68', '#a66a00', '#1f5fae', '#6a2fb0'];
-const perkCards = () => `<ul class="pk">${PERKS.map((p, i) => `<li style="--c:${PX_SKIN[i % 7]}"><span>${ic(p[0], 24)}</span><b>${p[1]}</b><p>${p[2]}</p>${perkSoon(p) ? '<small>Tez orada</small>' : ''}</li>`).join('')}</ul>`;
+const perkSoon = ([k, t]) => { const s = k === 'cards' ? 'collocations' : PERK_SEC[t]; return !!s && !!window.COUNTS && !COUNTS[TAB_SECTION[s] || s]; };
+const perkCards = () => `<ul class="pk">${PERKS.map((p) => `<li style="--t:${ARTS[p[0]][0]}">${arBig(p[0])}<div><b>${p[1]}</b><p>${p[2]}</p>${perkSoon(p) ? '<small>Tez orada</small>' : ''}</div></li>`).join('')}</ul>`;
 function offerHTML(d) {
   const plans = planMath(window.PLANS || []), low = Math.min(...plans.filter((x) => x.d).map((x) => x.month || x.p)), all = d.quizzes.filter((t) => ['reading', 'listening'].includes(t.skill)), free = all.filter((t) => !t.premium).length, mf = d.mocks.filter((x) => !x.premium && !x.locked).length, Y = `<i class="cm-y" role="img" aria-label="Bor">${ic('check', 16)}</i>`, N = '<i class="cm-n" role="img" aria-label="Yo\'q">–</i>';
   const soon = (t) => { const p = PERKS.find((x) => x[1] === t); return p && perkSoon(p) ? '<small>Tez orada</small>' : Y; };

@@ -73,13 +73,13 @@ const untilText = (until) => until > 4e12 ? 'doimiy' : new Date(until).toLocaleD
 const CONTACT = 'https://t.me/murojaat_u';
 const REVIEWS = 'https://t.me/topic_based_vocabulary/2488';
 const PERKS = [
-  ['words', "Collocations + o'zbekcha tarjima", "Yod olish uchun tayyor, tarjimasi bilan"],
-  ['practice', 'Hamma test va mocklar', "Premium testlar va keyin qo'shiladiganlari ham"],
-  ['listening', 'Listening Challenge', '27 kun: eshiting, takrorlang, yozing'],
-  ['reading', 'Collocations in Use I', '12 mavzu, 500 dan ortiq ibora'],
-  ['reading', 'Collocations in Use II', 'Yana 240 dan ortiq ibora, mashqlari bilan'],
-  ['free-articles', '42-Day Article Challenge', "Har kuni New Scientist'dan bitta maqola"],
-  ['speaking', 'Shadowing marafoni', '30 kun talaffuz va ohang ustida ishlaysiz'],
+  ['cards', "Collocations + o'zbekcha tarjima", "Yod olish uchun tayyor, tarjimasi bilan"],
+  ['tests', 'Hamma test va mocklar', "Premium testlar va keyin qo'shiladiganlari ham"],
+  ['ears', 'Listening Challenge', '27 kun: eshiting, takrorlang, yozing'],
+  ['book1', 'Collocations in Use I', '12 mavzu, 500 dan ortiq ibora'],
+  ['book2', 'Collocations in Use II', 'Yana 240 dan ortiq ibora, mashqlari bilan'],
+  ['paper', '42-Day Article Challenge', "Har kuni New Scientist'dan bitta maqola"],
+  ['mic', 'Shadowing marafoni', '30 kun talaffuz va ohang ustida ishlaysiz'],
 ];
 const premiumBanner = () => `<a class="plock" href="${me ? '#/practice/premium' : '#/signin'}">${ic('lock', 18)}<span><b>Bu bo'lim Premium bilan ochiladi</b><small>${me ? "Obuna bo'lsangiz, hammasi shu yerda ochiladi" : 'Avval saytga kiring'}</small></span><span class="go">${me ? "Tariflarni ko'rish" : 'Kirish'}</span></a>`;
 const skillTabs = () => '';
@@ -517,7 +517,7 @@ async function landing(idp) {
   ${idp}
 
   <section class="land-prem"><div><h2>Premium nima beradi</h2><p>Hamma testlar va o'zimiz tayyorlagan materiallar ochiladi.</p><a class="btn" href="#/practice/premium">Tariflarni ko'rish</a></div>
-    <ul class="plist">${PERKS.map(([k, t, d]) => `<li>${ib(k)}<b>${t}</b><span>${d}</span></li>`).join('')}</ul></section>
+    ${perkCards()}</section>
 
   <section class="land-qa"><h2>Ko'p so'raladigan savollar</h2>
   <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
