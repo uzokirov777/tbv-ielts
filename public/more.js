@@ -213,8 +213,42 @@ const premiumMini = () => `<a class="pmini" href="#/practice/premium">${ic('prem
 const featuresGrid = () => `<h2 class="sec">Saytda nimalar bor</h2><div class="flinks">${FEATURES.map(([k, t, d, h]) =>
   `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${ib(k)}<b>${t}</b><span>${d}</span></a>`).join('')}</div>`;
 
-const idpBanner = () => `<section class="regs one"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
-  <a class="banner" href="#/idp"><span class="logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><span class="rg-t"><b>IELTS</b><small>Shahar, kun va vaqtni tanlab, IDP yoki British Council orqali yozilasiz</small></span><span class="rg-go go-c">Sanani tanlash<i>${ic('arrow', 17)}</i></span></a></section>`;
+// IELTS'ga biz orqali yozilganlarga 3 oylik Premium bonusi
+const bonusPrice = () => { const x = PLANS.find((p) => p.d === 90); return x ? `<s>${som(x.p)} so'm</s>` : ''; };
+const bookArt = (k, n) => `<span class="bk bk${k}" aria-hidden="true"><span class="bk-c"><b>${n}</b>Topic-based<br>collocations<br>in use<small>${k === 1 ? 'I' : 'II'}</small></span><i></i></span>`;
+const bonusStage = () => `<div class="bn-art">${bookArt(1, '500+')}${bookArt(2, '240+')}<span class="bn-t t1">${ib('reading')}</span><span class="bn-t t2">${ib('listening')}</span><span class="bn-t t3">${ib('speaking')}</span></div>`;
+const idpBanner = () => `<section class="bn-wrap"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
+  <div class="bn"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span>
+    <p class="bn-k">IELTS'ga biz orqali yozilsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
+    <a class="btn go-c" href="#/idp">Sanani tanlash<i>${ic('arrow', 17)}</i></a></div>${bonusStage()}</div></section>`;
+const BONUS_IN = [['words', 'Collocations in Use I', "12 mavzu, 500+ ibora"], ['words', 'Collocations in Use II', '12 mavzu, 240+ ibora'], ['reading', 'Article Challenge', '42 kun, har kuni bitta maqola'], ['speaking', 'Shadowing marafoni', '30 kun talaffuz va intonatsiya'], ['listening', 'Stop-Repeat-Write', '27 kun: tinglang, takrorlang, yozing']];
+const bonusTop = () => `<section class="bn bn-top"><div class="bn-l"><p class="bn-k">Shu sahifa orqali yozilganlarga</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
+    <ol class="bn-s"><li>Pastdan kunni tanlab, rasmiy sahifada yoziling</li><li>Tasdiq xatining rasmini shu yerga yuklang</li><li>Tekshiramiz va Premium yoqiladi</li></ol></div>${bonusStage()}</section>`;
+// Tasdiqni yuklash oynasi
+async function bonusClaim() {
+  const box = $('#claim'); if (!box) return;
+  const b = await api('bonus').catch(() => null); if (!b || !box.isConnected) return;
+  const inside = `<ul class="bn-in">${BONUS_IN.map(([k, t, d]) => `<li>${ib(k)}<span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul>`, st = b.mine?.status;
+  const head = `<h2>Bonusni olish</h2>`;
+  let body;
+  if (!me) body = `<p>Ro'yxatdan o'tgach, tasdiq rasmini yuborish uchun saytga kiring.</p><a class="btn primary" href="#/signin">Kirish</a>`;
+  else if (b.forever) body = `<p>Sizda doimiy Premium bor, bonus kerak emas.</p>`;
+  else if (st === 'approved') body = `<p class="bn-ok">${ic('check', 18)} Bonusingiz yoqilgan. Imtihonda omad!</p>`;
+  else if (st === 'pending') body = `<p class="bn-ok">${ic('clock', 18)} Tasdig'ingizni tekshiryapmiz. Javobni shu yerda ko'rasiz, Telegram orqali kirgan bo'lsangiz bot ham yozadi.</p>`;
+  else body = `${st === 'rejected' ? `<p class="bn-no">Oldingi rasm qabul qilinmadi${b.mine.note ? ': ' + esc(b.mine.note) : ''}. To'g'ri rasmni qayta yuboring.</p>` : ''}<p>IDP yoki British Council yuborgan tasdiq xatining skrinshotini yuklang. Ism va imtihon kuni ko'rinsin, <b>pasport raqamini yopib qo'ying</b>.</p>
+    <label class="bn-up"><input type="file" id="bnf" accept="image/png,image/jpeg,image/webp,application/pdf"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span id="bnn">Tasdiq rasmini tanlang</span></label><button class="btn primary" id="bns">Bonusni so'rash</button><div class="err" role="alert"></div>`;
+  box.innerHTML = `<div>${head}${body}<p class="mute small">Bonus bir kishiga bir marta beriladi. Premium'ingiz bo'lsa, 3 oy ustiga qo'shiladi. Savol bo'lsa: <a href="${CONTACT}" target="_blank" rel="noopener">@murojaat_u</a></p></div><div><h3>Premium ichida</h3>${inside}</div>`;
+  const f = $('#bnf'); if (!f) return;
+  const err = (t) => (box.querySelector('.err').textContent = t), go = $('#bns');
+  f.onchange = () => { err(''); $('#bnn').textContent = f.files[0]?.name || 'Tasdiq rasmini tanlang'; f.parentElement.classList.toggle('has', !!f.files[0]); };
+  go.onclick = async () => {
+    const x = f.files[0]; if (!x) return err('Avval tasdiq rasmini tanlang'); if (x.size > 8e6) return err('Fayl 8 MB dan katta. Kichikroq skrinshot yuboring.');
+    go.disabled = true; err('');
+    const r = await fetch('/api/payments?plan=bonus&ext=' + encodeURIComponent(x.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: x }).catch(() => null);
+    if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, yana bir urinib ko'ring."); go.disabled = false; return; }
+    bonusClaim();
+  };
+}
 // Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
 const aboutPage = () => landing(idpBanner());
 async function home() { setTimeout(drawInst, 0); setTimeout(drawInst, 1500);
@@ -820,6 +854,7 @@ async function examPage() {
   const { dates, updated } = await api('dates');
   let prov = 'idp', city = store.get('exam:city') || 'Tashkent', slot = '', shift = 0, picked = '';
   app.innerHTML = `${pHero('idp', "IELTS'ga ro'yxatdan o'tish", "Tashkilot, shahar va kunni tanlang, qolganini rasmiy sahifada to'ldirasiz")}
+    ${bonusTop()}
     <div class="rg"><div class="rg-l">
       <h2>Tashkilot</h2>
       <div class="rg-p">${Object.entries(PROVIDERS).map(([k, p]) => `<button type="button" data-p="${k}"><img src="${LOGO[k]}" alt="${p.name}"><span class="rg-ok">${ic('check', 15)}</span></button>`).join('')}</div>
@@ -830,9 +865,11 @@ async function examPage() {
       <h2>Kun</h2>
       <div class="panel rg-k"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><p class="mute" id="none"></p></div>
       <p class="mute small">${updated ? 'Sanalar yangilangan: ' + new Date(updated).toLocaleDateString('ru-RU') + '. ' : ''}Joy bor-yo'qligini ro'yxatdan o'tish sahifasida ko'rib oling.</p>
-    </div><section class="tk" id="day" aria-live="polite"></section></div>`;
+    </div><section class="tk" id="day" aria-live="polite"></section></div><section class="bn-claim" id="claim"></section>`;
+  bonusClaim();
   const set = (box, h) => { if (box && box.innerHTML !== h) { box.innerHTML = h; box.classList.remove('new'); void box.offsetWidth; box.classList.add('new'); } };
-  $('#day').innerHTML = `<div class="tk-t"><img id="tkl" alt=""><small>Imtihon varaqangiz</small></div><div class="tk-b"><div><small>Shahar</small><b id="tkc"></b></div><div><small>Kun</small><b id="tkd"></b></div><div><small>Vaqt</small><b id="tks"></b></div><a class="btn primary" id="tkgo" target="_blank" rel="noopener"></a></div>`;
+  $('#day').innerHTML = `<div class="tk-t"><img id="tkl" alt=""><small>Imtihon varaqangiz</small></div><div class="tk-b"><div><small>Shahar</small><b id="tkc"></b></div><div><small>Kun</small><b id="tkd"></b></div><div><small>Vaqt</small><b id="tks"></b></div><p class="tk-g">+ 3 oylik Premium sovg'a</p><a class="btn primary" id="tkgo" target="_blank" rel="noopener"></a></div>`;
+  $('#tkgo').addEventListener('click', () => setTimeout(() => $('#claim')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400)); // qaytganida tasdiq yuklash joyi ko'rinib turadi
   const draw = () => {
     const mark = (sel, k, v) => $$(sel).forEach((b) => { b.classList.toggle('on', b.dataset[k] === v); b.setAttribute('aria-pressed', b.dataset[k] === v); });
     mark('[data-p]', 'p', prov); mark('[data-slot]', 'slot', slot); mark('[data-city]', 'city', city);

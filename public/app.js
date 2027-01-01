@@ -419,7 +419,7 @@ async function adminPayments() {
     <h2>Cheklar</h2>
     ${list.map((p) => `<div class="panel pay">
       <a href="/api/admin/receipt/${p.id}" target="_blank" rel="noopener" class="thumb">${/\.pdf$/.test(p.file) ? 'PDF' : `<img src="/api/admin/receipt/${p.id}" alt="Chek #${p.id}" loading="lazy">`}</a>
-      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id}, ${new Date(p.created).toLocaleString('uz-UZ')}, <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ', ' + som(p.amount) + " so'm" : ''}${p.note ? ', ' + esc(p.note) : ''}</div>
+      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id}, ${new Date(p.created).toLocaleString('uz-UZ')}, <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ', ' + som(p.amount) + " so'm" : p.amount === 0 ? ', 🎁 IELTS bonusi (hamkor kabinetida tekshiring)' : ''}${p.note ? ', ' + esc(p.note) : ''}</div>
         ${p.status === 'pending' && p.premium_until > Date.now() ? `<div class="mute small">Hozir Premium: ${untilText(p.premium_until)} — yangi muddat ustiga qo'shiladi</div>` : ''}
         ${p.status === 'pending' ? `<div class="paybtns"><button class="primary" data-ok="${p.id}">Tasdiqlash (${planName(p.plan_days ?? 0)} Premium)</button><button data-no="${p.id}">Rad etish</button></div>` : ''}</div></div>`).join('') || empty('premium', "Hozircha chek yo'q", "O'quvchilar chek yuborganda shu yerda va botda ko'rinadi.")}`;
   $('#cardform').onsubmit = async (e) => { e.preventDefault(); await api('admin/settings', Object.fromEntries(new FormData(e.target))); $('#saved').textContent = ' Saqlandi'; };

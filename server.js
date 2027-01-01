@@ -133,11 +133,13 @@ async function botSend0(chatId, text, photoFile, markup) {
   } catch (e) { console.error('Bot xabari yuborilmadi:', e.message); return false; }
 }
 // Yangi to'lov cheki: bazaga yozish va adminlarga tasdiqlash tugmalari bilan yuborish (sayt ham, bot ham shu yerdan o'tadi)
+// IELTS'ga bizning havola orqali yozilganlarga bonus: to'lovlar jadvalida amount=0 bo'lib turadi
+const BONUS = { d: 90, p: 0 };
 function submitPayment(user, plan, file, ext, full) {
   const pid = Number(q('INSERT INTO payments(user_id,file,created,plan_days,amount) VALUES(?,?,?,?,?)').run(user.id, file, Date.now(), plan.d, plan.p).lastInsertRowid);
   const who = user.tg_name || user.username;
   for (const a of q("SELECT username FROM users WHERE is_admin=1").all())
-    botSend(tgIdOf(a.username), `💳 Yangi to'lov cheki #${pid}\nFoydalanuvchi: ${who}\nTarif: ${planName(plan.d)}\nSumma: ${plan.p.toLocaleString('ru-RU')} so'm${user.premium_until > Date.now() ? `\n(Uzaytirish: hozirgi Premium ${fmtDate(user.premium_until)} gacha)` : ''}`, ext === '.pdf' ? null : full,
+    botSend(tgIdOf(a.username), `${plan.p ? `💳 Yangi to'lov cheki #${pid}` : `🎁 IELTS bonusi so'ralyapti #${pid}`}\nFoydalanuvchi: ${who}\nTarif: ${planName(plan.d)}\n${plan.p ? `Summa: ${plan.p.toLocaleString('ru-RU')} so'm` : "Hamkor kabinetida shu odam bizning havola orqali yozilganini tekshiring."}${user.premium_until > Date.now() ? `\n(Uzaytirish: hozirgi Premium ${fmtDate(user.premium_until)} gacha)` : ''}`, ext === '.pdf' ? null : full,
       { inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: 'pay:ok:' + pid }, { text: '❌ Rad etish', callback_data: 'pay:no:' + pid }]] });
   return pid;
 }
@@ -149,11 +151,11 @@ function decidePayment(id, approve, note) {
   if (approve) {
     q("UPDATE payments SET status='approved', decided=? WHERE id=?").run(Date.now(), id);
     const until = extendPremium(p.user_id, p.plan_days ?? 0);
-    botSend(tgIdOf(p.username), `✅ To'lovingiz tasdiqlandi! Top Exams Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Endi hamma narsa siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
+    botSend(tgIdOf(p.username), `${p.amount === 0 ? "🎁 IELTS bonusingiz tasdiqlandi!" : "✅ To'lovingiz tasdiqlandi!"} Top Exams Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Endi hamma narsa siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
   } else {
-    note = note || "Chek tasdiqlanmadi";
+    note = note || (p.amount === 0 ? "Ro'yxatdan o'tganingiz topilmadi" : "Chek tasdiqlanmadi");
     q("UPDATE payments SET status='rejected', note=?, decided=? WHERE id=?").run(note, Date.now(), id);
-    botSend(tgIdOf(p.username), `❌ To'lov tasdiqlanmadi: ${note}\nSavollar bo'lsa: @murojaat_u`);
+    botSend(tgIdOf(p.username), `❌ ${p.amount === 0 ? 'Bonus' : "To'lov"} tasdiqlanmadi: ${note}\nSavollar bo'lsa: @murojaat_u`);
   }
   return null;
 }
@@ -473,7 +475,7 @@ async function payStart(chatId, tg) {
   const say = (text, markup, html) => botCall('sendMessage', { chat_id: chatId, text, reply_markup: markup, ...(html ? { parse_mode: 'HTML' } : {}) });
   if (!me) return say("Avval saytga bir marta kiring, hisobingiz o'zi ochiladi.", openBtn('📚 Platformani ochish', '#/'));
   if (me.is_admin || me.premium_until >= FOREVER) return say("Sizda doimiy Premium bor ✅");
-  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳ Ozgina kuting, tayyor bo'lishi bilan yozaman.");
+  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending' AND COALESCE(amount,1)<>0").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳ Ozgina kuting, tayyor bo'lishi bilan yozaman.");
   if (!getSetting('card')) return say("Karta raqami hozircha kiritilmagan. Iltimos, admin bilan bog'laning 👇", adminBtn());
   const ps = plans();
   if (ps.length === 1) return payCard(chatId, tg, ps[0].d);
@@ -493,7 +495,7 @@ async function payReceipt(m) {
   const me = q('SELECT * FROM users WHERE username=?').get('tg_' + m.from.id);
   const plan = plans().find((x) => x.d === w.d);
   if (!me || !plan) return say("Qaytadan «💳 Premium to'lov qilish» tugmasini bosing.");
-  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳");
+  if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending' AND COALESCE(amount,1)<>0").get(me.id)) return say("Chekingiz tekshirilmoqda ⏳");
   const doc = m.document, ph = m.photo?.[m.photo.length - 1];
   const fid = ph?.file_id || doc?.file_id;
   const mime = doc?.mime_type || (ph ? 'image/jpeg' : '');
@@ -573,7 +575,7 @@ async function onUpdate(u) {
   if (cb?.data?.startsWith('plan:')) {
     await botCall('answerCallbackQuery', { callback_query_id: cb.id });
     const me = q('SELECT * FROM users WHERE username=?').get('tg_' + cb.from.id);
-    if (!me || q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(me.id)) return payStart(cb.message.chat.id, cb.from);
+    if (!me || q("SELECT 1 FROM payments WHERE user_id=? AND status='pending' AND COALESCE(amount,1)<>0").get(me.id)) return payStart(cb.message.chat.id, cb.from);
     return payCard(cb.message.chat.id, cb.from, Number(cb.data.slice(5)));
   }
   if (cb?.data?.startsWith('pay:')) {
@@ -1322,12 +1324,15 @@ async function api(req, res, url) {
     }
     case 'GET /api/pay-info':
       return send(res, 200, { card: getSetting('card'), holder: getSetting('holder'), price: plans()[0].p, plans: plans(),
-        mine: user ? q('SELECT id,status,note,created,plan_days,amount FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 1').get(user.id) || null : null });
+        mine: user ? q('SELECT id,status,note,created,plan_days,amount FROM payments WHERE user_id=? AND COALESCE(amount,1)<>0 ORDER BY id DESC LIMIT 1').get(user.id) || null : null });
+    case 'GET /api/bonus':
+      return send(res, 200, { days: BONUS.d, mine: user ? q('SELECT status,note,created FROM payments WHERE user_id=? AND amount=0 ORDER BY id DESC LIMIT 1').get(user.id) || null : null, forever: !!user && (!!user.is_admin || user.premium_until >= FOREVER) });
     case 'POST /api/payments': {
       need();
       if (user.is_admin || user.premium_until >= FOREVER) fail(400, 'Sizda doimiy Premium bor');
-      const plan = plans().find((x) => x.d === Number(url.searchParams.get('plan'))) || fail(400, 'Tarifni tanlang');
-      if (q("SELECT 1 FROM payments WHERE user_id=? AND status='pending'").get(user.id)) fail(400, 'Chekingiz tekshirilmoqda, biroz kuting');
+      const bonus = url.searchParams.get('plan') === 'bonus', plan = bonus ? BONUS : plans().find((x) => x.d === Number(url.searchParams.get('plan'))) || fail(400, 'Tarifni tanlang');
+      if (bonus && q("SELECT 1 FROM payments WHERE user_id=? AND status='approved' AND amount=0").get(user.id)) fail(400, 'Bu bonus bir marta beriladi');
+      if (q(`SELECT 1 FROM payments WHERE user_id=? AND status='pending' AND COALESCE(amount,1)${bonus ? '=' : '<>'}0`).get(user.id)) fail(400, bonus ? "Tasdig'ingiz tekshirilmoqda, biroz kuting" : 'Chekingiz tekshirilmoqda, biroz kuting');
       if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
       const ext = { png: '.png', jpg: '.jpg', jpeg: '.jpg', webp: '.webp', pdf: '.pdf' }[String(url.searchParams.get('ext')).toLowerCase()];
       if (!ext) fail(400, 'Chek rasmini (JPG, PNG) yoki PDF yuklang');
