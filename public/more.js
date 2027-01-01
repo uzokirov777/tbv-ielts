@@ -282,8 +282,10 @@ function giftLive() {
     const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); open(); } }, { threshold: .45 }); o.observe(s);
   });
 }
+// boshqa tashkilot sahifasiga o'tish qatori (kartaning tepasida)
+const provRow = (to) => `<a class="pv" href="#/${to}"><img src="${LOGO[to]}" alt="${PROVIDERS[to].name}"><span>${to === 'bc' ? "British Council'da topshirasizmi?" : "IDP'da topshirasizmi?"}</span>${ic('arrow', 20)}</a>`;
 const idpBanner = () => `<section class="bn-wrap"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
-  <div class="bn"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"></span>
+  ${provRow('bc')}<div class="bn"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"></span>
     <p class="bn-k">IDP'da IELTS'ga biz yoki bizning havolamiz orqali ro'yxatdan o'tsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
     <p class="bn-k bn-k2">Bular ham bepul:</p>
     <ul class="bn-m">${['Sanani bepul ko\'chirish', 'IDP markazida bepul mock', "7+ olganlarga imtihon pulini qaytarishda yordam"].map((t) => `<li>${ic('check', 16)}${t}</li>`).join('')}</ul>
@@ -1037,7 +1039,7 @@ async function examPage(prov = 'idp') {
   const { dates, updated } = await api('dates');
   const bc = prov === 'bc'; let city = store.get('exam:city') || 'Tashkent', slot = '', shift = 0, picked = '';
   app.innerHTML = `${bc ? pHero('', "British Council'da IELTS", "Ro'yxatdan o'tish British Council'ning rasmiy saytida bo'ladi") : pHero('', "IDP'da IELTS'ga ro'yxatdan o'tish", "Shahar va kunni tanlang, qolganini IDP saytida to'ldirasiz")}
-    ${bonusTop(prov)}
+    ${provRow(bc ? 'idp' : 'bc')}${bonusTop(prov)}
     <div class="rg"><div class="rg-l">
       <h2>Shahar</h2>
       <div class="rg-c">${CITIES.map((c) => `<button type="button" data-city="${c}">${ic('check', 16)}<span>${CITY_UZ[c]}</span></button>`).join('')}</div>
