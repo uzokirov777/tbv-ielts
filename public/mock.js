@@ -113,7 +113,7 @@ async function fixRun(id, pi) {
     if ($('#again')) $('#again').onclick = () => route();
   };
   const onMsg = (e) => { const m = e.data; if (e.source !== fr.contentWindow || !m?.tx) return;
-    if (m.t === 'ready') { $('.hx .loading')?.remove(); send({ t: 'enter', fix: ns }); } if (m.t === 'bar') $('.hx')?.classList.add('one'); if (m.t === 'back') location.hash = '#/mistakes'; if (m.t === 'ask') send({ t: 'submit' }); if (m.t === 'result') finish(m.rows); };
+    if (m.t === 'ready') { $('.hx .loading')?.remove(); send({ t: 'enter', fix: ns }); } if (m.t === 'bar') $('.hx')?.classList.add('one'); if (m.t === 'back') location.hash = '#/mistakes'; if (m.t === 'word') saveWord(m, name[0], send); if (m.t === 'ask') send({ t: 'submit' }); if (m.t === 'result') finish(m.rows); };
   addEventListener('message', onMsg); $('#hsend').onclick = () => send({ t: 'submit' });
   cleanup = () => { removeEventListener('message', onMsg); document.body.classList.remove('in-exam', 'in-html'); };
 }
@@ -363,15 +363,7 @@ async function dashboard() {
   const current = done.length ? ieltsRoundC(done.slice(0, 5).reduce((n, a) => n + a.band, 0) / Math.min(done.length, 5)) : null;
 
   // Bugungi reja (haftalik rejaning bugungi kuni)
-  const today = p.days[0], tasks = today.tasks;
-  const nDone = tasks.filter((t) => t.done).length, all = tasks.length > 0 && nDone === tasks.length;
-  const DOWS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
-  const week = (me.week || []).map((on, i) => `<span class="wd${on ? ' on' : ''}${i === 6 ? ' now' : ''}" >${DOWS[new Date(Date.now() - (6 - i) * 864e5).getDay()]}</span>`).join('');
-  const plan = `<div class="panel plan${all ? ' all' : ''}"><div class="row"><div><h3>${all ? 'Bugungi reja bajarildi!' : 'Bugungi reja'}</h3>
-      <div class="pstreak"><span class="fire">Streak: ${me.streak || 0} kun</span><span class="wds">${week}</span>${me.best > 1 ? `<small class="mute">rekord ${me.best}</small>` : ''}${me.time ? `<a class="ptime" href="#/leaderboard">Bugun ${fmtT(me.time.today)} shug'ullandingiz</a>` : ''}</div></div>
-      ${tasks.length ? `<span class="pring"><b>${nDone}/${tasks.length}</b></span>` : ''}</div>
-    ${today.exam ? "<p><b>Bugun imtihon.</b> Bugun dars qilmang, omad!</p>" : tasks.map((t) => taskRow(t, p)).join('')}
-    <p class="plink"><a href="#/plan">Haftalik reja</a></p></div>`;
+  const plan = dailyBlock(p);
 
   // Maqsad va imtihon sanasi
   let goal;
@@ -395,13 +387,13 @@ async function dashboard() {
   const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}">${ib(r.kind === 'material' ? 'reading' : r.skill)}<span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || { speaking: 'Speaking', tkt: 'TKT' }[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
       ${r.locked ? `<span class="badge gold">Premium</span>` : ''}</a>`).join('')}</div>` : '';
 
-  const wr = $('#whrec'), ring = $('#whr'); if (wr) wr.innerHTML = recCard(p);
+  const wr = $('#whrec'), ring = $('#whr'); if (wr) { wr.innerHTML = p.daily.all || p.days[0].exam ? recCard(p) : ''; wr.hidden = !wr.innerHTML; } // avval kunlik vazifa, tavsiya undan keyin
   if (ring) { // hozirgi band maqsadga nisbatan
     const g = me.goal, f = current == null ? 0 : Math.min(1, current / (g || 9));
     ring.innerHTML = `<svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="60"/><circle class="v" cx="70" cy="70" r="60" pathLength="100" style="--f:${Math.round(f * 100)}"/></svg><div><small>${current == null ? 'Bandingiz' : 'Hozir'}</small><b>${current == null ? '?' : current.toFixed(1)}</b><small>${g ? `maqsad ${g.toFixed(1)}` : '<a href="#/" id="whgoal">maqsad qo\'yish</a>'}</small></div>`;
     const wg = $('#whgoal'); if (wg) wg.onclick = (e) => { e.preventDefault(); $('#goalForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   }
-  box.innerHTML = `${wr ? '' : recCard(p)}<div class="dash2">${plan}${goal}</div>`; bindRec(p);
+  box.innerHTML = `${wr ? '' : recCard(p)}${plan}<div class="dash1">${goal}</div>`; bindRec(p); dailyLive(p);
   const feats = $('#feats'); if (feats && done.length < 3) feats.innerHTML = featuresGrid();
   const rbox = $('#recent'); if (rbox) rbox.innerHTML = recent;
 

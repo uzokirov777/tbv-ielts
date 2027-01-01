@@ -74,6 +74,7 @@ const kvStore = (space, ttl) => ({
   delete(k) { q('DELETE FROM kv WHERE k=?').run(space + ':' + k); },
 });
 db.exec('CREATE TABLE IF NOT EXISTS ref_pending(tg_id INTEGER PRIMARY KEY, ref_by INTEGER, created INTEGER)');
+for (const col of ['ctx TEXT', 'src TEXT', 'created INTEGER']) { try { db.exec('ALTER TABLE words ADD COLUMN ' + col); } catch {} } // matndan saqlangan so'z: qaysi gapda uchragani
 db.exec('CREATE TABLE IF NOT EXISTS colloc_days(user_id INTEGER, day TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(user_id, day))');
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const BOT_USERNAME = (process.env.BOT_USERNAME || '').replace(/^@/, '');
@@ -790,7 +791,7 @@ function mistakesOf(uid) {
 db.exec('CREATE TABLE IF NOT EXISTS points(user_id INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, n INTEGER NOT NULL, aid INTEGER, created INTEGER NOT NULL, PRIMARY KEY(user_id, kind, ref))');
 db.exec('CREATE INDEX IF NOT EXISTS points_when ON points(created)');
 db.exec('CREATE TABLE IF NOT EXISTS overtaken(user_id INTEGER PRIMARY KEY, day TEXT)');
-const PTS = { ok: 2, part: 5, writing: 10, mock: 30, fix: 1, week: 50, time: 5, timeMax: 30 };
+const PTS = { ok: 2, part: 5, writing: 10, mock: 30, fix: 1, week: 50, time: 5, timeMax: 30, daily: 15 };
 const LEVELS = [['Boshlovchi', 0], ['Izlanuvchi', 200], ['Kuchli', 800], ['Usta', 2500], ['Chempion', 6000]];
 const levelOf = (p) => { let i = 0; while (LEVELS[i + 1] && p >= LEVELS[i + 1][1]) i++; return { i, name: LEVELS[i][0], from: LEVELS[i][1], next: LEVELS[i + 1]?.[1] ?? null, nextName: LEVELS[i + 1]?.[0] ?? null }; };
 const TIME_PTS = `MIN(${PTS.timeMax}, (s.sec/600)*${PTS.time})`;
@@ -879,9 +880,9 @@ function adviceOf(user) {
     .map((a) => ({ ...a, rows: (a.result && ['reading', 'listening'].includes(a.skill) && JSON.parse(a.result).rows) || [] }));
   const quizzes = q("SELECT id, skill, title, data, premium FROM quizzes WHERE hidden=0 AND skill IN ('reading','listening')").all()
     .filter((t) => prem || !t.premium).map((t) => {
-      const items = quizItems(JSON.parse(t.data)), types = new Map();
+      const data = JSON.parse(t.data), items = quizItems(data), types = new Map();
       for (const i of items) if (i.type) types.set(typeKey(i.type), (types.get(typeKey(i.type)) || 0) + 1);
-      return { id: t.id, skill: t.skill, title: t.title, count: items.length, types };
+      return { id: t.id, skill: t.skill, title: t.title, count: items.length, types, np: data.parts.length };
     });
   const last = new Map(); // test -> oxirgi ishlangan vaqti
   for (const a of att) if (a.rows.length && !last.has(a.test_id)) last.set(a.test_id, a.created);
@@ -918,6 +919,24 @@ function adviceOf(user) {
     typing: !!q('SELECT 1 FROM typing WHERE user_id=? AND created>=?').get(user.id, t0),
     mock: q('SELECT * FROM mock_runs WHERE user_id=? AND created>=?').all(user.id, t0).some((r) => { const v = runView(r, user); return v && !v.next; }),
   };
+  // --- kunlik vazifa: bitta passage, 10 ta ibora, 3 ta eski xato. Kun davomida almashib qolmasligi uchun bugungi natijalar tanlovga ta'sir qilmaydi
+  const daily = { tasks: [], pts: PTS.daily };
+  {
+    const old = new Map(), wk = weakIn(typeStats(before.filter((a) => a.rows.length))), now1 = att.find((a) => a.skill === 'reading' && a.created >= t0);
+    for (const a of before) if (!old.has(a.test_id)) old.set(a.test_id, a.created);
+    const one = quizzes.filter((t) => t.skill === 'reading' && t.np === 1).sort((a, b) => old.has(a.id) - old.has(b.id) || (wk ? (b.types.get(wk.key) || 0) - (a.types.get(wk.key) || 0) : 0) || (old.get(a.id) || 0) - (old.get(b.id) || 0) || a.id - b.id)[0];
+    const T = daily.tasks, t = now1 ? { id: now1.test_id, title: quizzes.find((x) => x.id === now1.test_id)?.title } : one;
+    if (t) T.push({ kind: 'reading', id: t.id, title: t.title || null, n: now1 ? 1 : 0, need: 1, min: 20 });
+    const cn = q('SELECT n FROM colloc_days WHERE user_id=? AND day=?').get(user.id, tday(now))?.n || 0, { open, prog } = collocRows(user);
+    const cneed = Math.min(COLLOC_DAILY, cn + open.filter((r) => { const p = prog.get(r.id); return !p || (p.due <= now && p.box < 5); }).length);
+    if (cneed) T.push({ kind: 'colloc', n: Math.min(cn, cneed), need: cneed });
+    const ms = mistakesOf(user.id).filter((x) => x.skill !== 'tkt' && x.created < t0), fx = q('SELECT COUNT(*) n FROM fixed WHERE user_id=? AND created>=?').get(user.id, t0).n, mneed = Math.min(3, fx + ms.length), h = ms.find((x) => x.html);
+    if (mneed) T.push({ kind: 'mistakes', n: Math.min(fx, mneed), need: mneed, go: h ? `${h.quiz}/${h.pi}` : null });
+    else T.push({ kind: 'typing', n: doneToday.typing ? 1 : 0, need: 1 });
+    T.forEach((x) => { x.done = x.n >= x.need; });
+    daily.done = T.filter((x) => x.done).length; daily.all = T.length > 1 && daily.done === T.length;
+    if (daily.all) addPts(user.id, 'daily', tday(now), PTS.daily, null, now);
+  }
   const used = [], days = [];
   for (let i = 0; i < 7; i++) {
     const ms = day0 + i * 864e5, dow = new Date(ms).getUTCDay(), date = new Date(ms).toISOString().slice(0, 10), toExam = soon == null ? null : soon - i;
@@ -929,24 +948,24 @@ function adviceOf(user) {
       if (t && !(i === 0 && doneToday[sk])) used.push(t.id);
       return { kind: sk, id: t?.id || null, title: t?.title || null };
     };
-    const small = [(mist || (i === 0 && doneToday.mistakes)) && 'mistakes', colloc && 'colloc', writing && 'typing'].filter(Boolean);
-    const light = [small[dow % (small.length || 1)], small[(dow + 1) % (small.length || 1)]].filter((x, n, a) => x && a.indexOf(x) === n);
     let list;
-    if (toExam === 1) list = light.map((kind) => ({ kind }));
+    if (toExam === 1) list = [];
     else {
       const [A, B] = [ordr[0], ordr[1] || ordr[0]];
       const wr = (user.focus === 'writing' ? { 0: 2, 2: 1, 4: 2 } : { 2: 1, 4: 2 })[dow]; // o'quvchi Writing qiyin degan bo'lsa, haftada 3 kun
       const main = wr && writing ? { kind: 'writing', part: wr } : dow === 6 && mocks ? { kind: 'mock' } : quizTask({ 1: A, 2: A, 3: B, 4: B, 5: A, 6: B, 0: A }[dow]);
-      list = [main, ...(dow === 0 ? light : light.slice(0, 1)).map((kind) => ({ kind }))].filter(Boolean);
+      list = [main].filter(Boolean);
       // 3 ta topshiriq: ikkinchi asosiy mashq qo'shiladi (mock kuni emas)
-      if (load === 3 && list.length < 3 && main && main.kind !== 'mock') {
+      if (load === 3 && main && main.kind !== 'mock') {
         const extra = main.kind === 'writing' ? ordr[0] : ordr.find((x) => x !== main.kind);
-        if (extra) list.splice(1, 0, quizTask(extra)); else if (light[1]) list.push({ kind: light[1] });
+        if (extra) list.push(quizTask(extra));
       }
     }
-    days.push({ date, dow, tasks: list.map((t) => ({ ...t, done: i === 0 && !!doneToday[t.kind] })) });
+    list = list.filter((t) => t && !(t.kind === 'reading' && daily.tasks.some((x) => x.kind === 'reading'))); // Reading kunlik vazifaning ichida bor
+    days.push({ date, dow, tasks: [...(i === 0 ? daily.tasks : [{ kind: 'daily' }]), ...list.map((t) => ({ ...t, more: true, done: i === 0 && !!doneToday[t.kind] }))] });
   }
-  return { rec, weak: weak && { name: weak.name, pct: weak.pct, ok: weak.ok, n: weak.n }, tested: rl.length, current, goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, left: soon, load, collocN: COLLOC_DAILY, mistakes: mist, days };
+  const words = q('SELECT COUNT(*) n, COALESCE(SUM(due<=?),0) due FROM words WHERE user_id=?').get(now, user.id);
+  return { rec, weak: weak && { name: weak.name, pct: weak.pct, ok: weak.ok, n: weak.n }, tested: rl.length, current, goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, left: soon, load, collocN: COLLOC_DAILY, mistakes: mist, days, words, daily };
 }
 // --- mock exam (Listening -> Reading -> Writing)
 const stageMin = (sk, parts) => (sk === 'writing' ? 60 : sk === 'listening' ? Math.ceil(parts * 7.5) : parts * 20);
@@ -1561,13 +1580,23 @@ async function api(req, res, url) {
     }
     case 'GET /api/words':
       need();
-      return send(res, 200, { words: q('SELECT id,word,meaning,box,due FROM words WHERE user_id=? ORDER BY id DESC').all(user.id),
+      return send(res, 200, { words: q('SELECT id,word,meaning,box,due,ctx,src FROM words WHERE user_id=? ORDER BY id DESC').all(user.id),
         sets: q('SELECT id,title,data FROM wordsets ORDER BY id').all().map((s) => ({ id: s.id, title: s.title, count: JSON.parse(s.data).length })) });
     case 'POST /api/words': {
       need();
       const b = await readJson(req);
-      if (!str(b.word, 100)) fail(400, "So'z kiriting");
-      q('INSERT OR IGNORE INTO words(user_id,word,meaning) VALUES(?,?,?)').run(user.id, str(b.word, 100), str(b.meaning, 300));
+      const word = str(b.word, 100).replace(/\s+/g, ' ').trim(); if (!word) fail(400, "So'z kiriting");
+      const had = q('SELECT id, meaning FROM words WHERE user_id=? AND lower(word)=lower(?)').get(user.id, word); if (had) return send(res, 200, { ok: true, id: had.id, had: true, meaning: had.meaning });
+      if (q('SELECT COUNT(*) n FROM words WHERE user_id=?').get(user.id).n >= 3000) fail(400, "Lug'atda 3000 ta so'z bor, avval keraksizlarini o'chiring");
+      // tarjimasi o'zimizning ibora va to'plamlarda bo'lsa, tayyor qo'yiladi
+      let mean = str(b.meaning, 300); const low = word.toLowerCase();
+      if (!mean) { mean = q('SELECT uz FROM colloc WHERE lower(phrase)=?').get(low)?.uz || ''; if (!mean) for (const w of q('SELECT data FROM wordsets').all()) { const x = JSON.parse(w.data).find(([k]) => String(k).toLowerCase() === low); if (x) { mean = String(x[1] || ''); break; } } }
+      const nid = Number(q('INSERT INTO words(user_id,word,meaning,ctx,src,created) VALUES(?,?,?,?,?,?)').run(user.id, word, mean, str(b.ctx, 320) || null, str(b.src, 120) || null, Date.now()).lastInsertRowid);
+      return send(res, 200, { ok: true, id: nid, meaning: mean });
+    }
+    case 'POST /api/words/:id': {
+      need(); const b = await readJson(req);
+      if (!q('UPDATE words SET meaning=? WHERE id=? AND user_id=?').run(str(b.meaning, 300), id, user.id).changes) fail(404, "So'z topilmadi");
       return send(res, 200, { ok: true });
     }
     case 'POST /api/words/:id/review': {
@@ -1789,6 +1818,18 @@ async function api(req, res, url) {
       const run = q('SELECT * FROM mock_runs WHERE id=? AND user_id=?').get(id, user.id) || fail(404, 'Topilmadi');
       return send(res, 200, runView(run, user) || fail(404, 'Mock o\'chirilgan'));
     }
+    case 'POST /api/attempts/:id/card': { // natija rasmi botga yuboriladi, o'quvchi u yerdan ulashadi
+      need();
+      const a = q("SELECT * FROM attempts WHERE id=? AND user_id=? AND status='done'").get(id, user.id) || fail(404, 'Topilmadi');
+      if (req.headers['content-type'] !== 'image/png') fail(415, "Noto'g'ri so'rov");
+      const chunks = []; let size = 0;
+      for await (const c of req) { if ((size += c.length) > 5e6) fail(413, 'Rasm juda katta'); chunks.push(c); }
+      const tg = tgIdOf(user.username); if (!tg) fail(400, "Rasmni botga yuborish faqat Telegram orqali kirganlar uchun");
+      const file = path.join(os.tmpdir(), `tbv-card-${a.id}.png`); fs.writeFileSync(file, Buffer.concat(chunks));
+      const ok = await botSend(tg, `${JSON.parse(a.snapshot).title}${a.band != null ? `: taxminiy band ${a.band}` : ''}\n\nRasmni do'stlaringizga yuboring yoki story'ga qo'ying.\ntopexams.uz`, file);
+      fs.rm(file, () => {}); if (!ok) fail(502, "Botga yuborib bo'lmadi");
+      return send(res, 200, { ok: true });
+    }
     case 'POST /api/mock-runs/:id/cert': {
       need();
       const run = q('SELECT * FROM mock_runs WHERE id=? AND user_id=?').get(id, user.id) || fail(404, 'Topilmadi');
@@ -1957,7 +1998,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/og.jpg': 'og.jpg', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 async function handler(req, res) {

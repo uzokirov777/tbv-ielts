@@ -21,6 +21,7 @@ const ICONS = {
   lessons: '<path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/>',
   shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   cap: '<path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/>',
@@ -40,7 +41,7 @@ const ICONS = {
 };
 const ic = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const ib = (n) => `<span class="ib ib-${n}">${ic(n, 20)}</span>`; // ramkadagi belgi katagi
-const href = (k) => '#/' + (k === 'writing' ? 'practice/writing' : k === 'words' ? 'vocabulary' : k === 'club' ? 'club' : 'practice/' + k);
+const href = (k) => '#/' + (k === 'writing' ? 'practice/writing' : k === 'words' ? 'words' : k === 'club' ? 'club' : 'practice/' + k);
 const TABS = [['cd-tests', 'CD IELTS Tests', 'practice'], ['collocations', 'Collocations', 'words'], ['books', 'TBV Books', 'reading'],
   ['writing-questions', 'Writing savollari', 'writing'], ['shadowing', 'Shadowing', 'speaking'], ['articles', 'Article Challenge', 'free-articles'], ['stop-repeat-write', 'Stop-Repeat-Write', 'listening'], ['bonus', 'Bonus', 'premium']];
 const TAB_SECTION = { 'stop-repeat-write': 'listening' }; // material bo'lim kaliti
@@ -634,7 +635,7 @@ async function leaderboardPage() {
   const need = m?.ahead ? m.gap + 1 : 0;
   const mine = m ? `<section class="lb-me"><div class="lb-me1"><span>Darajangiz</span><b>${m.name}</b><div class="lb-bar"><i style="width:${m.next ? Math.max(2, ((m.total - m.from) / (m.next - m.from)) * 100) : 100}%"></i></div><small>${m.next ? `${m.total} ball. ${m.nextName} darajasigacha ${m.next - m.total} ball` : `${m.total} ball. Eng yuqori daraja`}</small></div>
     <div class="lb-me2">${m.admin ? `<b>Siz adminsiz</b><small>Reytingda faqat o'quvchilar ko'rinadi.</small>` : m.rank ? `<b>${m.rank}-o'rin, ${m.week} ball</b><small>${m.ahead ? `Oldingizda ${esc(m.ahead)}. O'zib ketish uchun ${need} ball kerak${need <= 25 ? ', bitta passage yetadi' : ''}.` : "Siz birinchisiz. Shu zaylda davom eting!"}</small>` : `<b>Bu hafta ballingiz yo'q</b><small>Bitta test ishlasangiz, ro'yxatga tushasiz.</small>`}<a class="btn primary" href="#/practice/reading">Ball yig'ish</a></div></section>` : '';
-  const rules = [[P.ok, "har bir to'g'ri javob"], [P.part, 'har bir passage yoki Listening qismi'], [P.mock, "mock examni oxirigacha ishlash"], [P.fix, "Xatolar daftaridan tuzatilgan xato"], [P.time, `har 10 daqiqa mashq, kuniga ${P.timeMax} ballgacha`], [P.week, '7 kun ketma-ket test ishlash']];
+  const rules = [[P.ok, "har bir to'g'ri javob"], [P.part, 'har bir passage yoki Listening qismi'], [P.mock, "mock examni oxirigacha ishlash"], [P.fix, "Xatolar daftaridan tuzatilgan xato"], [P.time, `har 10 daqiqa mashq, kuniga ${P.timeMax} ballgacha`], [P.daily, 'kunlik vazifani to\'liq bajarish'], [P.week, '7 kun ketma-ket test ishlash']];
   const draw = () => {
     const rest = r.top.slice(3, lbAll ? 100 : 10), out = !lbAll && r.me && r.me.rank > 10;
     app.innerHTML = `${me ? meTabs('leaderboard') : `<h1>Haftalik reyting</h1>`}
@@ -683,11 +684,19 @@ async function openSection(section) {
   app.innerHTML = (section === 'idp' ? `<div class="hero hero-sm"><span class="tile">${ic('idp', 26)}</span><div><h1>IELTS'ga ro'yxatdan o'tish</h1><p>Imtihon sanalari va yordam</p></div></div>` : skillTabs(section)) + (items.map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || '<p class="mute">Hozircha material yo\'q.</p>');
 }
 
+// tanlangan qisqa bo'lak (5 so'zgacha) va u turgan gap
+function wordIn(range) {
+  const cl = (s) => s.replace(/\s+/g, ' ').trim(), w = cl(range.toString()).replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ''); if (!w || w.length > 50 || w.split(' ').length > 5) return null;
+  let el = range.commonAncestorContainer; if (el.nodeType === 3) el = el.parentElement; el = el.closest('p,li,td,h1,h2,h3,h4,label') || el;
+  const t = cl(el.textContent.split(/\n+/).find((s) => cl(s).includes(w)) || el.textContent), i = t.indexOf(w); if (i < 0) return { word: w };
+  const a = Math.max(t.lastIndexOf('. ', i), t.lastIndexOf('? ', i), t.lastIndexOf('! ', i)) + 1, z = t.slice(i + w.length).search(/[.!?](\s|$)/), c = t.slice(a, z < 0 ? undefined : i + w.length + z + 1).trim();
+  return { word: c.startsWith(w) && /^[A-Z][a-z]/.test(w) && !/ [A-Z]/.test(w) ? w[0].toLowerCase() + w.slice(1) : w, ctx: c.length > 300 ? '' : c };
+}
 // Belgilash menyusi: mousedown/touchstart bilan yopiladi (click emas)
 function highlighter(root) {
   const pop = document.createElement('div');
   pop.className = 'pop'; pop.hidden = true;
-  pop.innerHTML = '<button type="button" data-a="mark">Belgilash</button>';
+  pop.innerHTML = '<button type="button" data-a="mark">Belgilash</button><button type="button" data-a="word">Lug\'atga</button>';
   document.body.append(pop);
   let range;
   const open = () => setTimeout(() => {
@@ -695,6 +704,7 @@ function highlighter(root) {
     if (!sel.rangeCount || sel.isCollapsed || !root.contains(sel.anchorNode) || !root.contains(sel.focusNode)) return;
     range = sel.getRangeAt(0).cloneRange();
     const r = range.getBoundingClientRect();
+    const w = wordIn(range); pop.querySelector('[data-a=word]').hidden = !w; pop.querySelector('[data-a=word]').textContent = "Lug'atga";
     pop.hidden = false;
     pop.style.left = Math.max(8, r.left) + 'px'; pop.style.top = Math.max(8, r.top - 50) + 'px';
   }, 10);
@@ -705,7 +715,7 @@ function highlighter(root) {
   pop.onclick = async (e) => {
     const a = e.target.dataset.a, text = range.toString().trim();
     if (a === 'mark') { try { const m = document.createElement('mark'); m.append(range.extractContents()); range.insertNode(m); } catch {} }
-    if (a === 'word' && text) await api('words', { word: text.slice(0, 100) });
+    if (a === 'word') { const w = wordIn(range), b = e.target; getSelection().removeAllRanges(); try { if (w) await api('words', { ...w, src: $('.exam-top b')?.textContent || '' }); b.textContent = "Lug'atingizga qo'shildi"; } catch (x) { b.textContent = "Saqlab bo'lmadi"; } return setTimeout(() => { pop.hidden = true; }, 1300); }
     pop.hidden = true; getSelection().removeAllRanges();
   };
   return () => { pop.remove(); document.removeEventListener('mousedown', away); document.removeEventListener('touchstart', away); };
@@ -846,27 +856,90 @@ function speaking(t) {
 }
 
 // ---------- Lug'at ----------
-async function vocabulary() {
+// test matnidan so'z saqlash (ht.js dan xabar keladi)
+async function saveWord(msg, title, send) {
+  try { await api('words', { word: String(msg.w || ''), ctx: String(msg.c || ''), src: title }); send({ t: 'worded', ok: true }); TG?.HapticFeedback?.impactOccurred('light'); } catch { send({ t: 'worded', ok: false }); }
+}
+const wdCtx = (w, blank) => { const c = esc(w.ctx || ''), i = c.toLowerCase().indexOf(esc(w.word).toLowerCase()), n = esc(w.word).length; return i < 0 ? c : `${c.slice(0, i)}${blank ? '<u></u>' : `<mark>${c.slice(i, i + n)}</mark>`}${c.slice(i + n)}`; };
+const gtr = (w) => `https://translate.google.com/?sl=en&tl=uz&op=translate&text=${encodeURIComponent(w)}`;
+async function wordsPage() {
   if (!me) return signin();
-  const { words: list, sets } = await api('words');
-  const due = list.filter((w) => w.due <= Date.now());
-  app.innerHTML = `<div class="hero hero-sm"><span class="tile">${ic('words', 26)}</span><div><h1>Vocabulary</h1><p>Shaxsiy lug'at, takrorlash kartalari va akademik so'z to'plamlari</p></div></div>
-    <div class="panel"><div class="row"><b>${list.length} ta so'z, ${due.length} tasi takrorlashga tayyor</b><button class="primary" id="review" ${due.length ? '' : 'disabled'}>Takrorlash</button></div></div>
-    <div id="card"></div>
-    <form class="panel"><input name="word" placeholder="Yangi so'z" required style="margin-bottom:8px"><input name="meaning" placeholder="Tarjimasi"><button class="primary wide">Qo'shish</button></form>
-    ${sets.length ? `<h3>Akademik to'plamlar</h3><div class="grid">${sets.map((s) => `<div class="card"><h3>${esc(s.title)}</h3><div class="mute">${s.count} ta so'z</div><button data-set="${s.id}">Lug'atimga qo'shish</button></div>`).join('')}</div>` : ''}
-    <h3>Mening so'zlarim</h3>${list.map((w) => `<div class="panel row"><span><b>${esc(w.word)}</b> — ${esc(w.meaning || '')}</span><button data-del="${w.id}">✕</button></div>`).join('')}`;
-  $('form').onsubmit = async (e) => { e.preventDefault(); await api('words', Object.fromEntries(new FormData(e.target))); vocabulary(); };
-  $$('[data-set]').forEach((b) => (b.onclick = async () => { await api(`sets/${b.dataset.set}/add`, {}); vocabulary(); }));
-  $$('[data-del]').forEach((b) => (b.onclick = async () => { await api(`words/${b.dataset.del}/delete`, {}); vocabulary(); }));
-  const card = (i) => {
-    const w = due[i];
-    if (!w) return vocabulary();
-    $('#card').innerHTML = `<div class="panel" style="text-align:center"><h2>${esc(w.word)}</h2><p id="m" hidden>${esc(w.meaning || "(tarjima yo'q)")}</p><button id="flip">Javobni ko'rsatish</button> <button data-k="0">Bilmadim</button> <button class="primary" data-k="1">Bildim</button></div>`;
-    $('#flip').onclick = () => ($('#m').hidden = false);
-    $$('[data-k]').forEach((b) => (b.onclick = async () => { await api(`words/${w.id}/review`, { known: b.dataset.k === '1' }); card(i + 1); }));
+  let { words: list } = await api('words'), find = '';
+  const ready = () => list.filter((w) => w.due <= Date.now() && w.meaning);
+  const draw = () => {
+    const due = ready().length, known = list.filter((w) => w.box >= 3).length, bare = list.filter((w) => !w.meaning).length;
+    app.innerHTML = `<a class="link" href="#/practice/collocations">← Collocations</a><header class="phead"><div><h1>Mening lug'atim</h1><p>Reading matnida so'zni belgilab, "Lug'atga" tugmasini bosing. So'z shu yerga gapi bilan tushadi.</p></div></header>
+    ${list.length ? `<div class="pgx"><div class="pgx-t"><b>${known}<small>/${list.length}</small></b><span>so'z yodlandi</span><div class="pgx-b"><i style="width:${Math.max(1, (known / list.length) * 100)}%"></i></div></div><button type="button" class="btn" id="wgo"${due ? '' : ' disabled'}>${due ? `Takrorlash: ${due} ta` : 'Bugunga yetadi'}</button></div>` : ''}
+    ${bare ? `<p class="mute wd-h">${bare} ta so'zning tarjimasi yo'q. Tarjimasini yozsangiz, takrorlashda chiqadi.</p>` : ''}
+    <form class="wd-f"><input name="word" aria-label="Yangi so'z" placeholder="Yangi so'z" maxlength="100" required><input name="meaning" aria-label="Tarjimasi" placeholder="Tarjimasi" maxlength="300"><button class="btn primary">Qo'shish</button></form><div class="err" role="alert"></div>
+    ${list.length > 8 ? `<label class="psearch wd-s">${ic('search', 16)}<input id="wfind" placeholder="Lug'atdan qidirish" value="${esc(find)}"></label>` : ''}
+    <div class="wd-l" id="wdl"></div>`;
+    if (!list.length) $('#wdl').innerHTML = `<section class="wd-e"><div class="wd-d" aria-hidden="true" lang="en"><p>The sheets were <mark>polished</mark> until they were smooth.</p><span data-raw><i></i>Highlight</span><span data-raw>Lug'atga</span></div><h2>Hali so'z saqlamagansiz</h2><p>Istalgan Reading testini oching, notanish so'zni belgilang va "Lug'atga" tugmasini bosing.</p><a class="btn primary" href="#/practice/reading">Reading testini ochish</a></section>`;
+    rows();
+    if ($('#wgo')) $('#wgo').onclick = () => run();
+    if ($('#wfind')) $('#wfind').oninput = (e) => { find = e.target.value; rows(); };
+    $('.wd-f').onsubmit = async (e) => { e.preventDefault(); try { const d = Object.fromEntries(new FormData(e.target)), r = await api('words', d); if (r.had) return ($('.err').textContent = "Bu so'z lug'atingizda bor"); list = (await api('words')).words; draw(); $('.wd-f input').focus(); } catch (x) { $('.err').textContent = x.message; } };
   };
-  $('#review').onclick = () => card(0);
+  const rows = () => {
+    if (!list.length) return; const f = find.trim().toLowerCase(), L = list.filter((w) => !f || (w.word + ' ' + (w.meaning || '')).toLowerCase().includes(f));
+    $('#wdl').innerHTML = L.map((w) => `<article class="wdc${w.meaning ? '' : ' bare'}" data-id="${w.id}"><div class="wd-w"><b lang="en" data-raw>${esc(w.word)}</b><span class="wd-x" role="img" aria-label="${w.box} / 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= w.box ? 'on' : ''}"></i>`).join('')}</span><button type="button" class="wd-del" data-del="${w.id}" aria-label="O'chirish">${ic('x', 16)}</button></div>
+      ${w.ctx ? `<p lang="en" data-raw>${wdCtx(w)}</p>` : ''}
+      <div class="wd-m"><input data-m="${w.id}" value="${esc(w.meaning || '')}" placeholder="Tarjimasini yozing" aria-label="Tarjimasi" maxlength="300">${w.meaning ? '' : `<a href="${gtr(w.word)}" target="_blank" rel="noopener">Google'da tarjimasi</a>`}</div></article>`).join('') || empty('search', "Bunday so'z yo'q", "Boshqa so'z yozib ko'ring.");
+    $$('[data-m]').forEach((x) => { x.onchange = async () => { const w = list.find((y) => y.id === +x.dataset.m), v = x.value.trim(); try { await api('words/' + w.id, { meaning: v }); w.meaning = v; const c = x.closest('.wdc'); c.classList.toggle('bare', !v); c.classList.add('sv'); setTimeout(() => c.classList.remove('sv'), 900); const g = $('#wgo'), n = ready().length; if (g) { g.disabled = !n; g.textContent = n ? `Takrorlash: ${n} ta` : 'Bugunga yetadi'; } const h = $('.wd-h'), z = list.filter((y) => !y.meaning).length; if (h) h.textContent = z ? `${z} ta so'zning tarjimasi yo'q. Tarjimasini yozsangiz, takrorlashda chiqadi.` : ''; } catch (e) { $('.err').textContent = e.message; } }; x.onkeydown = (e) => { if (e.key === 'Enter') x.blur(); }; });
+    $$('[data-del]').forEach((b) => (b.onclick = async () => { const w = list.find((y) => y.id === +b.dataset.del); if (!(await ask(`"${w.word}" lug'atdan o'chirilsinmi?`, "O'chirish"))) return; await api(`words/${w.id}/delete`, {}); list = list.filter((y) => y !== w); draw(); }));
+  };
+  const run = () => { // takrorlash: avval o'zi eslaydi, keyin javob
+    const Q = ready().slice(0, 20); let i = 0, ok = 0;
+    const show = () => {
+      const w = Q[i]; if (!w) { cleanup?.(); cleanup = null; app.innerHTML = `<section class="panel mk-done"><h2>Takrorlash tugadi</h2><p>${Q.length} ta so'zdan ${ok} tasini bildingiz. Bilmaganlaringiz yana chiqadi.</p><div class="cta"><button class="btn primary" id="wback">Lug'atim</button><a class="btn" href="#/">Bosh sahifa</a></div></section>`; $('#wback').onclick = () => route(); return; }
+      document.body.classList.add('in-exam'); cleanup = () => document.body.classList.remove('in-exam');
+      app.innerHTML = `<div class="exam-top"><button type="button" class="btn" id="wx">←<span class="hide-m"> Chiqish</span></button><b>Lug'atim</b><span class="mute">${i + 1} / ${Q.length}</span></div><div class="mk-prog"><i style="width:${(i / Q.length) * 100}%"></i></div>
+        <div class="wd-c"><h2 lang="en" data-raw>${esc(w.word)}</h2>${w.ctx ? `<p lang="en" data-raw>${wdCtx(w)}</p>` : ''}<div class="wd-a" hidden data-raw>${esc(w.meaning)}</div></div><div class="cta fbtns"><button class="primary wide" id="wopen">Tarjimasini ko'rish</button></div>`;
+      $('#wx').onclick = () => route();
+      $('#wopen').onclick = () => { $('.wd-a').hidden = false; $('.fbtns').innerHTML = `<button id="wno">${ic('x', 16)} Takrorlash kerak</button><button class="primary" id="wyes">${ic('check', 16)} Bilaman</button>`; const g = (k) => { if (k) ok++; api(`words/${w.id}/review`, { known: k }).catch(() => {}); i++; show(); }; $('#wno').onclick = () => g(false); $('#wyes').onclick = () => g(true); $('#wyes').focus(); };
+      $('#wopen').focus();
+    };
+    show();
+  };
+  draw();
+}
+
+// ---------- Natijani ulashish: story o'lchamidagi rasm, telefonning o'zida chiziladi
+async function drawCard(cv, a, pct, tkt, diff) {
+  const c = cv.getContext('2d'), W = (cv.width = 1080), H = (cv.height = 1920), R = a.result, F = getComputedStyle(document.body).fontFamily, font = (w, s) => (c.font = `${w} ${s}px ${F}`);
+  await Promise.all([400, 600, 700].map((w) => document.fonts.load(`${w} 40px ${F}`, "Aa0o'").catch(() => {})));
+  const img = await new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = '/icon.png'; });
+  const rr = (x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }, glow = (x, y, r, col) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(36,16,63,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+  c.fillStyle = '#24103f'; c.fillRect(0, 0, W, H); glow(960, 420, 820, '#6a2fb0'); glow(60, 1560, 720, '#5d2c98'); glow(880, 1840, 460, 'rgba(201,135,8,.55)');
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  if (img) { c.save(); rr(90, 130, 104, 104, 26); c.clip(); c.drawImage(img, 90, 130, 104, 104); c.restore(); }
+  c.fillStyle = '#fff'; font(700, 46); c.fillText('Top Exams', 222, 200);
+  const sk = tkt ? 'TKT' : SKILL_UZ[a.skill] || a.skill; font(600, 38); c.fillStyle = '#fdc741'; c.fillText(`${sk} natijasi`, 90, 400);
+  font(700, 62); c.fillStyle = '#fff'; const ws = a.snapshot.title.split(' '), L = ['']; ws.forEach((w) => { const t = (L.at(-1) + ' ' + w).trim(); c.measureText(t).width > W - 180 && L.at(-1) ? L.push(w) : (L[L.length - 1] = t); });
+  if (L.length > 2) { L.length = 2; L[1] += '…'; } L.forEach((t, i) => c.fillText(t, 90, 484 + i * 76));
+  const y0 = 484 + (L.length - 1) * 76, big = tkt ? pct + '%' : Number(a.band).toFixed(1);
+  font(700, 300); c.fillStyle = '#fdc741'; c.fillText(big, 76, y0 + 330); const bw = c.measureText(big).width;
+  font(600, 42); c.fillStyle = '#fff'; c.fillText(tkt ? "to'g'ri javoblar" : 'taxminiy band', 100 + bw, y0 + 250);
+  font(400, 38); c.fillStyle = '#dccfec'; c.fillText(`${R.total} tadan ${R.correct} tasi to'g'ri`, 100 + bw, y0 + 312);
+  const top = y0 + 410, n = R.rows.length, k = n <= 15 ? 5 : n <= 30 ? 7 : 8, gap = n <= 15 ? 26 : 18, pad = 54, bx = (W - 180 - pad * 2 - gap * (k - 1)) / k, d = Math.min(bx, n <= 15 ? 128 : 92), rows = Math.ceil(n / k), step = (W - 180 - pad * 2 - d) / (k - 1);
+  const ph = pad * 2 + rows * d + (rows - 1) * gap; rr(90, top, W - 180, ph, 48); c.fillStyle = 'rgba(255,255,255,.1)'; c.fill(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.2)'; c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle'; font(600, Math.round(d * .36));
+  R.rows.forEach((r, i) => { const x = 90 + pad + (i % k) * step + d / 2, y = top + pad + Math.floor(i / k) * (d + gap) + d / 2; c.beginPath(); c.arc(x, y, d / 2 - (r.ok ? 0 : 2), 0, 7); if (r.ok) { c.fillStyle = '#fdc741'; c.fill(); c.fillStyle = '#20142f'; } else { c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.45)'; c.stroke(); c.fillStyle = '#dccfec'; } c.fillText(String(r.n), x, y + 2); });
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; let y = top + ph + 84;
+  if (diff > 0) { font(600, 42); c.fillStyle = '#fff'; c.fillText(tkt ? `O'tgan safargidan ${diff}% yuqori` : `O'tgan safargidan ${diff} band yuqori`, 90, y); }
+  rr(90, 1660, W - 180, 124, 62); c.fillStyle = '#fdc741'; c.fill(); c.textAlign = 'center'; c.fillStyle = '#20142f'; font(700, 46); c.fillText('topexams.uz', W / 2, 1738);
+  font(400, 30); c.fillStyle = '#c9b8de'; c.fillText('Mashq testi natijasi, rasmiy IELTS natijasi emas'.replace('IELTS', tkt ? 'TKT' : 'IELTS'), W / 2, 1836);
+}
+async function shareResult(a, pct, tkt, diff) {
+  const d = document.createElement('div'), back = document.activeElement, name = `top-exams-${tkt ? pct : a.band}.png`; d.className = 'shx';
+  d.innerHTML = `<div class="shx-b" role="dialog" aria-modal="true" aria-label="Natijani ulashish"><canvas width="1080" height="1920" role="img" aria-label="Natija rasmi"></canvas><div><h2>Natijani ulashish</h2><p>Rasm story o'lchamida. Instagram va Telegram'ga to'g'ri keladi.</p><div class="shx-c"><button type="button" class="btn primary" data-s hidden>${ic('send', 18)}Ulashish</button><button type="button" class="btn" data-t>${ic('send', 18)}Botimga yuborish</button><button type="button" class="btn" data-d>${ic('download', 18)}Yuklab olish</button><button type="button" class="btn" data-x>Yopish</button></div><p class="shx-m" role="status"></p></div></div>`;
+  document.body.append(d); const cv = d.querySelector('canvas'), q = (s) => d.querySelector(s), msg = (t) => (q('.shx-m').textContent = t);
+  const close = () => { d.remove(); removeEventListener('keydown', key); removeEventListener('hashchange', close); back?.focus?.(); }, key = (e) => e.key === 'Escape' && close(); addEventListener('keydown', key); addEventListener('hashchange', close);
+  d.onclick = (e) => { if (e.target === d) close(); }; q('[data-x]').onclick = close;
+  await drawCard(cv, a, pct, tkt, diff); const blob = await new Promise((r) => cv.toBlob(r, 'image/png')), file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) { const s = q('[data-s]'); s.hidden = false; q('[data-t]').classList.remove('primary'); s.onclick = () => navigator.share({ files: [file], text: 'topexams.uz' }).catch(() => {}); s.focus(); } else { q('[data-d]').classList.add('primary'); q('[data-d]').focus(); }
+  q('[data-d]').onclick = () => { const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 9e3); msg('Rasm yuklandi.'); };
+  q('[data-t]').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; msg('Yuborilyapti…'); try { const r = await fetch(`/api/attempts/${a.id}/card`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob }), j = await r.json(); if (!r.ok) throw new Error(j.error); msg("Rasm botga keldi. U yerdan do'stlaringizga yuborsangiz bo'ladi."); } catch (x) { msg(x.message); b.disabled = false; } };
 }
 
 // ---------- Study plan ----------
@@ -1064,7 +1137,7 @@ async function adminDates() {
 
 // ---------- Tezkor qidiruv: Ctrl+K yoki qidiruv belgisi
 const QS_PAGES = [['home', 'Bosh sahifa', '#/'], ['practice', 'Mashq', '#/practice'], ['listening', 'Listening testlar', '#/practice/listening'], ['reading', 'Reading passage', '#/practice/reading'], ['target', 'Mock exam', '#/mock'], ['notebook', 'Xatolar daftari', '#/mistakes'], ['plan', 'Haftalik reja', '#/plan'], ['trophy', 'Reyting', '#/leaderboard'], ['progress', 'Natijalarim', '#/progress'],
-  ['idp', "IELTS'ga ro'yxatdan o'tish", '#/idp'], ['words', 'Collocations', '#/practice/collocations'], ['writing', 'Typing trener', '#/typing'], ['premium', 'Premium obuna', '#/practice/premium'], ['tkt', 'TKT testlari', '#/tkt'], ['words', 'TKT atamalari', '#/tkt/terms'], ['user', 'Profilim', '#/profile']];
+  ['idp', "IELTS'ga ro'yxatdan o'tish", '#/idp'], ['words', 'Collocations', '#/practice/collocations'], ['notebook', "Mening lug'atim", '#/words'], ['writing', 'Typing trener', '#/typing'], ['premium', 'Premium obuna', '#/practice/premium'], ['tkt', 'TKT testlari', '#/tkt'], ['words', 'TKT atamalari', '#/tkt/terms'], ['user', 'Profilim', '#/profile']];
 let qsData = null;
 async function quickSearch() {
   if ($('.qs') || document.body.classList.contains('in-exam') || $('.hx')) return;

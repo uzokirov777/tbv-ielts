@@ -16,7 +16,7 @@ async function collocPage() {
     const items = d.items.filter((x) => !topic || x.topic === topic);
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
     const fresh = items.filter((x) => !x.seen).length, learned = items.filter((x) => x.box >= 3).length;
-    app.innerHTML = `${tabHero('collocations')}
+    app.innerHTML = `${tabHero('collocations')}<a class="wdl" href="#/words">${ic('notebook', 20)}<span><b>Mening lug'atim</b><small>Test matnidan saqlagan so'zlaringiz</small></span>${ic('arrow', 18)}</a>
       ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Iboralarni tayyorlayapmiz. Kartochka va mashqlar ham shu yerda bo'ladi.", go('typing')) : `
       <div class="cstats"><div><b>${items.length}</b><span>ibora</span></div><div><b>${learned}</b><span>o'rganilgan</span></div><div><b>${due}</b><span>bugun takrorlash</span></div><div><b>${fresh}</b><span>yangi</span></div></div>
       ${d.topics.length > 1 ? `<div class="tabs ctopics">${[['', `Hammasi (${d.items.length})`], ...d.topics.map((t) => [t.name, `${t.name} (${t.n})`])].map(([k, n]) => `<button data-t="${esc(k)}" class="${k === topic ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
@@ -38,6 +38,7 @@ async function collocPage() {
     const f = $('#cfind');
     if (f) f.oninput = () => $$('.citem').forEach((el) => (el.hidden = !el.textContent.toLowerCase().includes(f.value.toLowerCase())));
   };
+  if (store.get('cgo')) { store.set('cgo', 0); const need = d.items.filter((x) => !x.seen || (x.due <= Date.now() && x.box < 5)); if (me && need.length) { draw(); return collocCards(need, 10); } } // kunlik vazifadan kelgan
   draw();
 }
 
@@ -55,10 +56,10 @@ function cdone(text, again) {
 }
 
 // 1. Kartochkalar: takrorlash kerak bo'lganlar, keyin yangilar
-function collocCards(items) {
+function collocCards(items, max = 20) {
   const now = Date.now();
-  const queue = [...shuffle(items.filter((x) => x.seen && x.due <= now && x.box < 5)), ...items.filter((x) => !x.seen)].slice(0, 20);
-  const list = queue.length ? queue : shuffle(items).slice(0, 20);
+  const queue = [...shuffle(items.filter((x) => x.seen && x.due <= now && x.box < 5)), ...items.filter((x) => !x.seen)].slice(0, max);
+  const list = queue.length ? queue : shuffle(items).slice(0, max);
   let i = 0, known = 0;
   const show = () => {
     const x = list[i];

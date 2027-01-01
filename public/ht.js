@@ -163,8 +163,18 @@
       if (on != null) return; const s = getSelection(); if (!s || s.isCollapsed || !s.toString().trim()) { if (cur) hide(); return; }
       const g = s.getRangeAt(0), r = roots.findIndex((x) => x.contains(g.startContainer) && x.contains(g.endContainer)); if (r < 0 || g.startContainer.nodeType !== 3 && !g.toString().trim()) return;
       const len = g.toString().length, st = g.startContainer.nodeType === 3 ? at(roots[r], g.startContainer, g.startOffset) : at(roots[r], texts(roots[r]).find((t) => g.intersectsNode(t)), 0), en = g.endContainer.nodeType === 3 ? at(roots[r], g.endContainer, g.endOffset) : st + len; if (en <= st) return;
-      const q = g.getBoundingClientRect(); cur = { r, s: st, e: en }; box.replaceChildren(btn('<i></i>Highlight', () => { add(); hide(); }), btn((EN ? 'Note' : 'Izoh'), () => { const i = add(); if (i != null) note(i, q); })); place(q);
+      const q = g.getBoundingClientRect(); cur = { r, s: st, e: en }; box.replaceChildren(btn('<i></i>Highlight', () => { add(); hide(); }), btn((EN ? 'Note' : 'Izoh'), () => { const i = add(); if (i != null) note(i, q); }), ...wordBtn(g, q)); place(q);
     };
+    // qisqa bo'lak (so'z yoki ibora) tanlansa, gapi bilan birga o'quvchining lug'atiga qo'shiladi
+    const wordBtn = (g, q) => {
+      const w = clean(g.toString()).replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ''); if (!w || w.length > 50 || w.split(' ').length > 5) return [];
+      let el = g.commonAncestorContainer; el = (el.nodeType === 3 ? el.parentElement : el).closest('p,li,td,h1,h2,h3,h4,label') || (el.nodeType === 3 ? el.parentElement : el);
+      const t = clean(el.textContent), i = t.indexOf(w), a = i < 0 ? 0 : Math.max(t.lastIndexOf('. ', i), t.lastIndexOf('? ', i), t.lastIndexOf('! ', i)) + 1, z = i < 0 ? -1 : t.slice(i + w.length).search(/[.!?](\s|$)/);
+      const c = i < 0 ? '' : t.slice(a, z < 0 ? undefined : i + w.length + z + 1).trim();
+      const word = c.startsWith(w) && /^[A-Z][a-z]/.test(w) && !/ [A-Z]/.test(w) ? w[0].toLowerCase() + w.slice(1) : w;
+      return [btn(EN ? 'Save word' : "Lug'atga", () => { up({ t: 'word', w: word, c: c.length > 300 ? '' : c }); getSelection().removeAllRanges(); cur = null; const p = document.createElement('p'); p.textContent = EN ? 'Saving…' : 'Saqlanyapti…'; box.replaceChildren(p); place(q); told2 = (ok) => { p.textContent = ok ? (EN ? 'Added to your words' : "Lug'atingizga qo'shildi") : (EN ? 'Could not save it' : "Saqlab bo'lmadi"); setTimeout(() => { if (p.isConnected) hide(); }, 1400); }; })];
+    };
+    let told2 = null; addEventListener('message', (e) => { if (e.source === parent && e.data?.tx && e.data.t === 'worded' && told2) { told2(e.data.ok); told2 = null; } });
     let T; document.addEventListener('mouseup', (e) => { if (!box.contains(e.target)) setTimeout(offer, 0); }, true);
     document.addEventListener('selectionchange', () => { if (box.contains(document.activeElement)) return; clearTimeout(T); T = setTimeout(offer, 350); });
     box.addEventListener('mousedown', (e) => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); });

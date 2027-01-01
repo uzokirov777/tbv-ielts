@@ -1,12 +1,13 @@
 // Sizga tavsiya va haftalik reja (hisob-kitob serverda: /api/plan)
 const PLAN_DAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
 const planTask = (t, p) => ({
-  reading: ['Reading testi', t.title ? '#/quiz/' + t.id : '#/practice/reading'],
+  daily: ['Kunlik vazifa: passage, iboralar va eski xatolar', '#/'],
+  reading: [t.need ? 'Bitta Reading passage' : 'Reading testi', t.title ? '#/quiz/' + t.id : '#/practice/reading'],
   listening: ['Listening testi', t.title ? '#/quiz/' + t.id : '#/practice/listening'],
   writing: [`Writing Task ${t.part}`, '#/practice/writing'],
   mock: ["Mock exam, to'liq", '#/mock'],
-  mistakes: ["Xatolar daftari", '#/mistakes'],
-  colloc: [`${p.collocN} ta collocation takrorlash`, '#/practice/collocations'],
+  mistakes: [t.need ? `${t.need} ta eski xatoni tuzatish` : 'Xatolar daftari', t.go ? '#/fix/' + t.go : '#/mistakes'],
+  colloc: [`${t.need || p.collocN} ta collocation takrorlash`, '#/practice/collocations'],
   typing: ['Typing trener, bitta mashq', '#/typing'],
 }[t.kind]);
 const taskRow = (t, p, link = true) => { const [name, href] = planTask(t, p); const body = `<span>${name}${t.title && !t.done ? `<small>${esc(t.title)}</small>` : ''}</span>`;
@@ -38,7 +39,7 @@ async function planPage() {
   const p = await api('plan'), dt = (d) => `${+d.slice(8)}.${d.slice(5, 7)}`;
   const facts = [p.goal ? ['Maqsad', `band ${p.goal.toFixed(1)}`] : null, ['Hozirgi daraja', p.current != null ? `band ${p.current.toFixed(1)}, oxirgi testlaringiz bo'yicha` : "hali bilmaymiz, bitta test ishlang"],
     p.exam && p.left != null ? ['Imtihon', p.left ? `${p.left} kun qoldi` : 'bugun'] : null, p.weak ? ['Zaif savol turi', `${esc(p.weak.name)}, ${p.weak.pct}% to'g'ri`] : null].filter(Boolean);
-  const why = p.load === 3 ? (p.left != null && p.left <= 30 ? "Imtihonga 30 kun ham qolmadi, shuning uchun kuniga 3 tagacha topshiriq bor." : "Maqsadgacha hali 1.5 band bor, shuning uchun kuniga 3 tagacha topshiriq bor.") : 'Kuniga ikkita topshiriq: bittasi asosiy, bittasi yengil.';
+  const why = `Har kuni 25–30 daqiqalik kunlik vazifa bor. ${p.load === 3 ? (p.left != null && p.left <= 30 ? "Imtihonga 30 kun ham qolmadi, shuning uchun unga katta testlar ham qo'shildi." : "Maqsadgacha hali 1.5 band bor, shuning uchun unga katta testlar ham qo'shildi.") : "Ba'zi kunlari unga Listening, Writing yoki Mock exam qo'shiladi."}`;
   const ask = !p.goal || p.left == null;
   app.innerHTML = `${pHero('plan', 'Haftalik reja', "Natijangiz, maqsadingiz va imtihon sanasiga qarab tuzildi. Test ishlaganingiz sari o'zgarib boradi.")}
   <section class="psec"><h2>Nimaga qarab</h2><div><dl class="dl">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><p class="mute">${why}</p>
@@ -108,4 +109,22 @@ async function startPage() {
     $('.st h1').focus({ preventScroll: true }); scrollTo(0, 0);
   };
   step();
+}
+
+// ---------- Kunlik vazifa: bitta passage, 10 ta ibora, 3 ta eski xato
+const DAILY_IC = { reading: 'reading', colloc: 'words', mistakes: 'notebook', typing: 'writing' };
+function dailyBlock(p) {
+  const d = p.daily, day = p.days[0], more = day.tasks.filter((t) => t.more), W = p.words || { n: 0, due: 0 };
+  if (day.exam) return `<section class="dy"><header><div><h2>Bugun imtihon</h2><p>Bugun dars qilmang, omad!</p></div></header></section>`;
+  const sub = { reading: (t) => (t.title ? esc(t.title) : '20 daqiqa'), colloc: () => "Kartochkada ko'rib chiqasiz", mistakes: () => "O'sha testning o'zida", typing: () => 'Bitta mashq' };
+  const first = d.tasks.findIndex((t) => !t.done);
+  return `<section class="dy${d.all ? ' all' : ''}" id="daily"><header><div><h2>${d.all ? 'Kunlik vazifa bajarildi!' : 'Kunlik vazifa'}</h2><p>${d.all ? `+${d.pts} ball oldingiz. Ertaga yangisi tayyor bo'ladi.` : `25–30 daqiqa. Hammasini bajarsangiz, +${d.pts} ball.`}</p></div><b class="dy-n">${d.done}<small>/${d.tasks.length}</small></b></header>
+    <div class="dy-g" style="--n:${d.tasks.length}">${d.tasks.map((t, i) => { const [name, href] = planTask(t, p);
+      return `<a class="dy-t${t.done ? ' ok' : i === first ? ' now' : ''}" href="${href}" data-k="${t.kind}"><span class="dy-i">${ic(t.done ? 'check' : DAILY_IC[t.kind], 22)}</span><b>${name}</b><span>${sub[t.kind](t)}</span>${t.need > 1 ? `<i class="dy-b"><i style="width:${(t.n / t.need) * 100}%"></i></i><small>${t.n}/${t.need}</small>` : ''}</a>`; }).join('')}</div>
+    <footer>${more.length ? `<span>Vaqtingiz bo'lsa: ${more.map((t) => { const [n, h] = planTask(t, p); return `<a href="${h}"${t.done ? ' class="ok"' : ''}>${n}</a>`; }).join(', ')}</span>` : ''}${W.due ? `<a href="#/words">Lug'atingizda ${W.due} ta so'z takrorlashga tayyor</a>` : ''}<a href="#/plan">Haftalik reja</a>${me.time ? `<a href="#/leaderboard">Bugun ${fmtT(me.time.today)} shug'ullandingiz</a>` : ''}</footer></section>`;
+}
+function dailyLive(p) {
+  const s = $('#daily'); if (!s) return;
+  const c = s.querySelector('[data-k=colloc]'); if (c) c.onclick = () => store.set('cgo', 1);
+  const day = new Date().toDateString(); if (p.daily.all && store.get('dydone') !== day) { store.set('dydone', day); setTimeout(() => confetti(s, 50, 40, 50), 350); }
 }

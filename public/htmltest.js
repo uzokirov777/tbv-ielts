@@ -27,6 +27,7 @@ async function htmlQuiz(t, mock) {
     if (m.t === 'bar') $('.hx')?.classList.add('one');
     if (m.t === 'hl' && !saved) store.set(key + ':hl', m.h);
     if (m.t === 'back') location.hash = back;
+    if (m.t === 'word') saveWord(m, t.title, send);
     if (m.t === 'ask') btn.onclick();
     if (m.t === 'count' && counted) counted(m.n);
     if (m.t === 'state' && !saved) { state = { s: m.s }; store.set(key, state); }
