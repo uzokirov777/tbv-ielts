@@ -22,6 +22,7 @@ const ICONS = {
   podcasts: '<circle cx="12" cy="11" r="1"/><path d="M11 17a1 1 0 0 1 2 0l.5 5h-3z"/><path d="M8.5 14.5a5 5 0 1 1 7 0M5.6 17.4a9 9 0 1 1 12.8 0"/>',
   lessons: '<path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
@@ -173,16 +174,17 @@ async function skillTests(skill) {
   const [, , name] = SKILLS.find((x) => x[0] === skill);
   const openN = Math.max(1, list.filter((t) => !t.locked).length), mineN = list.filter((t) => !t.locked && best.has(t.title)).length;
   app.innerHTML = `${practiceTabs(skill)}
-    ${pHero(skill, name, DESC[skill], list.length ? `${list.length} ta ${skill === 'reading' ? 'passage' : 'test'}` : '')}
-    ${all.some((t) => t.skill === 'reading' && t.parts.length >= FULL.reading) && skill === 'reading' ? '<p class="mute fulln">Har bir passage alohida, 20 daqiqadan. 3 ta passage\'li to\'liq testlar <a href="#/mock">Mock exam</a> bo\'limida.</p>' : ''}
+    ${pHero(skill, name, `<span class="hide-m">${DESC[skill]}</span>`, list.length ? `${list.length} ta ${skill === 'reading' ? 'passage' : 'test'}` : '')}
     ${adminView()}${list.length > 3 ? `<div class="pgx"><div class="pgx-t">${me ? `<b>${mineN}<small>/${openN}</small></b><span>${openN < list.length ? 'bepul ' : ''}${skill === 'reading' ? 'passage' : 'test'} ishladingiz</span><div class="pgx-b"><i style="width:${Math.max(1, (mineN / openN) * 100)}%"></i></div>` : `<b>${openN}</b><span>ta bepul ${skill === 'reading' ? 'passage' : 'test'} sizni kutyapti</span>`}</div><button type="button" class="btn" id="rnd">${ic('shuffle', 18)}Tasodifiy test</button></div>` : ''}
     <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tf.find)}"></label>
-      ${list.length ? `<div class="seg">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
+      <button type="button" class="ffb" id="ffb" aria-expanded="false" aria-controls="ffx">${ic('filter', 18)}Filtr<i id="ffn" hidden></i></button>
+      <div class="ffx" id="ffx">${list.length ? `<div class="seg" role="group" aria-label="Qism">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
-      ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}
-      ${list.length ? `<select id="sort"><option value="rec">Tavsiya etilgan</option><option value="new">Yangilari</option><option value="free">Bepullari avval</option></select>` : ''}</div>
-    <div class="tlist" id="grid"></div><div id="mat"></div>`;
+      ${me && list.length ? `<div class="seg" role="group" aria-label="Holati">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}
+      ${list.length ? `<select id="sort" aria-label="Tartibi"><option value="rec">Tavsiya etilgan</option><option value="new">Yangilari</option><option value="free">Bepullari avval</option></select>` : ''}</div></div>
+    <div class="tlist" id="grid"></div>${all.some((t) => t.skill === 'reading' && t.parts.length >= FULL.reading) && skill === 'reading' ? '<p class="mute fulln">Har bir passage alohida, 20 daqiqadan. 3 ta passage\'li to\'liq testlar <a href="#/mock">Mock exam</a> bo\'limida.</p>' : ''}<div id="mat"></div>`;
   const draw = () => {
+    const on = (tf.kind !== 'all') + (tf.status !== 'all') + (tf.sort !== 'rec'); if ($('#ffn')) { $('#ffn').hidden = !on; $('#ffn').textContent = on; }
     $$('[data-k]').forEach((x) => x.classList.toggle('on', x.dataset.k === tf.kind));
     $$('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === tf.status));
     let rows = list.filter((t) => t.title.toLowerCase().includes(tf.find.toLowerCase())
@@ -197,6 +199,7 @@ async function skillTests(skill) {
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty(skill, 'Tez orada', `${name} testlari tayyorlanyapti. Chiqqanda kanalda yozamiz.`, go(skill === 'reading' ? 'typing' : 'soon')));
   };
   adminViewLive();
+  if ($('#ffb')) $('#ffb').onclick = (e) => { const o = $('#ffx').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); };
   if ($('#rnd')) $('#rnd').onclick = () => { // avval ishlanmaganlaridan
     if (!me) return (location.hash = '#/signin');
     const open = list.filter((t) => !t.locked), fresh = open.filter((t) => !best.has(t.title)), from = fresh.length ? fresh : open; if (!from.length) return;

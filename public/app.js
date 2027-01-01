@@ -553,7 +553,7 @@ async function route() {
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
     tkt: () => (a === 'terms' ? tktTerms() : tktPage()), typing: typingPage, words: wordsPage, profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
-    mistakes: () => mistakesPage(a), fix: () => (me ? fixRun(+a, +b || 0) : signin()), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
+    mistakes: () => mistakesPage(a), fix: () => (me ? fixRun(+a, +b || 0, +c || 0) : signin()), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: examPage,
     practice: async () => { if (!a) return hubPage();
       const k = { 'cd-tests': 'listening', 'writing-questions': 'writing' }[a || ''] ?? a;

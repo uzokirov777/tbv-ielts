@@ -3,7 +3,7 @@ async function htmlQuiz(t, mock) {
   const n = t.parts.reduce((s, p) => s + p.items.length, 0), items = t.parts.flatMap((p) => p.items), key = `quiz:${me.username}:${mock ? 'm' + mock + '-' : ''}${t.id}`, clock = examClock(key);
   const back = mock ? '#/mock/run/' + mock : t.skill === 'reading' && t.parts.length >= 3 ? '#/mock' : '#/practice/' + t.skill;
   app.innerHTML = `<div class="hx"><div class="hx-top"><a class="btn" href="${back}" aria-label="Chiqish">←<span class="hide-m"> Chiqish</span></a><b>${esc(t.title)}</b><span class="hx-say mute" role="status"></span><button class="primary" id="hsend">Topshirish</button></div>
-    <div class="hx-f"><div class="loading"><span></span><span></span><span></span></div><iframe title="${esc(t.title)}" allow="autoplay; fullscreen" allowfullscreen src="/api/quizzes/${t.id}/page?lang=${window.LANG || 'uz'}"></iframe></div><div class="err"></div></div>`;
+    <div class="hx-f"><div class="loading"><span></span><span></span><span></span></div><iframe title="${esc(t.title)}" allow="autoplay; fullscreen" allowfullscreen src="/api/quizzes/${t.id}/page?lang=${window.LANG || 'uz'}${me.admin ? '&skin=2' : ''}"></iframe></div><div class="err"></div></div>`;
   document.body.classList.add('in-exam', 'in-html');
   const f = $('.hx iframe'), say = $('.hx-say'), btn = $('#hsend'), send = (m) => f.contentWindow?.postMessage({ tx: 1, ...m }, '*');
   let counted = null; const left = () => new Promise((r) => { const T = setTimeout(() => r(0), 2500); counted = (k) => { clearTimeout(T); counted = null; r(k == null ? 0 : Math.max(0, n - k)); }; send({ t: 'count' }); });

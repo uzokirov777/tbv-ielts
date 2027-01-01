@@ -6,7 +6,7 @@ const planTask = (t, p) => ({
   listening: ['Listening testi', t.title ? '#/quiz/' + t.id : '#/practice/listening'],
   writing: [`Writing Task ${t.part}`, '#/practice/writing'],
   mock: ["Mock exam, to'liq", '#/mock'],
-  mistakes: [t.need ? `${t.need} ta eski xatoni tuzatish` : 'Xatolar daftari', t.go ? '#/fix/' + t.go : '#/mistakes'],
+  mistakes: [t.need ? `${t.need} ta eski xatoni tuzatish` : 'Xatolar daftari', t.go ? `#/fix/${t.go}/${Math.max(1, t.need - t.n)}` : '#/mistakes'],
   colloc: [`${t.need || p.collocN} ta collocation takrorlash`, '#/practice/collocations'],
   typing: ['Typing trener, bitta mashq', '#/typing'],
 }[t.kind]);
