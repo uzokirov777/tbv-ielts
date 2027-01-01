@@ -207,6 +207,7 @@ const stageHref = (s, run) => (s.skill === 'writing' ? `#/test/${s.test}/0/mock-
 
 async function mockPage() {
   const [{ sets, runs }, all, mine] = await Promise.all([api('mocks'), api('quizzes'), me ? api('attempts').catch(() => []) : []]);
+  if (asStudent()) [...all, ...sets].forEach((t) => { t.locked = !!t.premium; });
   const full = all.filter((t) => t.skill === 'reading' && t.parts.length >= FULL.reading), best = new Map();
   mine.filter((a) => a.skill === 'reading' && a.status === 'done' && a.band != null).forEach((a) => best.set(a.title, Math.max(best.get(a.title) ?? 0, a.band)));
   const list = [...sets].sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })), of = (m) => runs.filter((r) => r.mock === m.id), names = [...new Set(sets.flatMap((m) => m.skills))].map((k) => SKILL_UZ[k]);
@@ -217,7 +218,7 @@ async function mockPage() {
       <div class="px-c">${open0 ? `<a class="btn" href="#/mock/run/${open0.id}">Davom etish: ${esc(open0.title)}${ic('arrow', 18)}</a>` : nextM ? `<button type="button" class="btn" data-start="${nextM.id}">Boshlash: ${esc(nextM.title)}${ic('arrow', 18)}</button>` : `<a class="btn" href="#/practice/premium">Premium bilan ochish${ic('arrow', 18)}</a>`}</div>
       <dl><div><dt>ishladingiz</dt><dd>${did}<small>/${list.filter((m) => !m.locked).length || list.length}</small></dd></div>${top ? `<div><dt>eng yaxshi band</dt><dd>${top.toFixed(1)}</dd></div>` : `<div><dt>savol har birida</dt><dd>${M0.count}</dd></div>`}</dl></div>
       <ol class="mx-a" aria-hidden="true">${M0.skills.map((s, i) => `<li style="--i:${i}"><span>${ic(s, 24)}</span><b>${SKILL_UZ[s]}</b><small>${sm[s]}</small></li>`).join('')}<li class="end" style="--i:${M0.skills.length}"><span>${top ? top.toFixed(1) : '7.5'}</span><b>Umumiy band</b><small>${top ? 'eng yaxshisi' : 'namuna'}</small></li></ol></section>` : pHero('target', 'Mock exam', `${say} ketma-ket, imtihon kunidagidek. Oxirida umumiy bandingiz chiqadi.`)}
-    ${sets.length && full.length ? '<div class="pfilters"><div class="seg"><button data-mt="set" class="on">To\'liq mock</button><button data-mt="full">Faqat Reading</button></div></div>' : ''}
+    ${adminView()}${sets.length && full.length ? '<div class="pfilters"><div class="seg"><button data-mt="set" class="on">To\'liq mock</button><button data-mt="full">Faqat Reading</button></div></div>' : ''}
     ${sets.length ? `<div class="mg" id="mset">${(() => { const card = (m) => { const open = of(m).find((r) => r.next), b = bestOf(m), no = /(\d+)\s*$/.exec(m.title)?.[1], lock = m.locked, st = lock ? 'Premium' : open ? 'Davom etish' : b ? 'Yana ishlash' : 'Boshlash', cls = `mg-i${b ? ' ok' : ''}${open ? ' run' : ''}${lock ? ' lk' : ''}${!open0 && m === nextM ? ' nx' : ''}`;
       const body = `<span class="mg-n">${no || ic('target', 26)}</span>${b ? `<span class="mg-b">${b.toFixed(1)}</span>` : lock ? `<span class="mg-k">${ic('lock', 15)}</span>` : ''}<span class="mg-t">${no ? '' : `<b>${esc(m.title)}</b>`}<small>${m.count} savol, ${m.min} daqiqa</small></span><span class="mg-s">${st}</span>`;
       return open ? `<a class="${cls}" href="#/mock/run/${open.id}" aria-label="${esc(m.title)}: ${st}">${body}</a>` : `<button type="button" class="${cls}" data-start="${m.id}" data-locked="${lock ? 1 : ''}" aria-label="${esc(m.title)}: ${st}">${body}</button>`; }, shut = list.filter((m) => m.locked); return list.filter((m) => !m.locked).map(card).join('') + (shut.length ? premWall(shut.length, 'mock exam', `<div class="mg">${shut.slice(0, 10).map(card).join('')}</div>`, 'wide') : ''); })()}</div>`
@@ -226,6 +227,7 @@ async function mockPage() {
       return testRow({ icon: 'reading', cls: `sk-reading${done ? ' isdone' : ''}`, title: 'Reading ' + t.title, sub: esc(t.parts.map((x) => x.replace(/^Passage \d:?\s*/, '')).filter((x) => x && !/^Question/.test(x)).join(', ')), cols: [`${t.count} savol`, '60 daqiqa'], res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock: !me || t.locked, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }, shut = full.filter((t) => t.locked); return full.filter((t) => !t.locked).map(one).join('') + (shut.length ? premWall(shut.length, 'Reading test', shut.slice(0, 5).map(one).join('')) : ''); })()}</div>` : ''}
     ${runs.length ? `<h2 class="sec">Topshirganlarim</h2>${runs.slice(0, 10).map((r) => `<a class="panel row" href="#/mock/run/${r.id}"><span><b>${esc(r.title)}</b><br><span class="mute">${new Date(r.created).toLocaleDateString('uz-UZ')}, ${r.stages.map((s) => `${SKILL_UZ[s.skill][0]}: ${s.band ?? '—'}`).join(', ')}</span></span>
       <b>${r.finished ? 'Band ' + (r.overall ?? '—') : r.waiting ? 'tekshirilmoqda' : 'Davom etish'}</b></a>`).join('')}` : ''}`;
+  adminViewLive();
   $$('[data-mt]').forEach((b) => (b.onclick = () => { $$('[data-mt]').forEach((x) => x.classList.toggle('on', x === b)); $('#mset').hidden = b.dataset.mt !== 'set'; $('#mfull').hidden = b.dataset.mt === 'set'; }));
   $$('[data-start]').forEach((b) => (b.onclick = async () => {
     if (!me) return (location.hash = '#/signin');
@@ -388,7 +390,7 @@ async function dashboard() {
 
   // Yangi qo'shilganlar
   const link = (r) => r.locked ? '#/practice/premium' : r.kind === 'quiz' ? '#/quiz/' + r.id : r.kind === 'test' ? '#/test/' + r.id : '#/practice/' + tabOfSection(r.section);
-  const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}">${ib(r.kind === 'material' ? 'reading' : r.skill)}<span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || { speaking: 'Speaking', tkt: 'TKT' }[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
+  const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}">${ib(r.kind === 'material' ? 'reading' : r.skill)}<span><b${r.locked ? ' class="bl"' : ''}>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || { speaking: 'Speaking', tkt: 'TKT' }[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
       ${r.locked ? `<span class="badge gold">Premium</span>` : ''}</a>`).join('')}</div>` : '';
 
   const wr = $('#whrec'), ring = $('#whr'); if (wr) { wr.innerHTML = p.daily.all || p.days[0].exam ? recCard(p) : ''; wr.hidden = !wr.innerHTML; } // avval kunlik vazifa, tavsiya undan keyin

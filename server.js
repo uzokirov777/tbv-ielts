@@ -718,9 +718,11 @@ const FREE_DEF = { reading: 20, listening: 5, mock: 3 };
 const freeN = () => { try { return { ...FREE_DEF, ...JSON.parse(getSetting('free_n') || '{}') }; } catch { return FREE_DEF; } };
 function applyFree() {
   const F = freeN(), num = (a, b) => String(a.title).localeCompare(String(b.title), undefined, { numeric: true }), open = new Set();
-  const Q = q("SELECT id, skill, title, premium, json_array_length(data,'$.parts') np FROM quizzes WHERE hidden=0 AND skill IN ('reading','listening') ORDER BY id").all();
+  const Q = q("SELECT id, skill, title, premium, json_array_length(data,'$.parts') np, json_extract(data,'$.parts[0].title') p1, json_extract(data,'$.only') only, json_extract(data,'$.parts[0].items[0].n') n1, json_extract(data,'$.start') st FROM quizzes WHERE hidden=0 AND skill IN ('reading','listening') ORDER BY id").all();
   q('SELECT * FROM mocks').all().sort(num).forEach((m, i) => { const on = i < F.mock; if (on) [m.listening_id, m.reading_id].forEach((x) => x && open.add(x)); if (!!m.premium === on) q('UPDATE mocks SET premium=? WHERE id=?').run(on ? 0 : 1, m.id); });
-  Q.filter((t) => t.skill === 'reading' && t.np < 3).slice(0, F.reading).forEach((t) => open.add(t.id));
+  // Passage 1, 2 va 3 dan teng olinadi, bepullari bir xil bo'lib qolmasin
+  const P = [[], [], []]; Q.filter((t) => t.skill === 'reading' && t.np < 3).forEach((t) => { const n1 = Number(t.n1 || t.st) || 1, no = Number(t.only) || Number(/passage\s*(\d)/i.exec(t.p1 || '')?.[1]) || (n1 >= 27 ? 3 : n1 >= 14 ? 2 : 1); P[Math.min(3, Math.max(1, no)) - 1].push(t.id); });
+  for (let i = 0, left = F.reading; left > 0 && P.some((x) => x.length > i); i++) for (const x of P) if (x.length > i && left > 0) { open.add(x[i]); left--; }
   let n = Q.filter((t) => t.skill === 'listening' && open.has(t.id)).length; for (const t of Q.filter((t) => t.skill === 'listening' && !open.has(t.id)).sort(num)) { if (n >= F.listening) break; open.add(t.id); n++; }
   for (const t of Q) if (!!t.premium === open.has(t.id)) q('UPDATE quizzes SET premium=? WHERE id=?').run(open.has(t.id) ? 0 : 1, t.id);
 }
