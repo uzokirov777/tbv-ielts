@@ -237,12 +237,12 @@ function giftLive() {
 }
 const idpBanner = () => `<section class="bn-wrap"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
   <div class="bn"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span>
-    <p class="bn-k">IELTS'ga biz orqali yozilsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
+    <p class="bn-k">IDP yoki British Council'ga biz orqali yozilsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
     <p class="bn-k bn-k2">IDP orqali yozilsangiz, yana:</p>
     <ul class="bn-m">${['Sanani bepul ko\'chirish', 'IDP markazida bepul mock', "7+ uchun pulni qaytarishda yordam"].map((t) => `<li>${ic('check', 16)}${t}</li>`).join('')}</ul>
     <a class="btn go-c" href="#/idp">Sanani tanlash<i>${ic('arrow', 17)}</i></a></div>${bonusStage()}</div></section>`;
 const BONUS_IN = [['words', 'Collocations in Use I', "12 mavzu, 500+ ibora"], ['words', 'Collocations in Use II', '12 mavzu, 240+ ibora'], ['reading', 'Article Challenge', '42 kun, har kuni bitta maqola'], ['speaking', 'Shadowing marafoni', '30 kun talaffuz va intonatsiya'], ['listening', 'Stop-Repeat-Write', '27 kun: tinglang, takrorlang, yozing']];
-const bonusTop = () => `<section class="bn bn-top"><div class="bn-l"><p class="bn-k">Shu sahifa orqali yozilganlarga</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
+const bonusTop = () => `<section class="bn bn-top"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span><p class="bn-k">Ikkalasidan qaysi biriga yozilsangiz ham</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
     <ol class="bn-s"><li>Pastdan kunni tanlab, rasmiy sahifada yoziling</li><li>Tasdiq xatining rasmini shu yerga yuklang</li><li>Tekshiramiz va Premium yoqiladi</li></ol><a class="bn-more" href="#hp">Yana 8 ta bepul xizmat</a></div>${bonusStage()}</section>`;
 // IDP orqali yozilganlarga bepul xizmatlar: uch bosqich (telefonda bittadan, kompyuterda yonma-yon)
 const HELP = [
@@ -250,7 +250,7 @@ const HELP = [
   ['Tayyorgarlikda', [['reading', '400+ CDI test va kitoblar', 'Imtihondagidek formatda ishlaysiz'], ['tkt', 'IDP markazida bepul mock', 'Haqiqiy test markazida, kompyuterda topshirasiz'], ['premium', '3 oylik Premium', "Saytdagi hamma material ochiladi"]]],
   ['Imtihondan keyin', [['progress', '7+ uchun pulni qaytarib olish', "Imtihon pulini kompensatsiya qilishda bepul yordam"], ['writing', 'One Skill Retake va EOR', 'Qayta topshirish va apellyatsiyada bepul yordam'], ['notebook', 'Sertifikatning ikkinchi nusxasi', "Yo'qolsa yoki yaroqsiz bo'lsa, 1 marta bepul"]]],
 ];
-const helpBlock = () => `<section class="hp"><h2>Imtihondan oldin ham, keyin ham yoningizdamiz</h2><p>IDP orqali yozilganlarga hammasi bepul.</p>
+const helpBlock = () => `<section class="hp"><h2>Imtihondan oldin ham, keyin ham yoningizdamiz</h2><p>IDP orqali yozilganlarga hammasi bepul. 3 oylik Premium British Council orqali yozilganlarga ham beriladi.</p>
   <div class="hp-t" role="group" aria-label="Bosqichni tanlang">${HELP.map(([n], i) => `<button type="button" data-hp="${i}" aria-pressed="${!i}"${i ? '' : ' class="on"'}>${n}</button>`).join('')}</div>
   <div class="hp-w" aria-hidden="true"><i class="hp-l"></i>${[['idp'], ['target'], ['trophy']].map(([k], i) => `<span style="--i:${i}">${ic(k, 22)}</span>`).join('')}<b class="hp-m">${ic('send', 18)}</b></div>
   <div class="hp-g" data-on="0">${HELP.map(([n, l]) => `<div><h3>${n}</h3><ul>${l.map(([k, t, d], j) => `<li style="--j:${j}">${ib(k)}<span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul></div>`).join('')}</div>
