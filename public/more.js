@@ -20,6 +20,7 @@ const ICONS = {
   podcasts: '<circle cx="12" cy="11" r="1"/><path d="M11 17a1 1 0 0 1 2 0l.5 5h-3z"/><path d="M8.5 14.5a5 5 0 1 1 7 0M5.6 17.4a9 9 0 1 1 12.8 0"/>',
   lessons: '<path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9"/>',
+  shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   cap: '<path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/>',
@@ -108,7 +109,7 @@ const practiceTabs = (k) => `<nav class="ptabs" aria-label="Mashq bo'limlari">${
   return `<a href="#/practice/${key}" title="${(TABS.find((t) => t[0] === key) || [, n])[1]}" class="${key === k ? 'on' : ''}${soon ? ' soon' : ''}"${soon ? ' title="Tez orada qo\'shiladi"' : ''}>${n}</a>`; }).join('')}</nav>`;
 const pHero = (icon, title, desc, count) => `<header class="phead">${ICONS[icon] ? ib(icon) : ''}<div><h1>${title}</h1><p>${desc}</p></div>${count != null ? `<span class="pcount">${count}</span>` : ''}</header>`;
 // Test ro'yxatidagi bitta qator
-const testRow = ({ icon, cls, title, sub, cols, res, premium, lock, href, act }) => `<div class="trw tcard ${cls}">${ib(icon)}<div class="tr-n"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+const testRow = ({ icon, cls, title, sub, cols, res, premium, lock, href, act, mark }) => `<div class="trw tcard ${cls}">${mark != null ? `<span class="ib tb">${mark}</span>` : ib(icon)}<div class="tr-n"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>
   ${cols.map((c) => `<span class="tr-c">${c}</span>`).join('')}<span class="tr-r">${res}</span><span class="tr-p ${premium ? 'is-p' : ''}">${premium ? `${lock ? ic('lock', 13) : ''}Premium` : 'Bepul'}</span>
   <a class="btn go" href="${href}">${act}</a></div>`;
 const FULL = { listening: 4, reading: 3, speaking: 3 };
@@ -162,6 +163,7 @@ async function skillTests(skill) {
   app.innerHTML = `${practiceTabs(skill)}
     ${pHero(skill, name, DESC[skill], list.length ? `${list.length} ta ${skill === 'reading' ? 'passage' : 'test'}` : '')}
     ${all.some((t) => t.skill === 'reading' && t.parts.length >= FULL.reading) && skill === 'reading' ? '<p class="mute fulln">Har bir passage alohida, 20 daqiqadan. 3 ta passage\'li to\'liq testlar <a href="#/mock">Mock exam</a> bo\'limida.</p>' : ''}
+    ${list.length > 3 ? `<div class="pgx"><div class="pgx-t">${me ? `<b>${list.filter((t) => best.has(t.title)).length}<small>/${list.length}</small></b><span>${skill === 'reading' ? 'passage' : 'test'} ishladingiz</span><div class="pgx-b"><i style="width:${Math.max(1, (list.filter((t) => best.has(t.title)).length / list.length) * 100)}%"></i></div>` : `<b>${list.length}</b><span>ta ${skill === 'reading' ? 'passage' : 'test'} sizni kutyapti</span>`}</div><button type="button" class="btn" id="rnd">${ic('shuffle', 18)}Tasodifiy test</button></div>` : ''}
     <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tf.find)}"></label>
       ${list.length ? `<div class="seg">${kinds.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
@@ -178,8 +180,13 @@ async function skillTests(skill) {
       : [...rows].sort((a, b) => (!!a.locked - !!b.locked) || (best.has(a.title) - best.has(b.title)) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, done = best.has(t.title);
       return testRow({ icon: skill, cls: `sk-${skill}${done ? ' isdone' : ''}`, title: t.title, sub: t.full ? esc(t.parts.map((x) => x.replace(/^(Passage|Part) \d:?\s*/, '')).filter(Boolean).join(', ')) || 'Full test' : t.pn ? (skill === 'reading' ? 'Passage ' : 'Part ') + t.pn : 'Bitta qism', cols: [`${t.count} savol`, t.full ? `${MINS[skill]} daqiqa` : skill === 'reading' ? '20 daqiqa' : ''],
-        res: done ? `Band <b>${best.get(t.title)}</b>` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }).join('')
+        mark: done ? best.get(t.title) : null, res: done ? 'Ishlangan' : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : done ? 'Yana ishlash' : 'Boshlash' }); }).join('')
       || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty(skill, 'Tez orada', `${name} testlari tayyorlanyapti. Chiqqanda kanalda yozamiz.`, go(skill === 'reading' ? 'typing' : 'soon')));
+  };
+  if ($('#rnd')) $('#rnd').onclick = () => { // avval ishlanmaganlaridan
+    if (!me) return (location.hash = '#/signin');
+    const open = list.filter((t) => !t.locked), fresh = open.filter((t) => !best.has(t.title)), from = fresh.length ? fresh : open; if (!from.length) return;
+    $('#rnd').classList.add('go'); const t = from[Math.floor(Math.random() * from.length)]; setTimeout(() => (location.hash = '#/quiz/' + t.id), 420);
   };
   $('#find').oninput = (e) => { tf.find = e.target.value; draw(); };
   $$('[data-k]').forEach((x) => (x.onclick = () => { tf.kind = x.dataset.k; draw(); }));
@@ -431,6 +438,7 @@ const heroBlock = (st, start) => {
       <ol>${Array.from({ length: 40 }, (_, i) => `<li class="${SHEET_BAD.includes(i + 1) ? 'q-n' : 'q-y'}" style="--i:${i}"><i>${i + 1}</i></li>`).join('')}</ol><footer><span><b id="shn">22</b>/40 to'g'ri</span><small>Namuna</small></footer></div>
       <div class="sh-b"><small>Band</small><b id="shb">5.5</b></div><div class="sh-t"><span id="sht"></span></div></div></div></div></section>`;
 };
+const sceneBg = (n) => `<div class="hr-bg" aria-hidden="true"><i></i><i></i><i></i>${Array.from({ length: n }, (_, i) => `<b style="--x:${5 + i * (92 / n)}%;--s:${[14, 9, 20, 11, 16, 8, 22, 12, 10][i % 9]}px;--t:${13 + (i * 5) % 9}s;--w:${-(i * 3.1).toFixed(1)}s"></b>`).join('')}</div>`;
 function heroLive() {
   const h = $('.hr'); if (!h) return;
   $('#hrtkt').onclick = () => document.querySelector('.trk [data-trk=tkt]').click();
@@ -1038,3 +1046,35 @@ async function adminDates() {
   };
   $$('[data-del]').forEach((b) => (b.onclick = async () => { await api(`admin/dates/${b.dataset.del}/delete`, {}); await adminDates(); }));
 }
+
+// ---------- Tezkor qidiruv: Ctrl+K yoki qidiruv belgisi
+const QS_PAGES = [['home', 'Bosh sahifa', '#/'], ['practice', 'Mashq', '#/practice'], ['listening', 'Listening testlar', '#/practice/listening'], ['reading', 'Reading passage', '#/practice/reading'], ['target', 'Mock exam', '#/mock'], ['notebook', 'Xatolar daftari', '#/mistakes'], ['plan', 'Haftalik reja', '#/plan'], ['trophy', 'Reyting', '#/leaderboard'], ['progress', 'Natijalarim', '#/progress'],
+  ['idp', "IELTS'ga ro'yxatdan o'tish", '#/idp'], ['words', 'Collocations', '#/practice/collocations'], ['writing', 'Typing trener', '#/typing'], ['premium', 'Premium obuna', '#/practice/premium'], ['tkt', 'TKT testlari', '#/tkt'], ['words', 'TKT atamalari', '#/tkt/terms'], ['user', 'Profilim', '#/profile']];
+let qsData = null;
+async function quickSearch() {
+  if ($('.qs') || document.body.classList.contains('in-exam') || $('.hx')) return;
+  const back = document.activeElement, d = document.createElement('div'); d.className = 'qs';
+  d.innerHTML = `<div class="qs-b" role="dialog" aria-modal="true" aria-label="Qidirish"><label>${ic('search', 20)}<input type="search" placeholder="Test yoki bo'lim nomini yozing" autocomplete="off" enterkeyhint="go"><button type="button" aria-label="Yopish">${ic('x', 18)}</button></label><div class="qs-l" role="listbox"></div></div>`;
+  document.body.append(d); const inp = d.querySelector('input'), box = d.querySelector('.qs-l'); let rows = [], at = 0;
+  const close = () => { d.remove(); document.removeEventListener('keydown', keys, true); removeEventListener('hashchange', close); back?.focus?.(); };
+  const nrm = (s) => tr(String(s)).toLowerCase() + ' ' + String(s).toLowerCase().replace(/[‘’ʻ`]/g, "'");
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean), hit = (s) => q.every((w) => nrm(s).includes(w));
+    const pages = QS_PAGES.filter((p) => hit(p[1])).map(([i, t, h]) => ({ i, t, h, s: '' })), tests = q.length && qsData ? qsData.filter((x) => hit(x.t + ' ' + x.s)) : [];
+    const rank = (r) => { const w = nrm(r.t).split(/[^\p{L}\p{N}']+/u); return q.filter((x) => !w.includes(x)).length; }; // to'liq mos so'z oldin
+    rows = q.length ? [...pages, ...tests].map((r, n) => [rank(r), n, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((r) => r[2]).slice(0, 30) : pages.slice(0, 9); at = 0;
+    box.innerHTML = rows.map((r, k) => `<a href="${r.h}" role="option" data-at="${k}"${k ? '' : ' class="on"'}>${ib(r.i)}<span><b>${esc(r.t)}</b>${r.s ? `<small>${r.s}</small>` : ''}</span>${ic('arrow', 16)}</a>`).join('') || `<p class="mute">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>`;
+  };
+  const move = (k) => { if (!rows.length) return; at = (at + k + rows.length) % rows.length; box.querySelectorAll('a').forEach((x, n) => x.classList.toggle('on', n === at)); box.querySelector('.on')?.scrollIntoView({ block: 'nearest' }); };
+  function keys(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowDown') { e.preventDefault(); move(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); } else if (e.key === 'Enter' && rows[at]) { e.preventDefault(); const h = rows[at].h; close(); location.hash = h; } }
+  document.addEventListener('keydown', keys, true); addEventListener('hashchange', close);
+  d.onclick = (e) => { if (e.target === d || e.target.closest('label button') || e.target.closest('a')) setTimeout(close, 0); };
+  inp.oninput = draw; draw(); inp.focus();
+  if (!qsData) { // testlar va mocklar bir marta yuklanadi
+    const [t, mk] = await Promise.all([api('quizzes').catch(() => []), api('mocks').catch(() => ({ sets: [] }))]);
+    qsData = [...t.filter((x) => x.skill !== 'reading' || x.parts.length < FULL.reading).map((x) => ({ i: x.skill, t: x.title, s: `${SKILL_UZ[x.skill] || 'TKT'}, ${x.count} savol`, h: !me ? '#/signin' : x.locked ? '#/practice/premium' : '#/quiz/' + x.id })), ...mk.sets.map((x) => ({ i: 'target', t: x.title, s: 'Listening + Reading', h: '#/mock' }))];
+    if (d.isConnected && inp.value.trim()) draw();
+  }
+}
+{ const b = document.getElementById('qs'); if (b) { b.innerHTML = ic('search', 18); b.onclick = quickSearch; }
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); quickSearch(); } }); }

@@ -161,7 +161,7 @@ function googleButton(box, link, done) {
 }
 function signin() {
   const bot = window.BOT;
-  app.innerHTML = `<div class="auth">
+  app.innerHTML = `<div class="auth au">${sceneBg(8)}<div class="au-l"><h1>Kirsangiz, hammasi <em>saqlanadi</em></h1><ul>${[['progress', 'Bandingiz testdan testga'], ['notebook', "Xatolaringiz alohida daftarda"], ['plan', 'Haftalik rejangiz']].map(([k, t]) => `<li>${ic(k, 21)}${t}</li>`).join('')}</ul></div>
     <div class="auth-card">
       <img class="auth-logo" src="/logo.png" alt="">
       <h2>Top Exams'ga kirish</h2>
@@ -285,18 +285,21 @@ function quizResult(a, quiz, all) {
     !tkt && me.goal ? (a.band >= me.goal ? `Maqsadingizga yetdingiz: ${me.goal.toFixed(1)}.` : `Maqsadingiz: ${me.goal.toFixed(1)}.`) : ''].filter(Boolean).join(' ');
   const st = (r) => (r.ok ? 'ok' : r.given ? 'bad' : 'nil'), NM = { ok: "to'g'ri", bad: 'xato', nil: 'javob berilmagan' };
   app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
-    <section class="res-head"><div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
-        <div class="rs-num"><span class="band">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
+    <section class="res-head rz">${sceneBg(6)}<div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
+        <div class="rs-num"><span class="band" id="rzb" data-v="${tkt ? pct : Number(a.band)}">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
         ${say ? `<p>${say}</p>` : ''}
         ${a.pts ? `<a class="rs-pts" href="#/leaderboard">${ic('trophy', 16)} +${a.pts} ball</a>` : a.first ? '' : `<p class="mute small">Bu test uchun ballni birinchi marta topshirganda olgansiz.</p>`}
         <div class="rs-btns">${wrong ? '<a class="btn primary" href="#/mistakes">Xatolar ustida ishlash</a>' : ''}<a class="btn${wrong ? '' : ' primary'}" href="#/quiz/${a.test_id}">Yana bir marta ishlash</a></div></div>
-      <div class="sheet"><div class="sh-dots">${rows.map((r, i) => `<button type="button" class="${st(r)}" data-go="${i}" aria-label="${r.n}-savol: ${NM[st(r)]}">${r.n}</button>`).join('')}</div>
+      <div class="sheet"><div class="sh-dots">${rows.map((r, i) => `<button type="button" style="--i:${i}" class="${st(r)}" data-go="${i}" aria-label="${r.n}-savol: ${NM[st(r)]}">${r.n}</button>`).join('')}</div>
         <p><span class="k-ok">${R.correct} to'g'ri</span>${wrong - blank ? `<span class="k-bad">${wrong - blank} xato</span>` : ''}${blank ? `<span class="k-nil">${blank} javobsiz</span>` : ''}<span class="k-t">${a.seconds ? min + ' daqiqa' : ''}</span></p></div></section>
     <section class="psec"><h2>Savol turlari</h2><div>${Object.entries(types).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).map(([t, [ok, n]]) => `<div class="trow"><span lang="en">${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div></section>
     <div id="next"></div>
     <section class="rs-ans"><header><h2>Javoblar</h2>${wrong && R.correct ? `<div class="seg"><button data-only="1">Xatolar</button><button data-only="">Hammasi</button></div>` : ''}</header>
       <div class="alist">${rows.map((r, i) => `<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${esc(text(i))}</p>` : ''}
         <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(full(i, r.answer))}</b>`}</span>${r.explain ? `<small>${esc(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
+  // band sanalib chiqadi; o'tgan safargidan yaxshi yoki maqsadga yetgan bo'lsa, tabriklaymiz
+  const bz = $('#rzb'), win = diff > 0 || (!tkt && me.goal && a.band >= me.goal) || (tkt && pct >= 80);
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) { const to = +bz.dataset.v, t0 = performance.now(), f = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / 1000)), v = to * (1 - (1 - p) ** 3); bz.textContent = p === 1 ? (tkt ? to + '%' : to) : tkt ? Math.round(v) + '%' : (Math.round(v * 2) / 2).toFixed(1); if (p < 1 && bz.isConnected) requestAnimationFrame(f); else if (win && bz.isConnected) { bz.classList.add('win'); confetti($('.rz'), 28, 42, 46); } }; requestAnimationFrame(f); }
   const list = $('.alist'), only = (on) => { list.classList.toggle('only', !!on); $$('[data-only]').forEach((b) => b.classList.toggle('on', !!b.dataset.only === !!on)); };
   only(wrong && R.correct);
   $$('[data-only]').forEach((b) => (b.onclick = () => only(b.dataset.only)));
@@ -748,12 +751,14 @@ const failView = (e) => (app.innerHTML = e.net ? `<div class="empty netfail"><b>
       <button class="wide" onclick="route()">A'zo bo'ldim, tekshirish</button>
       <p class="mute small">Premium olganlar a'zo bo'lishi shart emas.</p></div></div>`
   : `<div class="empty"><b>${esc(e.message)}</b><span>Havola eskirgan bo'lishi mumkin. Sahifani yangilang yoki bosh sahifaga qayting.</span><div class="cta"><a class="btn primary" href="#/">Bosh sahifa</a><button type="button" onclick="route()">Qayta yuklash</button></div></div>`);
+// yuklanguncha sahifaning taxminiy shakli ko'rinadi
+const skeleton = (h) => `<div class="sk" aria-hidden="true">${!h || h === 'about' ? '<i class="sk-h"></i>' : '<i class="sk-t"></i><i class="sk-p"></i>'}${/^(practice\/|mock|mistakes|progress|leaderboard)/.test(h) ? '<i class="sk-r"></i>'.repeat(6) : '<div><i></i><i></i><i></i></div><i class="sk-r"></i><i class="sk-r"></i>'}</div>`;
 async function route() {
   cleanup?.(); cleanup = null;
   if (TG?.BackButton) { if (location.hash.length > 2) TG.BackButton.show(); else TG.BackButton.hide(); }
   const view = (app = document.createElement('div'));
   root.replaceChildren(view);
-  const loading = setTimeout(() => { if (!view.childNodes.length) view.innerHTML = '<div class="loading"><span></span><span></span><span></span></div>'; }, 150);
+  const loading = setTimeout(() => { if (!view.childNodes.length) view.innerHTML = skeleton(location.hash.slice(2)); }, 90);
   root.classList.remove('enter'); void root.offsetWidth; root.classList.add('enter');
   scrollTo(0, 0);
   const [page, a, b, c] = location.hash.slice(2).split('/');
