@@ -1794,7 +1794,7 @@ async function api(req, res, url) {
       let added = 0, updated = 0, ord = 0;
       for (const t of b.topics.slice(0, 200)) {
         const name = str(t.name, 80); if (!name || !Array.isArray(t.items)) continue;
-        q('INSERT OR REPLACE INTO colloc_topics VALUES(?,?,?,?,?)').run(name, str(t.uz, 80), t.free ? 1 : 0, t.story ? JSON.stringify(t.story) : null, ord++);
+        q('INSERT OR REPLACE INTO colloc_topics VALUES(?,?,?,?,?)').run(name, str(t.uz, 80), q('SELECT free FROM colloc_topics WHERE name=?').get(name)?.free ?? (t.free ? 1 : 0), t.story ? JSON.stringify(t.story) : null, ord++);
         const have = new Map(q('SELECT id, lower(phrase) p FROM colloc WHERE topic=?').all(name).map((r) => [r.p, r.id]));
         for (const x of t.items.slice(0, 400)) {
           const p = str(x.p, 120), ex = (Array.isArray(x.ex) ? x.ex : []).slice(0, 4); if (!p) continue;
@@ -1858,7 +1858,19 @@ async function api(req, res, url) {
     }
     case 'GET /api/admin/colloc':
       admin();
-      return send(res, 200, { rows: q('SELECT id, topic, phrase, uz, examples IS NOT NULL AND examples != \'[]\' AS done FROM colloc ORDER BY id DESC').all(), enriching, ai: !!API_KEY });
+      return send(res, 200, { rows: q('SELECT id, topic, phrase, uz, examples IS NOT NULL AND examples != \'[]\' AS done FROM colloc ORDER BY id DESC').all(), topics: q('SELECT name, uz, free FROM colloc_topics ORDER BY ord').all(), enriching, ai: !!API_KEY });
+    case 'POST /api/admin/colloc/topic': { // mavzuni bepul yoki Premium qilish
+      admin(); const b = await readJson(req), name = str(b.name, 80), free = b.free ? 1 : 0; if (!name) fail(400, 'Mavzu nomi');
+      if (!q('UPDATE colloc_topics SET free=? WHERE name=?').run(free, name).changes) q('INSERT INTO colloc_topics(name, free, ord) VALUES(?,?,999)').run(name, free);
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/colloc/topic/delete': { // butun mavzu, iboralari va undagi natijalar bilan
+      admin(); const name = str((await readJson(req)).name, 80); if (!name) fail(400, 'Mavzu nomi');
+      const w = "COALESCE(NULLIF(topic,''),'Umumiy')=?";
+      q(`DELETE FROM colloc_prog WHERE cid IN (SELECT id FROM colloc WHERE ${w})`).run(name);
+      const n = q(`DELETE FROM colloc WHERE ${w}`).run(name).changes; q('DELETE FROM colloc_topics WHERE name=?').run(name); q('DELETE FROM topic_stars WHERE topic=?').run(name);
+      return send(res, 200, { deleted: Number(n) });
+    }
     case 'POST /api/admin/colloc/:id/delete':
       admin(); await readJson(req);
       q('DELETE FROM colloc WHERE id=?').run(id); q('DELETE FROM colloc_prog WHERE cid=?').run(id);

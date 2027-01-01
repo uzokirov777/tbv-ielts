@@ -326,15 +326,18 @@ async function adminMocks(box) {
 async function adminColloc(box) {
   if (!box) return;
   const d = await api('admin/colloc');
-  const done = d.rows.filter((r) => r.done).length;
+  const done = d.rows.filter((r) => r.done).length, meta = new Map(d.topics.map((t) => [t.name, t])), by = new Map();
+  for (const r of [...d.rows].reverse()) { const t = r.topic || 'Umumiy'; if (!by.has(t)) by.set(t, []); by.get(t).push(r); }
   box.innerHTML = `<h2>Collocations trener</h2>
     <form class="panel" id="cform"><p class="mute small" style="margin-top:0">Har bir qatorda: <b>ibora — tarjima</b>. Mavzuni <b># Mavzu nomi</b> qatori bilan ajrating. Takroriy iboralar o'tkazib yuboriladi.</p>
       <textarea name="text" rows="8" placeholder="# Environment&#10;tackle climate change — iqlim o'zgarishiga qarshi kurashmoq&#10;renewable energy sources — qayta tiklanadigan energiya manbalari"></textarea>
       <button class="primary">Qo'shish</button> <span class="mute small" id="cres"></span></form>
     <div class="panel"><b>Tayyor lug'at fayli</b><p class="mute small">Mavzular, tarjimalar, misollar va hikoyalar bitta faylda. Qayta yuklansa, matnlar yangilanadi, o'quvchilarning natijasi saqlanadi.</p><input type="file" id="cfile" accept=".json,application/json"><p class="mute" id="cfres" role="status"></p></div>
-    <div class="panel"><div class="row"><b>${d.rows.length} ta ibora, ${done} tasiga AI misollar tayyor</b>${d.ai ? `<button id="cenrich">Misollarni qayta yaratish</button>` : '<span class="mute small">AI kalit kiritilmagan — misollar va mashq gaplari kalit qo\'shilgach yaratiladi</span>'}</div>
-      ${d.enriching ? '<p class="mute small">AI hozir misollar yozmoqda…</p>' : ''}
-      <div class="clist">${d.rows.slice(0, 300).map((r) => `<div class="crow"><span class="cbox ${r.done ? 'b5' : 'b0'}"></span><b>${esc(r.phrase)}</b><span class="mute">${esc(r.uz || '')}, ${esc(r.topic || 'Umumiy')}</span><button class="link" data-cdel="${r.id}">O'chirish</button></div>`).join('')}</div></div>`;
+    <h2>Mavzular</h2>
+    ${by.size ? `<p class="mute">${by.size} ta mavzu, ${d.rows.length} ta ibora. Mavzuni bossangiz, ichidagi iboralar ochiladi.</p>` : '<p class="mute">Hali mavzu yo\'q. Yuqoridan fayl yoki matn bilan qo\'shing.</p>'}
+    ${d.enriching ? '<p class="mute small">AI hozir misollar yozmoqda…</p>' : done < d.rows.length ? `<p class="mute small">${d.rows.length - done} ta iborada misol yo'q. ${d.ai ? '<button class="link" id="cenrich">AI misollarni yozsin</button>' : ''}</p>` : ''}
+    ${[...by].map(([name, rows]) => { const m = meta.get(name) || {}; return `<details class="panel ca" data-ca="${esc(name)}"><summary><span><b>${esc(name)}</b>${m.uz ? ` <em>${esc(m.uz)}</em>` : ''}<small>${rows.length} ta ibora</small></span>
+        <button type="button" class="ca-f${m.free ? ' on' : ''}" data-free="${esc(name)}" aria-pressed="${!!m.free}">${m.free ? 'Bepul' : 'Premium'}</button><button type="button" class="ca-d" data-tdel="${esc(name)}">O'chirish</button></summary><div class="ca-l"></div></details>`; }).join('')}`;
   $('#cform').onsubmit = async (e) => {
     e.preventDefault();
     const r = await api('admin/colloc', { text: e.target.text.value });
@@ -343,7 +346,13 @@ async function adminColloc(box) {
   };
   $('#cfile').onchange = async (e) => { const f = e.target.files[0], out = $('#cfres'); if (!f) return; out.textContent = 'Yuklanmoqda…'; try { const r = await api('admin/colloc/import', JSON.parse(await f.text())); await adminColloc(box); $('#cfres').textContent = `✓ ${r.topics} ta mavzu: ${r.added} ta ibora qo'shildi, ${r.updated} tasi yangilandi.`; } catch (x) { out.textContent = x instanceof SyntaxError ? "Bu lug'at fayli emas" : x.message; } };
   if ($('#cenrich')) $('#cenrich').onclick = async () => { await api('admin/colloc/enrich', {}); adminColloc(box); };
-  $$('[data-cdel]').forEach((b) => (b.onclick = async () => { if (await ask("Ibora o'chirilsinmi?")) { await api(`admin/colloc/${b.dataset.cdel}/delete`, {}); adminColloc(box); } }));
+  $$('.ca').forEach((el) => (el.ontoggle = () => { // iboralar faqat ochilganda chiziladi
+    const l = el.querySelector('.ca-l'); if (!el.open || l.childElementCount) return;
+    l.innerHTML = by.get(el.dataset.ca).map((r) => `<div><b>${esc(r.phrase)}</b><span class="mute">${esc(r.uz || '')}</span><button type="button" class="link" data-cdel="${r.id}">O'chirish</button></div>`).join('');
+    l.querySelectorAll('[data-cdel]').forEach((b) => (b.onclick = async () => { if (await ask("Ibora o'chirilsinmi?")) { await api(`admin/colloc/${b.dataset.cdel}/delete`, {}); b.parentElement.remove(); } }));
+  }));
+  $$('[data-free]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); const free = !b.classList.contains('on'); b.disabled = true; try { await api('admin/colloc/topic', { name: b.dataset.free, free }); b.classList.toggle('on', free); b.setAttribute('aria-pressed', free); b.textContent = free ? 'Bepul' : 'Premium'; } catch (x) { ask(x.message, 'Yaxshi', 'Yopish'); } b.disabled = false; }));
+  $$('[data-tdel]').forEach((b) => (b.onclick = async (e) => { e.preventDefault(); const t = b.dataset.tdel; if (!(await ask(`"${t}" mavzusi ${by.get(t).length} ta iborasi bilan o'chirilsinmi? O'quvchilarning shu mavzudagi yulduzlari ham o'chadi.`, "O'chirish", 'Bekor qilish', true))) return; await api('admin/colloc/topic/delete', { name: t }); adminColloc(box); }));
 }
 // ---------- admin: bir nechta HTML faylni birdan yuklash
 const HT = '<script src="/ht.js"></scr' + 'ipt>';
