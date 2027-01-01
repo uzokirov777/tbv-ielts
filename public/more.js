@@ -216,7 +216,25 @@ const featuresGrid = () => `<h2 class="sec">Saytda nimalar bor</h2><div class="f
 // IELTS'ga biz orqali yozilganlarga 3 oylik Premium bonusi
 const bonusPrice = () => { const x = PLANS.find((p) => p.d === 90); return x ? `<s>${som(x.p)} so'm</s>` : ''; };
 const bookArt = (k, n) => `<span class="bk bk${k}" aria-hidden="true"><span class="bk-c"><b>${n}</b>Topic-based<br>collocations<br>in use<small>${k === 1 ? 'I' : 'II'}</small></span><i></i></span>`;
-const bonusStage = () => `<div class="bn-art">${bookArt(1, '500+')}${bookArt(2, '240+')}<span class="bn-t t1">${ib('reading')}</span><span class="bn-t t2">${ib('listening')}</span><span class="bn-t t3">${ib('speaking')}</span></div>`;
+const bonusStage = () => `<button type="button" class="bn-art" aria-label="Sovg'ani qayta ochish">${bookArt(1, '500+')}${bookArt(2, '240+')}<span class="bn-t t1">${ib('reading')}</span><span class="bn-t t2">${ib('listening')}</span><span class="bn-t t3">${ib('speaking')}</span><span class="gb" aria-hidden="true"><span class="gb-b"></span><span class="gb-l"><i></i><i></i></span></span></button>`;
+// rangli qog'ozchalar: (x, y) nuqtadan sochiladi
+function confetti(box, x = 50, y = 70, n = 34) {
+  if (!box || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const w = document.createElement('span'); w.className = 'cf'; w.setAttribute('aria-hidden', 'true'); w.style.left = x + '%'; w.style.top = y + '%';
+  const C = ['#fdc741', '#ffffff', '#b6f26a', '#c9a2f2', '#f9875b'];
+  w.innerHTML = Array.from({ length: n }, (_, i) => { const a = -Math.PI / 2 + (Math.random() - .5) * 2.5, d = 110 + Math.random() * 190; return `<i style="--dx:${Math.round(Math.cos(a) * d)}px;--dy:${Math.round(Math.sin(a) * d)}px;--ro:${Math.round(Math.random() * 900 - 450)}deg;--c:${C[i % 5]};--t:${(1.3 + Math.random() * .9).toFixed(2)}s"></i>`; }).join('');
+  box.append(w); setTimeout(() => w.remove(), 2400);
+}
+// quti ko'ringanda ochiladi, bosilsa qayta ochiladi
+function giftLive() {
+  $$('.bn').forEach((bn) => {
+    const s = bn.querySelector('.bn-art'); let t = 0;
+    const open = () => { bn.classList.add('in'); clearTimeout(t); t = setTimeout(() => s.isConnected && confetti(s, 50, 72), 620); };
+    s.onclick = () => { bn.classList.remove('in'); void s.offsetWidth; setTimeout(open, 60); };
+    if (!('IntersectionObserver' in window)) return open();
+    const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); open(); } }, { threshold: .45 }); o.observe(s);
+  });
+}
 const idpBanner = () => `<section class="bn-wrap"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
   <div class="bn"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span>
     <p class="bn-k">IELTS'ga biz orqali yozilsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
@@ -234,9 +252,20 @@ const HELP = [
 ];
 const helpBlock = () => `<section class="hp"><h2>Imtihondan oldin ham, keyin ham yoningizdamiz</h2><p>IDP orqali yozilganlarga hammasi bepul.</p>
   <div class="hp-t" role="group" aria-label="Bosqichni tanlang">${HELP.map(([n], i) => `<button type="button" data-hp="${i}" aria-pressed="${!i}"${i ? '' : ' class="on"'}>${n}</button>`).join('')}</div>
+  <div class="hp-w" aria-hidden="true"><i class="hp-l"></i>${[['idp'], ['target'], ['trophy']].map(([k], i) => `<span style="--i:${i}">${ic(k, 22)}</span>`).join('')}<b class="hp-m">${ic('send', 18)}</b></div>
   <div class="hp-g" data-on="0">${HELP.map(([n, l]) => `<div><h3>${n}</h3><ul>${l.map(([k, t, d], j) => `<li style="--j:${j}">${ib(k)}<span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul></div>`).join('')}</div>
   <p class="hp-a"><a class="btn" href="${CONTACT}" target="_blank" rel="noopener">Yozilishda yordam olish</a><span class="mute">Telegram: @murojaat_u</span></p></section>`;
-const helpLive = () => $$('[data-hp]').forEach((b) => (b.onclick = () => { $$('[data-hp]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('.hp-g').dataset.on = b.dataset.hp; }));
+function helpLive() {
+  const box = $('.hp'), B = $$('[data-hp]'); if (!box) return; let k = 0, t = 0;
+  const pick = (i) => { k = i; B.forEach((x, n) => { x.classList.toggle('on', n === i); x.setAttribute('aria-pressed', n === i); }); $('.hp-g').dataset.on = i; };
+  const stop = () => { clearInterval(t); t = 0; box.classList.remove('auto'); };
+  B.forEach((b) => (b.onclick = () => { stop(); pick(+b.dataset.hp); }));
+  box.addEventListener('pointerdown', stop, { passive: true });
+  onSee(box);
+  if (innerWidth > 820 || matchMedia('(prefers-reduced-motion:reduce)').matches || !('IntersectionObserver' in window)) return;
+  // telefonda bosqichlar o'zi almashib turadi, barmoq tekkanda to'xtaydi
+  const o = new IntersectionObserver((e) => { if (!e.some((x) => x.isIntersecting)) return; o.disconnect(); box.classList.add('auto'); t = setInterval(() => { if (!box.isConnected) return clearInterval(t); if (k === 2) return stop(); pick(k + 1); }, 4200); }, { threshold: .5 }); o.observe($('.hp-g'));
+}
 // Tasdiqni yuklash oynasi
 async function bonusClaim() {
   const box = $('#claim'); if (!box) return;
@@ -259,12 +288,12 @@ async function bonusClaim() {
     go.disabled = true; err('');
     const r = await fetch('/api/payments?plan=bonus&ext=' + encodeURIComponent(x.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: x }).catch(() => null);
     if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, yana bir urinib ko'ring."); go.disabled = false; return; }
-    bonusClaim();
+    await bonusClaim(); confetti(box, 50, 30, 44);
   };
 }
 // Tanishtiruv sahifasi: kirgan foydalanuvchi ham ko'ra oladi
 const aboutPage = () => landing(idpBanner());
-async function home() { setTimeout(drawInst, 0); setTimeout(drawInst, 1500);
+async function home() { setTimeout(() => !$('.land-hero') && giftLive(), 0); setTimeout(drawInst, 0); setTimeout(drawInst, 1500);
   const idp = idpBanner();
   if (me) {
     // Kirgan o'quvchi: qisqa salom, keyin reja va maqsad
@@ -393,7 +422,7 @@ async function landing(idp) {
 
   <section class="land-qa"><h2>Ko'p so'raladigan savollar</h2>
   <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
-  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive();
+  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive(); giftLive();
 }
 // ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
 const BK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
@@ -879,9 +908,9 @@ async function examPage() {
       <div class="panel rg-k"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><p class="mute" id="none"></p></div>
       <p class="mute small">${updated ? 'Sanalar yangilangan: ' + new Date(updated).toLocaleDateString('ru-RU') + '. ' : ''}Joy bor-yo'qligini ro'yxatdan o'tish sahifasida ko'rib oling.</p>
     </div><section class="tk" id="day" aria-live="polite"></section></div><section class="bn-claim" id="claim"></section>${helpBlock()}`;
-  bonusClaim(); helpLive(); $('.bn-more').onclick = (e) => { e.preventDefault(); $('.hp').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  bonusClaim(); helpLive(); giftLive(); $('.bn-more').onclick = (e) => { e.preventDefault(); $('.hp').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const set = (box, h) => { if (box && box.innerHTML !== h) { box.innerHTML = h; box.classList.remove('new'); void box.offsetWidth; box.classList.add('new'); } };
-  $('#day').innerHTML = `<div class="tk-t"><img id="tkl" alt=""><small>Imtihon varaqangiz</small></div><div class="tk-b"><div><small>Shahar</small><b id="tkc"></b></div><div><small>Kun</small><b id="tkd"></b></div><div><small>Vaqt</small><b id="tks"></b></div><p class="tk-g">+ 3 oylik Premium sovg'a</p><a class="btn primary" id="tkgo" target="_blank" rel="noopener"></a></div>`;
+  $('#day').innerHTML = `<div class="tk-t"><img id="tkl" alt=""><small>Imtihon varaqangiz</small></div><div class="tk-b"><div><small>Shahar</small><b id="tkc"></b></div><div><small>Kun</small><b id="tkd"></b></div><div><small>Vaqt</small><b id="tks"></b></div><p class="tk-g">+ 3 oylik Premium sovg'a</p><span class="tk-st" aria-hidden="true"><b>3 oy</b>Premium</span><a class="btn primary" id="tkgo" target="_blank" rel="noopener"></a></div>`;
   $('#tkgo').addEventListener('click', () => setTimeout(() => $('#claim')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400)); // qaytganida tasdiq yuklash joyi ko'rinib turadi
   const draw = () => {
     const mark = (sel, k, v) => $$(sel).forEach((b) => { b.classList.toggle('on', b.dataset[k] === v); b.setAttribute('aria-pressed', b.dataset[k] === v); });
