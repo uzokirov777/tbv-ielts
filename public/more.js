@@ -283,16 +283,16 @@ function giftLive() {
   });
 }
 // boshqa tashkilot sahifasiga o'tish qatori (kartaning tepasida)
-const provRow = (to) => `<a class="pv" href="#/${to}"><img src="${LOGO[to]}" alt="${PROVIDERS[to].name}"><span>${to === 'bc' ? "British Council'da topshirasizmi?" : "IDP'da topshirasizmi?"}</span>${ic('arrow', 20)}</a>`;
+const provRow = (to) => `<a class="pv" href="#/${to}"><img src="${LOGO[to]}" alt="${PROVIDERS[to].name}"><span>orqali topshirish</span>${ic('arrow', 20)}</a>`;
 const idpBanner = () => `<section class="bn-wrap"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
   ${provRow('bc')}<div class="bn"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"></span>
     <p class="bn-k">IDP'da IELTS'ga biz yoki bizning havolamiz orqali ro'yxatdan o'tsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
     <p class="bn-k bn-k2">Bular ham bepul:</p>
-    <ul class="bn-m">${['Sanani bepul ko\'chirish', 'IDP markazida bepul mock', "7+ olganlarga imtihon pulini qaytarishda yordam"].map((t) => `<li>${ic('check', 16)}${t}</li>`).join('')}</ul>
+    <ul class="bn-m">${['Sanani bepul ko\'chirish', 'IDP markazida bepul mock', "7+ uchun pul qaytarishda yordam"].map((t) => `<li>${ic('check', 16)}${t}</li>`).join('')}</ul>
     <a class="btn go-c" href="#/idp">Sanani tanlash<i>${ic('arrow', 17)}</i></a></div>${bonusStage()}</div></section>`;
 const BONUS_IN = [['book1', 'Collocations in Use I', "12 mavzu, 500+ ibora"], ['book2', 'Collocations in Use II', '12 mavzu, 240+ ibora'], ['paper', 'Article Challenge', '42 kun, har kuni bitta maqola'], ['mic', 'Shadowing marafoni', '30 kun talaffuz va intonatsiya'], ['ears', 'Stop-Repeat-Write', '27 kun: tinglang, takrorlang, yozing']];
 const bonusTop = (prov) => `<section class="bn bn-top"><div class="bn-l"><span class="bn-logos"><img src="${LOGO[prov]}" alt="${PROVIDERS[prov].name}"></span><p class="bn-k">${prov === 'bc' ? "British Council'da bizning havolamiz orqali ro'yxatdan o'tsangiz" : "IDP'da biz yoki bizning havolamiz orqali ro'yxatdan o'tsangiz"}</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
-    <ol class="bn-s"><li>${prov === 'bc' ? "Pastdagi tugma orqali rasmiy saytda ro'yxatdan o'ting" : "Pastda kunni tanlab, rasmiy saytda ro'yxatdan o'ting"}</li><li>Kelgan tasdiq xatini shu sahifaga yuklang</li><li>Tekshirib, Premium'ni ochib beramiz</li></ol>${prov === 'bc' ? '' : '<a class="bn-more" href="#hp">Yana 8 ta bepul xizmat</a>'}</div>${bonusStage()}</section>`;
+    <ol class="bn-s"><li>${prov === 'bc' ? "Rasmiy saytda ro'yxatdan o'ting" : "Kunni tanlab, ro'yxatdan o'ting"}</li><li>Tasdiq xatini shu yerga yuklang</li><li>Premium'ni ochib beramiz</li></ol>${prov === 'bc' ? '' : '<a class="bn-more" href="#hp">Yana 8 ta bepul xizmat</a>'}</div>${bonusStage()}</section>`;
 // IDP orqali yozilganlarga bepul xizmatlar: uch bosqich, har birida bitta katta va ikkita kichik karta
 const HELP = [
   ["Ro'yxatdan o'tishda", ['move', "Sanani bepul ko'chirasiz", "Imtihonga 10 kun qolgan bo'lsa ham", "700 000 so'm"], ['reg', "Ro'yxatdan o'tkazib qo'yamiz", 'Xizmatimiz bepul'], ['seat', "Qo'shimcha joylar", "Joy tugagan bo'lsa ham qidiramiz"]],
