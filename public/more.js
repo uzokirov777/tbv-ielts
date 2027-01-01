@@ -66,7 +66,7 @@ const CONTACT = 'https://t.me/murojaat_u';
 const REVIEWS = 'https://t.me/topic_based_vocabulary/2488';
 const PERKS = [
   ['words', "Collocations + o'zbekcha tarjima", "Yod olish uchun tayyor, tarjimasi bilan"],
-  ['practice', '400+ CDI formatidagi test', 'Xuddi imtihondagidek'],
+  ['practice', 'Hamma test va mocklar', "Premium testlar va keyin qo'shiladiganlari ham"],
   ['listening', 'Listening Challenge', '27 kun: eshiting, takrorlang, yozing'],
   ['reading', 'Collocations in Use I', '12 mavzu, 500 dan ortiq ibora'],
   ['reading', 'Collocations in Use II', 'Yana 240 dan ortiq ibora, mashqlari bilan'],

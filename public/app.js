@@ -368,30 +368,23 @@ async function result(id) {
 // Band o'sish grafigi: har bir ko'nikma alohida chiziq, vaqt bo'yicha
 const SKILL_COLORS = { listening: '#552583', reading: '#2f8a6e', writing: '#e9a50f', speaking: '#c9573a' };
 const SKILL_NAMES = { listening: 'Listening', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' };
-function bandChart(list) {
-  const done = list.filter((a) => a.status === 'done' && a.band != null).sort((p, q) => p.created - q.created);
-  if (!done.length) return '';
-  const m = innerWidth < 640, W = m ? 350 : 760, H = m ? 210 : 230, L = 26, R = 12, T = 14, B = 28;
-  // urinishlar ketma-ket, teng oraliqda: bir kunda ishlangan testlar ham ustma-ust tushmaydi
-  const t0 = done[0].created, t1 = done.at(-1).created, lo = Math.max(0, Math.floor(Math.min(...done.map((a) => a.band))) - 1);
-  const x = (i) => (done.length === 1 ? (L + W - R) / 2 : L + 14 + (i / (done.length - 1)) * (W - L - R - 28));
-  const y = (b) => T + (1 - (b - lo) / (9 - lo)) * (H - T - B);
-  const grid = Array.from({ length: 10 - lo }, (_, i) => lo + i).map((b) => `<line x1="${L}" x2="${W - R}" y1="${y(b)}" y2="${y(b)}" class="gl"/><text x="${L - 8}" y="${y(b) + 4}" text-anchor="end" class="gt">${b}</text>`).join('');
-  const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek'];
-  const fmt = (t) => { const d = new Date(t); return `${d.getDate()}-${MON[d.getMonth()]}`; };
-  const xl = done.length > 1 ? `<text x="${L}" y="${H - 8}" class="gt">${fmt(t0)}</text><text x="${W - R}" y="${H - 8}" text-anchor="end" class="gt">${fmt(t1)}</text>` : `<text x="${x(0)}" y="${H - 8}" text-anchor="middle" class="gt">${fmt(t0)}</text>`;
-  const skills = Object.keys(SKILL_COLORS).filter((k) => done.some((a) => a.skill === k));
-  const lines = skills.map((k) => {
-    const pts = done.filter((a) => a.skill === k).map((a) => [x(done.indexOf(a)), y(a.band), a]);
-    return `<polyline fill="none" stroke="${SKILL_COLORS[k]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p) => p[0] + ',' + p[1]).join(' ')}"/>` +
-      pts.map(([px, py, a]) => `<circle cx="${px}" cy="${py}" r="4.5" fill="var(--card, #fff)" stroke="${SKILL_COLORS[k]}" stroke-width="2.5"><title>${esc(a.title)} — ${a.band}</title></circle>`).join('');
-  }).join('');
-  const legend = skills.map((k) => {
-    const b = done.filter((a) => a.skill === k).map((a) => a.band), d = b.length > 1 ? Math.round((b.at(-1) - b[0]) * 10) / 10 : 0;
-    return `<span class="lg"><i style="background:${SKILL_COLORS[k]}"></i>${SKILL_NAMES[k]} <b>${b.at(-1)}</b>${d ? `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}</small>` : ''}</span>`;
-  }).join('');
-  return `<div class="panel chart"><div class="row"><h3 style="margin:0">Band o'sishi</h3><div class="legend">${legend}</div></div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Band o'sish grafigi">${grid}${xl}${lines}</svg></div>`;
+// Natijalar tepasi: hozirgi band, maqsad, imtihon kuni va maqsad chizig'igacha o'sish
+const GX = { reading: '#fdc741', listening: '#c79bff', writing: '#7fe0b8', speaking: '#ff9d7a' };
+function bandHero(list) {
+  const done = list.filter((a) => a.status === 'done' && a.band != null).sort((p, q) => p.created - q.created), last = done.slice(-5), now = last.length ? Math.round((last.reduce((n, a) => n + a.band, 0) / last.length) * 2) / 2 : null;
+  const left = me.exam ? daysTo(me.exam) : null, gap = me.goal && now != null ? me.goal - now : null;
+  const say = now == null ? "Bitta test ishlang, bandingiz shu yerda chiqadi." : gap == null ? "Maqsad qo'ysangiz, qancha qolganini ko'rsatamiz." : gap <= 0 ? "Maqsadingizga yetdingiz! Endi balandroq qo'ysangiz ham bo'ladi." : `Maqsadgacha ${gap.toFixed(1)} band qoldi.`;
+  const top = `<div class="gx-n"><div class="gx-b"><small>Hozirgi band</small><b id="gxb" data-v="${now ?? ''}">${now == null ? '?' : now.toFixed(1)}</b></div><div><small>Maqsad</small><b>${me.goal ? me.goal.toFixed(1) : `<a href="#/" data-goal>qo'yish</a>`}</b></div><div><small>Imtihongacha</small><b>${left != null && left >= 0 ? `${left} kun` : `<a href="#/" data-goal>sana kiritish</a>`}</b></div></div><p>${say}</p>`;
+  if (!done.length) return `<section class="gx">${sceneBg(5)}${top}<a class="btn" href="#/practice/reading">Test ishlash</a></section>`;
+  const m = innerWidth < 640, W = m ? 340 : 760, H = m ? 210 : 220, L = 26, Rr = 14, T = 18, B = 28, lo = Math.max(0, Math.floor(Math.min(...done.map((a) => a.band), me.goal || 9)) - 1);
+  const x = (i) => (done.length === 1 ? (L + W - Rr) / 2 : L + 14 + (i / (done.length - 1)) * (W - L - Rr - 28)), y = (b) => T + (1 - (b - lo) / (9 - lo)) * (H - T - B);
+  const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek'], fmt = (t) => { const d = new Date(t); return `${d.getDate()}-${MON[d.getMonth()]}`; }, one = done.length === 1;
+  const grid = Array.from({ length: 10 - lo }, (_, i) => lo + i).map((b) => `<line x1="${L}" x2="${W - Rr}" y1="${y(b)}" y2="${y(b)}" class="g"/><text x="${L - 8}" y="${y(b) + 4}" text-anchor="end">${b}</text>`).join('');
+  const goal = me.goal ? `<line x1="${L}" x2="${W - Rr}" y1="${y(me.goal)}" y2="${y(me.goal)}" class="t"/><text x="${L + 4}" y="${y(me.goal) - 7}" class="tt">Maqsad ${me.goal.toFixed(1)}</text>` : '';
+  const sk = Object.keys(GX).filter((s) => done.some((a) => a.skill === s));
+  const lines = sk.map((s) => { const p = done.map((a, i) => [x(i), y(a.band), a]).filter((q) => q[2].skill === s); return `${p.length > 1 ? `<polyline pathLength="1" stroke="${GX[s]}" points="${p.map((q) => q[0] + ',' + q[1]).join(' ')}"/>` : ''}${p.map(([px, py, a], i) => `<a href="#/result/${a.id}" aria-label="${esc(a.title)}: band ${a.band}"><circle style="--i:${i}" cx="${px}" cy="${py}" r="${i === p.length - 1 ? 7 : done.length > 30 ? 3 : 4.5}" fill="${GX[s]}"><title>${esc(a.title)}: ${a.band}</title></circle></a>`).join('')}`; }).join('');
+  const leg = sk.map((s) => { const b = done.filter((a) => a.skill === s).map((a) => a.band), d = Math.round((b.at(-1) - b[0]) * 10) / 10; return `<span><i style="background:${GX[s]}"></i>${SKILL_NAMES[s]} <b>${b.at(-1)}</b>${d ? `<small>${d > 0 ? '+' : '−'}${Math.abs(d)}</small>` : ''}</span>`; }).join('');
+  return `<section class="gx">${sceneBg(5)}${top}<div class="gx-l">${leg}</div><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Band o'sish grafigi">${grid}${goal}<text x="${one ? x(0) : L}" y="${H - 6}"${one ? ' text-anchor="middle"' : ''}>${fmt(done[0].created)}</text>${one ? '' : `<text x="${W - Rr}" y="${H - 6}" text-anchor="end">${fmt(done.at(-1).created)}</text>`}${lines}</svg></section>`;
 }
 async function progress() {
   if (!me) return signin();
@@ -399,10 +392,9 @@ async function progress() {
   const tk = track === 'tkt', full = list.length; list.splice(0, full, ...list.filter((a) => (a.skill === 'tkt') === tk));
   list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
-  const chart = bandChart(list);
-  app.innerHTML = `${meTabs("progress")}${streakCard(true)}${timeCard()}${tk ? tktStats(list) : chart}<div id="tanalysis"></div>${list.length ? '<h2 class="sec">Ishlagan testlarim</h2>' : ''}` + (list.map((a) => `<a class="panel row" href="#/result/${a.id}">
-    <span><b>${esc(a.title)}</b><br><span class="mute">${new Date(a.created).toLocaleString('uz-UZ')}</span></span>
-    <b>${a.status === 'done' ? (a.skill === 'tkt' && a.rows ? `${a.rows.filter((x) => x[1]).length}/${a.rows.length}` : 'Band ' + Number(a.band)) : label[a.status] || ''}</b></a>`).join('') || empty('reading', 'Hali test ishlamagansiz', tk ? "Bitta test ishlang, har modul bo'yicha foizingiz shu yerda chiqadi." : "Bitta test ishlang, bandingiz va xatolaringiz shu yerda chiqadi.", tk ? go('tterms') : go('reading')));
+  app.innerHTML = `${meTabs('progress')}${tk ? tktStats(list) : bandHero(list)}<div class="g2">${streakCard(true)}${timeCard()}</div><div id="tanalysis"></div>${list.length ? `<h2 class="sec">Ishlagan testlarim</h2><div class="al-l">${list.map((a) => { const ok = a.status === 'done', v = !ok ? '…' : a.skill === 'tkt' && a.rows ? Math.round((a.rows.filter((x) => x[1]).length / a.rows.length) * 100) + '%' : Number(a.band).toFixed(1);
+    return `<a href="#/result/${a.id}"><span class="ib tb${ok ? '' : ' off'}">${v}</span><span><b>${esc(a.title)}</b><small>${SKILL_NAMES[a.skill] || 'TKT'}, ${new Date(a.created).toLocaleDateString('uz-UZ')}${ok ? '' : ', ' + (label[a.status] || '')}</small></span>${ic('arrow', 17)}</a>`; }).join('')}</div>` : tk ? empty('reading', 'Hali test ishlamagansiz', "Bitta test ishlang, har modul bo'yicha foizingiz shu yerda chiqadi.", go('tterms')) : ''}`;
+  $$('[data-goal]').forEach((g) => (g.onclick = () => store.set('editgoal', 1)));
   if (!tk) typeAnalysis($('#tanalysis'), list);
 }
 
@@ -514,11 +506,21 @@ const mediaOf = (m) => {
 const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'words', books: 'reading', 'writing-questions': 'writing', shadowing: 'speaking', articles: 'free-articles', listening: 'listening', bonus: 'premium' };
 // Premium taklifi: bosh sahifa (premium bo'lmaganlar) va Premium sahifasi uchun
 const perkList = () => `<ul class="plist">${PERKS.map(([k, t, d]) => `<li>${ib(k)}<b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
-function offerHTML() {
-  return `<div class="offer"><header><h1>Premium obuna</h1>
-      <p class="of-lead">Hamma testlar va materiallar ochiladi. Keyin qo'shiladigan yangilari ham.</p></header>
+// bo'lim hali bo'sh bo'lsa, "Tez orada" deb ochiq yoziladi
+const PERK_SEC = { 'Listening Challenge': 'stop-repeat-write', 'Collocations in Use I': 'books', 'Collocations in Use II': 'books', '42-Day Article Challenge': 'articles', 'Shadowing marafoni': 'shadowing' };
+const perkSoon = ([k, t]) => { const s = k === 'words' ? 'collocations' : PERK_SEC[t]; return !!s && !!window.COUNTS && !COUNTS[TAB_SECTION[s] || s]; };
+const PX_SKIN = ['#552583', '#17705a', '#b0356f', '#3d1a68', '#a66a00', '#1f5fae', '#6a2fb0'];
+const perkCards = () => `<ul class="pk">${PERKS.map((p, i) => `<li style="--c:${PX_SKIN[i % 7]}"><span>${ic(p[0], 24)}</span><b>${p[1]}</b><p>${p[2]}</p>${perkSoon(p) ? '<small>Tez orada</small>' : ''}</li>`).join('')}</ul>`;
+function offerHTML(d) {
+  const plans = planMath(window.PLANS || []), low = Math.min(...plans.filter((x) => x.d).map((x) => x.month || x.p)), all = d.quizzes.filter((t) => ['reading', 'listening'].includes(t.skill)), free = all.filter((t) => !t.premium).length, mf = d.mocks.filter((x) => !x.premium && !x.locked).length, Y = `<i class="cm-y" role="img" aria-label="Bor">${ic('check', 16)}</i>`, N = '<i class="cm-n" role="img" aria-label="Yo\'q">–</i>';
+  const soon = (t) => { const p = PERKS.find((x) => x[1] === t); return p && perkSoon(p) ? '<small>Tez orada</small>' : Y; };
+  const rows = [['Reading va Listening testlari', free, all.length], ...(d.mocks.length ? [['Mock exam', mf, d.mocks.length]] : []), ['Xatolar daftari, kunlik vazifa, reyting', Y, Y], ...(d.colloc ? [['Collocations', Math.min(d.colloc - d.locked, d.colloc), d.colloc]] : []), ['Listening Challenge', N, soon('Listening Challenge')], ['Shadowing marafoni', N, soon('Shadowing marafoni')], ['42-Day Article Challenge', N, soon('42-Day Article Challenge')], ['Collocations in Use kitoblari', N, soon('Collocations in Use I')]];
+  return `<div class="offer"><section class="px">${sceneBg(7)}<div class="px-t"><h1>Premium bilan <em>hammasi ochiladi</em></h1><p>Hamma testlar va o'zimiz tayyorlagan materiallar bitta obunada. Keyin qo'shiladigan yangilari ham ichida.</p>
+      <div class="px-c"><a class="btn" href="#paybox" id="pxgo">Tarifni tanlash${ic('arrow', 18)}</a>${Number.isFinite(low) ? `<span>oyiga <b>${som(low)}</b> so'mdan</span>` : ''}</div></div>
+      <div class="px-a" aria-hidden="true">${[['listening', 'Listening'], ['words', 'Collocations'], ['speaking', 'Shadowing'], ['free-articles', 'Articles']].map(([k, t], i) => `<div style="--i:${i}"><span>${ic(k, 24)}</span><b>${t}</b><i><u>${ic('lock', 16)}</u><u>${ic('check', 17)}</u></i></div>`).join('')}</div></section>
     <div class="buy" id="paybox"></div>
-    <section class="of-l"><h2>Obuna bo'lsangiz, nimalar ochiladi</h2>${perkList()}
+    <section class="of-c"><h2>Bepul va Premium farqi</h2><div class="cm" role="table"><div role="row" class="cm-h"><span role="columnheader"></span><b role="columnheader">Bepul</b><b role="columnheader">Premium</b></div>${rows.map(([t, f, p]) => `<div role="row"><span role="rowheader">${t}</span><span role="cell">${f}</span><span role="cell">${p}</span></div>`).join('')}</div></section>
+    <section class="of-l"><h2>Premium ichida</h2>${perkCards()}
       <p class="mute">Muddat tugashiga 3 kun qolganda bot eslatadi. Oldinroq uzaytirsangiz ham, qolgan kunlaringiz saqlanadi. <a href="${REVIEWS}" target="_blank" rel="noopener">O'quvchilar fikri</a></p></section>
     </div>`;
 }
@@ -529,8 +531,8 @@ function planMath(plans) {
     return { ...x, month: x.d && mon(x) !== 1 ? Math.round(x.p / mon(x) / 100) * 100 : 0, save: save >= 500 ? Math.round(save / 500) * 500 : 0, pct: save >= 500 ? Math.round((save / full) * 100) : 0 }; });
   return rows;
 }
-const planCards = (rows, on, pick) => `<div class="plans">${rows.map((x) => `<label class="tarif${x.d === on ? ' on' : ''}">${pick ? `<input type="radio" name="plan" value="${x.d}"${x.d === on ? ' checked' : ''}>` : ''}
-    <b>${planName(x.d)}${x.pct ? ` <i class="tf-c" aria-label="${x.pct}% arzon">−${x.pct}%</i>` : ''}</b><span class="tf-p">${som(x.p)} so'm</span>${x.month ? `<small>oyiga ${som(x.month)} so'm</small>` : x.d ? '' : "<small>bir marta to'lov</small>"}${x.save ? `<em>${som(x.save)} so'm tejaysiz</em>` : ''}</label>`).join('')}</div>`;
+const planCards = (rows, on, pick) => { const top = Math.max(0, ...rows.map((x) => x.pct)); return `<div class="plans">${rows.map((x) => `<label class="tarif${x.d === on ? ' on' : ''}${top && x.pct === top ? ' best' : ''}">${top && x.pct === top ? '<span class="tf-b">Eng foydali</span>' : ''}${pick ? `<input type="radio" name="plan" value="${x.d}"${x.d === on ? ' checked' : ''}>` : ''}
+    <b>${planName(x.d)}${x.pct ? ` <i class="tf-c" aria-label="${x.pct}% arzon">−${x.pct}%</i>` : ''}</b><span class="tf-p">${som(x.p)} so'm</span>${x.month ? `<small>oyiga ${som(x.month)} so'm</small>` : x.d ? '' : "<small>bir marta to'lov</small>"}${x.save ? `<em>${som(x.save)} so'm tejaysiz</em>` : ''}</label>`).join('')}</div>`; };
 // Karta orqali to'lov: tarif, karta, chek va chek holati
 let payPlan = null;
 async function payBox() {
@@ -592,11 +594,13 @@ async function premium() {
     const forever = me.admin || me.until > 4e12, dl = daysLeft(me.until);
     app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Sizga hammasi doim ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
       ${forever ? '' : `<section class="renew"><h2 class="sec">Obunani uzaytirish</h2><p class="mute">Hozir uzaytirsangiz, qolgan ${dl} kuningiz ham saqlanib qoladi.</p><div class="buy" id="paybox"></div></section>`}
-      <h2 class="sec">Sizga ochiq</h2>${perkList()}`;
+      <h2 class="sec">Sizga ochiq</h2>${perkCards()}`;
     if (!forever) payBox();
     return;
   }
-  app.innerHTML = (me?.until > 0 ? `<div class="expwarn off">${ic('clock', 18)}<span><b>Premium muddati tugagan</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} da tugadi, natijalaringiz saqlangan, obunani yangilang</small></span></div>` : '') + offerHTML();
+  const [qz, mk, cl] = await Promise.all([api('quizzes').catch(() => []), api('mocks').catch(() => ({ sets: [] })), api('colloc').catch(() => ({}))]), d = { quizzes: qz, mocks: mk.sets, colloc: cl.total || 0, locked: cl.locked || 0 };
+  app.innerHTML = (me?.until > 0 ? `<div class="expwarn off">${ic('clock', 18)}<span><b>Premium muddati tugagan</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} da tugadi, natijalaringiz saqlangan, obunani yangilang</small></span></div>` : '') + offerHTML(d);
+  $('#pxgo').onclick = (e) => { e.preventDefault(); $('#paybox').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   payBox();
 }
 

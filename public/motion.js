@@ -86,7 +86,7 @@
     const view = root.firstElementChild;
     if (view && view !== shown && view.childNodes.length && !view.querySelector(':scope > .loading,:scope > .sk')) { // sahifa birinchi marta to'ldi
       shown = view;
-      if (!off() && !document.body.classList.contains('in-exam') && !view.querySelector('.land-hero,.wh,.rz,.au')) view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+      if (!off() && !document.body.classList.contains('in-exam') && !view.querySelector('.land-hero,.wh,.rz,.au,.px,.mx,.gx')) view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
     }
     ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && enhance(n)));
   }).observe(root, { childList: true, subtree: true });
