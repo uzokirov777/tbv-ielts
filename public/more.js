@@ -315,10 +315,16 @@ async function home() { setTimeout(() => !$('.land-hero') && giftLive(), 0); set
   const idp = idpBanner();
   if (me) {
     // Kirgan o'quvchi: qisqa salom, keyin reja va maqsad
-    const greet = `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="badge gold">${ic('premium', 12)} Premium</span>` : ''}</div>`;
+    const wk = me.week || [], DW = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'], sk = me.streak || 0;
+    const greet = `<section class="wh"><div class="hr-bg" aria-hidden="true"><i></i><i></i><i></i>${Array.from({ length: 6 }, (_, i) => `<b style="--x:${8 + i * 16}%;--s:${[12, 18, 9, 15, 10, 20][i]}px;--t:${13 + (i * 5) % 9}s;--w:${-(i * 3.1).toFixed(1)}s"></b>`).join('')}</div>
+      <div class="wh-in"><div class="hr-trk" role="group" aria-label="Imtihonni tanlang"><button type="button" class="on" aria-pressed="true">IELTS</button><button type="button" id="whtkt" aria-pressed="false">TKT</button></div>
+      <div class="wh-t"><h1>Salom, ${esc(me.username)}!</h1>${me.premium ? `<span class="lb-prem">${ic('premium', 12)}Premium</span>` : ''}<p>${me.today ? 'Bugungisi bajarildi, ertaga ham kiring!' : sk ? `Bugun ham bitta test ishlasangiz, ${sk + 1} kun bo'ladi.` : 'Bugundan boshlang, bitta test kifoya.'}</p>
+        <div class="wh-w">${wk.map((on, i) => `<span class="${on ? 'on' : ''}${i === 6 ? ' now' : ''}"><i style="--i:${i}">${on ? ic('check', 16) : ''}</i>${DW[new Date(Date.now() - (6 - i) * 864e5).getDay()]}</span>`).join('')}</div></div>
+      <div class="wh-r" id="whr"></div><div class="wh-c" id="whrec"></div></div></section>`;
     const dl = me.premium && !me.admin && me.until < 4e12 ? daysLeft(me.until) : 99;
     const expBox = dl <= 7 ? `<a class="expwarn" href="#/practice/premium">${ic('clock', 18)}<span><b>Premium ${dl ? `${dl} kundan keyin tugaydi` : 'bugun tugaydi'}</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')}, uzaytirsangiz, yangi kunlar qo'shiladi</small></span><span class="go">Uzaytirish</span></a>` : '';
     app.innerHTML = `${greet}${expBox}<div id="dash"></div><div id="inst"></div><div id="resume"></div><div id="feats"></div><div id="refbox"></div><div id="recent"></div>${idp}`;
+    $('#whtkt').onclick = () => document.querySelector('.trk [data-trk=tkt]').click();
     dashboard(); resumeBlock(); referralBlock($('#refbox'));
     return;
   }
@@ -389,14 +395,24 @@ const secCards = (list, cls = '') => `<div class="prog ${cls}">${list.map(([k, n
 const cntOf = (n, w = 'test') => (n ? `${plus(n)} ta ${w}` : 'Tez orada');
 const skillCards = (st) => [['listening', 'Listening', '4 qism, 40 savol', '30 daqiqa', cntOf(st.listening), '#/practice/listening'], ['reading', 'Reading', 'Bittadan passage, 13–14 savol', '20 daqiqa', cntOf(st.passages ?? st.reading, st.passages ? 'passage' : 'test'), '#/practice/reading'],
   ['writing', 'Writing', 'Task 1 va Task 2', '60 daqiqa', cntOf(st.writing), '#/practice/writing'], ['speaking', 'Speaking', '3 qism, mashq savollari', '11–14 daqiqa', cntOf(st.speaking), '#/practice/speaking']];
+// Uchta katta jonli karta (Listening, Reading, Mock) va pastida qolgan bo'limlar
+const bento = (st) => {
+  const L = st.listening || 0, P = st.passages ?? st.reading ?? 0, M = st.mocks || 0, go = `<span class="bt-go">${ic('arrow', 20)}</span>`;
+  const soft = [['writing', 'Writing', st.writing, '#/practice/writing'], ['speaking', 'Speaking', st.speaking, '#/practice/speaking'], ['words', 'Collocations', st.collocations, '#/practice/collocations']];
+  return `<div class="bt"><a class="bt-l" href="#/practice/listening"><b>Listening</b><span>4 qism, 40 savol, 30 daqiqa</span>${L ? `<em>${L} ta test</em>` : ''}<i class="bt-a wv" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<u style="--h:${Math.round(24 + 70 * Math.abs(Math.sin(i * .9) * Math.cos(i * .33)))}%;--i:${i}"></u>`).join('')}</i>${go}</a>
+    <a class="bt-r" href="#/practice/reading"><b>Reading</b><span>Har bir passage alohida, 20 daqiqa</span>${P ? `<em>${P} ta passage</em>` : ''}<i class="bt-a pg" aria-hidden="true"><u style="--w:92%"></u><u style="--w:74%" class="mk"></u><u style="--w:88%"></u><u style="--w:58%" class="mk k2"></u><u style="--w:81%"></u></i>${go}</a>
+    <a class="bt-m" href="#/mock"><b>Mock exam</b><span>Listening va Reading ketma-ket</span>${M ? `<em>${M} ta mock</em>` : ''}<i class="bt-a mb" aria-hidden="true"><u>${ic('listening', 22)}</u><s></s><u>${ic('reading', 22)}</u><s></s><u class="bd">7.0</u></i>${go}</a></div>
+  <div class="bt-s">${soft.map(([k, n, c, h]) => `<a href="${h}">${ib(k)}<b>${n}</b><span>${c ? 'Ochish' : 'Tez orada'}</span></a>`).join('')}</div>`;
+};
+const finalCta = (start) => `<section class="fin"><div class="fin-d" aria-hidden="true">${Array.from({ length: 48 }, (_, i) => `<i style="--i:${(i * 7) % 48}"${[4, 9, 13, 18, 26, 30, 37, 41].includes(i) ? ' class="y"' : ''}></i>`).join('')}</div><h2>Bugun bitta test ishlab ko'ring</h2><p>Oxirida bandingiz ham, xatolaringiz ham ko'rinadi.</p><a class="btn go-c" href="${start}">Bepul boshlash<i>${ic('arrow', 19)}</i></a></section>`;
 // "Mashq": hamma bo'limlar bitta sahifada
 async function hubPage() {
   const st = await api('stats').catch(() => ({}));
   const n = (k) => window.COUNTS?.[TAB_SECTION[k] || k] || 0;
   app.innerHTML = `${pHero('practice', 'Mashq', "Qaysi bo'limdan boshlaysiz?")}
-    <h2 class="sec">IELTS bo'limlari</h2>${secCards(skillCards(st), 'four')}
-    <h2 class="sec">Yana nimalar bor</h2>${secCards([['target', 'Mock exam', "Bo'limlarni ketma-ket topshirib, umumiy bandingizni bilasiz", '', '', '#/mock'], ['plan', 'Haftalik reja', 'Har kuni nima qilish kerakligi tayyor turadi', '', '', '#/plan'],
-      ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cntOf(st.collocations, 'ibora'), '#/practice/collocations'], ['writing', 'Typing trener', 'Klaviaturada tez va xatosiz yozishni mashq qilasiz', '', '', '#/typing'], ['notebook', 'Xatolar daftari', "Xato qilgan savollaringizni qayta ishlaysiz", '', '', '#/mistakes'], ['trophy', 'Reyting', "Shu hafta kim ko'proq ball yig'di", '', '', '#/leaderboard']])}
+    ${bento(st)}
+    <h2 class="sec">Yana nimalar bor</h2>${secCards([['plan', 'Haftalik reja', 'Har kuni nima qilish kerakligi tayyor turadi', '', '', '#/plan'],
+      ['writing', 'Typing trener', 'Klaviaturada tez va xatosiz yozishni mashq qilasiz', '', '', '#/typing'], ['notebook', 'Xatolar daftari', "Xato qilgan savollaringizni qayta ishlaysiz", '', '', '#/mistakes'], ['trophy', 'Reyting', "Shu hafta kim ko'proq ball yig'di", '', '', '#/leaderboard']])}
     <h2 class="sec">Premium materiallar</h2>${secCards([['free-articles', 'Articles', TAB_DESC.articles, 'articles'], ['speaking', 'Shadowing', TAB_DESC.shadowing, 'shadowing'], ['listening', 'Stop-Repeat-Write', TAB_DESC['stop-repeat-write'], 'stop-repeat-write'], ['reading', 'Books', TAB_DESC.books, 'books'], ['notebook', 'Bonus', TAB_DESC.bonus, 'bonus']].map(([i, t, d, k]) => [i, t, d, '', cntOf(n(k), 'material'), '#/practice/' + k]).concat([['premium', 'Premium obuna', 'Hamma materiallar bitta obunada', '', '', '#/practice/premium']]))}`;
 }
 // Kirish ekrani: javob varaqasida xatolar birma-bir tuzaladi, band jonli oshib boradi (Reading jadvali bo'yicha)
@@ -438,7 +454,6 @@ async function landing(idp) {
   const [st, tms, smp] = await Promise.all([api('stats').catch(() => ({})), api('testimonials').catch(() => []), api('sample').catch(() => null)]);
   const results = tms.filter((t) => t.kind === 'result'), reviews = tms.filter((t) => t.kind === 'review');
   const L = st.listening || 0, R = st.reading || 0, W = st.writing || 0, S = st.speaking || 0, T = st.tkt || 0, C = st.collocations || 0;
-  const prog = [...skillCards(st), ['target', 'Mock exam', "Bo'limlarni ketma-ket topshirib, umumiy bandingizni bilasiz", '', '', '#/mock'], ['words', 'Collocations', "Kartochka va mashqlar, o'zbekcha tarjimasi bilan", '', cntOf(C, 'ibora'), '#/practice/collocations']];
   const types = [['True / False / Not Given', 78], ['Multiple choice', 71], ['Note completion', 64], ['Sentence completion', 58], ['Matching information', 52], ['Matching features', 45]];
   const win = [['clock', 'Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['writing', 'Matnni belgilash', "kerakli joyni bo'yab, izoh yozib qo'yasiz"], ['practice', 'Savollar qatori', "qaysi savol qolgani ko'rinib turadi"], ['flag', 'Bayroqcha', "qiyin savolni belgilab, keyin qaytasiz"], ['contrast', 'Shrift va kontrast', "ko'zingizga moslab olasiz"]];
   const start = me ? '#/practice/reading' : '#/signin';
@@ -449,7 +464,7 @@ async function landing(idp) {
   </section>
 
   <h2 class="sec land-h">IELTS bo'yicha nimalar bor</h2>
-  ${secCards(prog)}
+  ${bento(st)}
 
   <section class="land-weak">
     <div class="lw-text"><h2>Qayerda ball yo'qotayotganingizni ko'rasiz</h2>
@@ -470,7 +485,9 @@ async function landing(idp) {
     <ul class="plist">${PERKS.map(([k, t, d]) => `<li>${ib(k)}<b>${t}</b><span>${d}</span></li>`).join('')}</ul></section>
 
   <section class="land-qa"><h2>Ko'p so'raladigan savollar</h2>
-  <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>`;
+  <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
+  ${finalCta(start)}`;
+  $$('.bt,.fin').forEach(onSee);
   smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive(); giftLive(); heroLive();
 }
 // ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
@@ -526,7 +543,7 @@ function bandLive() {
   onSee(box);
 }
 // element birinchi marta ko'ringanda .in qo'yiladi (kuzatuvchi bo'lmasa darrov)
-function onSee(el) { if (!('IntersectionObserver' in window)) return el.classList.add('in'); const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); el.classList.add('in'); } }, { threshold: .3 }); o.observe(el); }
+function onSee(el) { if (!el) return; if (!('IntersectionObserver' in window)) return el.classList.add('in'); const o = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); el.classList.add('in'); } }, { threshold: .3 }); o.observe(el); }
 const WEEK_DEMO = [['Du', 'Dushanba', ['listening'], 'Listening testi', 30], ['Se', 'Seshanba', ['reading', 'notebook'], 'Reading passage va xatolar ustida ishlash', 35], ['Ch', 'Chorshanba', ['listening', 'notebook'], 'Listening testi va xatolar ustida ishlash', 45], ['Pa', 'Payshanba', ['reading'], 'Reading passage', 20], ['Ju', 'Juma', ['listening', 'reading'], 'Listening testi va Reading passage', 50], ['Sh', 'Shanba', ['notebook'], 'Hafta davomidagi xatolarni takrorlash', 15], ['Ya', 'Yakshanba', ['target'], 'Mock exam', 90]];
 const planDemo = () => `<section class="lv-plan"><h2>Har kuni nima qilishni biz aytamiz</h2><p>Maqsadingiz va imtihon kuningizni kiriting, shunga qarab haftalik reja tuzib beramiz.</p>
   <div class="lv-week" role="group" aria-label="Namuna haftalik reja">${WEEK_DEMO.map(([s, , t], i) => `<button type="button" data-wd="${i}" aria-pressed="${!i}" class="${i ? '' : 'on'}" style="--d:${i}"><span>${s}</span><span class="lv-s">${t.map((k, j) => `<span class="lv-i" style="--j:${j}">${ib(k)}</span>`).join('')}</span></button>`).join('')}</div>

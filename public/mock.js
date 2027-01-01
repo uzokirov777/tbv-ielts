@@ -395,7 +395,13 @@ async function dashboard() {
   const recent = h.recent.length ? `<h2 class="sec">Yangi qo'shilganlar</h2><div class="recent">${h.recent.map((r) => `<a class="rc" href="${link(r)}">${ib(r.kind === 'material' ? 'reading' : r.skill)}<span><b>${esc(r.title)}</b><small class="mute">${r.kind === 'material' ? 'Material' : SKILL_UZ[r.skill] || { speaking: 'Speaking', tkt: 'TKT' }[r.skill] || r.skill}${r.created ? ', ' + new Date(r.created).toLocaleDateString('uz-UZ') : ''}</small></span>
       ${r.locked ? `<span class="badge gold">Premium</span>` : ''}</a>`).join('')}</div>` : '';
 
-  box.innerHTML = `${recCard(p)}<div class="dash2">${plan}${goal}</div>`; bindRec(p);
+  const wr = $('#whrec'), ring = $('#whr'); if (wr) wr.innerHTML = recCard(p);
+  if (ring) { // hozirgi band maqsadga nisbatan
+    const g = me.goal, f = current == null ? 0 : Math.min(1, current / (g || 9));
+    ring.innerHTML = `<svg viewBox="0 0 140 140" aria-hidden="true"><circle cx="70" cy="70" r="60"/><circle class="v" cx="70" cy="70" r="60" pathLength="100" style="--f:${Math.round(f * 100)}"/></svg><div><small>${current == null ? 'Bandingiz' : 'Hozir'}</small><b>${current == null ? '?' : current.toFixed(1)}</b><small>${g ? `maqsad ${g.toFixed(1)}` : '<a href="#/" id="whgoal">maqsad qo\'yish</a>'}</small></div>`;
+    const wg = $('#whgoal'); if (wg) wg.onclick = (e) => { e.preventDefault(); $('#goalForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  }
+  box.innerHTML = `${wr ? '' : recCard(p)}<div class="dash2">${plan}${goal}</div>`; bindRec(p);
   const feats = $('#feats'); if (feats && done.length < 3) feats.innerHTML = featuresGrid();
   const rbox = $('#recent'); if (rbox) rbox.innerHTML = recent;
 
