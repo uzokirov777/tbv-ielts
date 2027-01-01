@@ -332,27 +332,6 @@ async function certificate(v) {
 }
 
 // ---------- Admin: mock to'plamlari ----------
-async function adminMocks(box) {
-  if (!box) return;
-  const [{ sets }, quizzes, tests] = await Promise.all([api('mocks'), api('quizzes'), api('tests')]);
-  const opt = (arr) => `<option value="">— yo'q —</option>` + arr.map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join('');
-  box.innerHTML = `<h2>Mock exam to'plamlari</h2>
-    <form class="panel" id="mockForm"><label>Nomi</label><input name="title" required placeholder="Masalan: Mock Test 1 — Dekabr">
-      <div class="grid3"><div><label>Listening</label><select name="listening">${opt(quizzes.filter((t) => t.skill === 'listening'))}</select></div>
-      <div><label>Reading</label><select name="reading">${opt(quizzes.filter((t) => t.skill === 'reading'))}</select></div>
-      <div><label>Writing (Task 1 + Task 2)</label><select name="writing">${opt(tests.filter((t) => t.task1 && t.task2))}</select></div></div>
-      <label><input type="checkbox" name="premium" style="width:auto"> Faqat Premium</label>
-      <p class="mute small">Kamida 2 ta bo'lim tanlang. Testning o'zi Premium bo'lsa, mock ham avtomatik Premium bo'ladi.</p>
-      <button class="primary">Mock qo'shish</button><div class="err"></div></form>
-    ${sets.map((m) => `<div class="panel row"><span>${esc(m.title)} <span class="mute">${m.skills.map((s) => SKILL_UZ[s]).join(' + ')}${m.premium ? ', Premium' : ''}</span></span><button data-mdel="${m.id}">O'chirish</button></div>`).join('')}`;
-  $('#mockForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const d = Object.fromEntries(new FormData(e.target));
-    try { await api('admin/mocks', { ...d, premium: !!d.premium }); adminMocks(box); }
-    catch (x) { $('#mockForm .err').textContent = x.message; }
-  };
-  $$('[data-mdel]').forEach((b) => (b.onclick = async () => { if ((await ask("Mock o'chirilsinmi? O'quvchilarning natijalari saqlanib qoladi."))) { await api(`admin/mocks/${b.dataset.mdel}/delete`, {}); adminMocks(box); } }));
-}
 
 // ---------- Bosh sahifa paneli: bugungi reja, maqsad, yangi qo'shilganlar ----------
 const BANDS = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5];

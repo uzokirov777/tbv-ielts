@@ -11,6 +11,7 @@
 <meta property="og:title" content="Top Exams: IELTS va TKT testlari"><meta property="og:description" content="Test ishlang, qayerda ball yo'qotayotganingizni ko'ring va o'sha joyni tuzating.">
 <meta property="og:image" content="https://topexams.uz/og.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Top Exams: IELTS'ga xatolaringizni bilib tayyorlaning">
 <meta name="twitter:card" content="summary_large_image">
+<script>window.ME0=fetch("/api/me",{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})</script>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/ui.css">
 <link rel="icon" href="/icon.png">
@@ -44,7 +45,7 @@
 <div class="page"><main id="app"><div><div class="sk"><i class="sk-h"></i><div><i></i><i></i><i></i></div></div></div></main>
 <footer class="site-foot">
   <div><b>Top Exams</b><span>IELTS'ga tayyorgarlik materiallari va testlar</span></div>
-  <div class="links"><a href="#/about">Platforma haqida</a><a href="/privacy">Maxfiylik siyosati</a><a href="https://t.me/topic_based_vocabulary" target="_blank" rel="noopener">Telegram kanal</a><a href="https://t.me/murojaat_u" target="_blank" rel="noopener">Murojaat: @murojaat_u</a></div>
+  <div class="links"><a href="#/about">Platforma haqida</a><a href="/ielts-reading">IELTS Reading</a><a href="/ielts-listening">IELTS Listening</a><a href="/ielts-mock">IELTS Mock</a><a href="/ielts-band-kalkulyator">Band kalkulyator</a><a href="/ielts-royxatdan-otish">IELTS ro'yxatdan o'tish</a><a href="/tkt-exam">TKT imtihoni</a><a href="/privacy">Maxfiylik siyosati</a><a href="https://t.me/topic_based_vocabulary" target="_blank" rel="noopener">Telegram kanal</a><a href="https://t.me/murojaat_u" target="_blank" rel="noopener">Murojaat: @murojaat_u</a></div>
   <p>Bu yerdagi testlar imtihonga tayyorlanish uchun mashq testlari, rasmiy imtihon materiallari emas. Sayt mustaqil loyiha. IELTS — IDP, British Council va Cambridge University Press &amp; Assessment savdo belgisi. IDP va British Council orqali ro'yxatdan o'tishda hamkor havolalaridan foydalaniladi.</p>
 </footer></div>
 <nav class="tabbar">
@@ -58,8 +59,8 @@
 </nav>
 <script>try{if(localStorage.getItem("lang")==="en")document.write('<script src="/en.js"><\/script>')}catch(e){}</script>
 <script src="/i18n.js"></script>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="/qrcode.js"></script>
+<script>try{if(/tgWebApp/.test(location.hash)||window.TelegramWebviewProxy||sessionStorage.getItem("__telegram__initParams"))document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>')}catch(e){}</script>
+<script>window.LZ={admin:"/admin.js",qr:"/qrcode.js"}</script>
 <script src="/more.js"></script>
 <script src="/mock.js"></script>
 <script src="/colloc.js"></script>

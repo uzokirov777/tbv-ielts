@@ -1,3 +1,5 @@
+// kam kerak bo'ladigan fayllar (admin, QR kod) kerak bo'lganda yuklanadi; manzillari index.html'da
+const lazy = (k) => (lazy[k] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = window.LZ[k]; s.onload = ok; s.onerror = () => { lazy[k] = null; no(new Error("Internet uzildi, qayta urinib ko'ring")); }; document.head.append(s); }));
 // Bosh sahifa, Reading/Listening/Speaking, lug'at, study plan, Speaking Club
 const SKILLS = [['listening', '🎧', 'Listening'], ['reading', '📖', 'Reading'], ['writing', '✍️', 'Writing'], ['speaking', '🗣', 'Speaking'],
   ['free-articles', '📰', 'Articles'], ['podcasts', '🎙', 'Podcast'], ['words', '🔤', 'Academic words'], ['lessons', '🎓', 'Lessons'], ['premium', '⭐', 'Premium']];
@@ -1001,39 +1003,6 @@ B) variant
 @ Sentence completion
 3) Lights are ___ after midnight. = dimmed | turned down`;
 
-async function adminQuizzes() {
-  const list = await api('quizzes');
-  const fr = (await api('pay-info')).free, cnt = (f) => list.filter(f).length;
-  app.innerHTML = `${adminTabs('quizzes')}<form class="panel" id="freeForm"><h3 style="margin-top:0">Bepul testlar soni</h3><p class="mute">Boshidagi shuncha test bepul, qolgani qulflanib, Premium bilan ochiladi. Hozir bepul: ${cnt((t) => t.skill === 'reading' && t.parts.length < 3 && !t.premium)} passage, ${cnt((t) => t.skill === 'listening' && !t.premium)} Listening.</p>
-      <div class="planset">${[['reading', 'Reading passage'], ['listening', 'Listening test'], ['mock', 'Mock exam']].map(([k, n]) => `<label><span>${n}</span><input name="${k}" type="number" min="0" max="1000" required value="${fr[k]}"></label>`).join('')}</div><button class="primary wide">Saqlash</button><div class="err"></div></form><div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
-    <form class="panel" id="quizForm"><label>Tur</label><select name="skill"><option value="reading">Reading</option><option value="listening">Listening</option><option value="speaking">Speaking</option><option value="tkt">TKT exam</option></select>
-      <label>Nomi</label><input name="title" required>
-      <label>Listening audio (MP3/M4A/OGG, bir nechta bo'lishi mumkin)</label><input type="file" name="audio" multiple accept=".mp3,.m4a,.ogg">
-      <label>Test matni. Speaking uchun: '=== Part 1' dan keyin har qatorga bitta savol.</label><textarea name="source" rows="14" required placeholder="${esc(EXAMPLE)}"></textarea>
-      <label><input type="checkbox" name="real_exam" style="width:auto"> Real Exam</label><label><input type="checkbox" name="premium" style="width:auto"> Faqat Premium</label>
-      <button class="primary">Qo'shish</button><div class="err"></div></form>
-    ${list.map((t) => `<div class="panel row"><span>${esc(t.title)} <span class="mute">${esc(t.skill)}, ${t.count} savol</span></span><button data-del="${t.id}">O'chirish</button></div>`).join('')}
-    <div id="mockAdmin"></div>
-    <h2>Akademik so'z to'plami</h2><form class="panel" id="setForm"><input name="title" placeholder="To'plam nomi" required><label>Har qatorda: word - tarjima</label><textarea name="source" rows="6" required></textarea><button class="primary wide">Qo'shish</button></form>`;
-  htmlUploader($('#hup'));
-  $('#freeForm').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/settings', { free: Object.fromEntries(new FormData(e.target)) }); adminQuizzes(); } catch (x) { $('#freeForm .err').textContent = x.message; } };
-  $('#quizForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const f = e.target, data = Object.fromEntries(new FormData(f)), button = e.submitter;
-    button.disabled = true;
-    try {
-      const audio = [];
-      for (const file of data.skill === 'listening' ? [...f.audio.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : []) {
-        const r = await fetch('/api/admin/audio?name=' + encodeURIComponent(file.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
-        const j = await r.json(); if (!r.ok) throw new Error(j.error); audio.push(j.file);
-      }
-      await api('admin/quizzes', { ...data, audio }); await adminQuizzes();
-    } catch (x) { $('#quizForm .err').textContent = x.message; button.disabled = false; }
-  };
-  adminMocks($('#mockAdmin'));
-  $('#setForm').onsubmit = async (e) => { e.preventDefault(); await api('admin/sets', Object.fromEntries(new FormData(e.target))); e.target.reset(); alert("To'plam qo'shildi"); };
-  $$('[data-del]').forEach((b) => (b.onclick = async () => { if ((await ask("O'chirilsinmi?"))) { await api(`admin/quizzes/${b.dataset.del}/delete`, {}); await adminQuizzes(); } }));
-}
 
 document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
 
@@ -1128,26 +1097,6 @@ async function examPage() {
   draw();
 }
 
-async function adminDates() {
-  const { dates } = await api('dates');
-  app.innerHTML = `${adminTabs('dates')}<h2>Imtihon sanalarini kiritish</h2>
-    <form class="panel"><label>Tashkilot</label><select name="provider"><option value="idp">IDP IELTS</option><option value="bc">British Council</option></select>
-      <label>Shahar</label><select name="city">${CITIES.map((c) => `<option>${c}</option>`).join('')}</select>
-      <label>Har qatorda bitta sana. Vaqtlarni yozmasangiz, uchalasi ham bo'sh deb olinadi.</label>
-      <textarea name="source" rows="7" required placeholder="2026-12-16 morning afternoon evening&#10;2026-12-17 morning&#10;2026-12-18"></textarea>
-      <button class="primary wide">Saqlash</button><div class="err"></div></form>
-    <h2>Kiritilgan sanalar (${dates.length})</h2>
-    ${dates.map((d) => `<div class="panel row"><span><b>${esc(d.day)}</b>, ${esc(d.city)}, ${d.provider === 'idp' ? 'IDP' : 'British Council'}<br><span class="mute">${d.slots.split(',').map((x) => SLOT_NAME[x]).join(', ')}</span></span><button data-del="${d.id}">O'chirish</button></div>`).join('')}`;
-  const sel = $('[name=city]');
-  sel.value = store.get('admin:city') || 'Tashkent';
-  sel.onchange = () => store.set('admin:city', sel.value);
-  $('form').onsubmit = async (e) => {
-    e.preventDefault();
-    try { await api('admin/dates', Object.fromEntries(new FormData(e.target))); await adminDates(); }
-    catch (x) { $('.err').textContent = x.message; }
-  };
-  $$('[data-del]').forEach((b) => (b.onclick = async () => { await api(`admin/dates/${b.dataset.del}/delete`, {}); await adminDates(); }));
-}
 
 // ---------- Tezkor qidiruv: Ctrl+K yoki qidiruv belgisi
 const QS_PAGES = [['home', 'Bosh sahifa', '#/'], ['practice', 'Mashq', '#/practice'], ['listening', 'Listening testlar', '#/practice/listening'], ['reading', 'Reading passage', '#/practice/reading'], ['target', 'Mock exam', '#/mock'], ['notebook', 'Xatolar daftari', '#/mistakes'], ['plan', 'Haftalik reja', '#/plan'], ['trophy', 'Reyting', '#/leaderboard'], ['progress', 'Natijalarim', '#/progress'],

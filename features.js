@@ -67,4 +67,4 @@ function nextBand(correct, total, skill) {
 // javoblarsiz nusxa (foydalanuvchiga)
 const publicData = (d) => ({ audio: d.audio, start: d.start || 1, parts: d.parts.map((p) => ({ title: p.title, text: p.text, items: p.items.map(({ answers, explain, ...rest }) => rest) })) });
 
-module.exports = { parseQuiz, score, scoreHtml, nextBand, publicData, isCorrect };
+module.exports = { BANDS, parseQuiz, score, scoreHtml, nextBand, publicData, isCorrect };

@@ -16,20 +16,27 @@ async function collocPage() {
     const items = d.items.filter((x) => !topic || x.topic === topic);
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
     const fresh = items.filter((x) => !x.seen).length, learned = items.filter((x) => x.box >= 3).length;
-    app.innerHTML = `${tabHero('collocations')}<a class="wdl" href="#/words">${ic('notebook', 20)}<span><b>Mening lug'atim</b><small>Test matnidan saqlagan so'zlaringiz</small></span>${ic('arrow', 18)}</a>
+    const due10 = d.items.filter((x) => !x.seen || (x.due <= now && x.box < 5)), allL = d.items.filter((x) => x.box >= 3).length, show = d.items.filter((x) => x.phrase && x.uz).slice(0, 4);
+    const by = (t) => d.items.filter((x) => x.topic === t), SKIN = ['#552583', '#17705a', '#b0356f', '#1f5fae', '#a66a00', '#3d1a68'];
+    app.innerHTML = `<section class="mx cx">${sceneBg(6)}<div><h1>Collocations</h1><p>IELTS'da ko'p uchraydigan iboralar, o'zbekcha tarjimasi va misoli bilan. Kuniga 10 tadan yodlaysiz, vaqti kelganda yana chiqadi.</p>
+        <div class="px-c">${d.total ? `<button type="button" class="btn" id="cxgo">${due10.length ? `Bugungi ${Math.min(10, due10.length)} ta ibora` : 'Takrorlash'}${ic('arrow', 18)}</button>` : `<a class="btn" href="#/words">Mening lug'atim${ic('arrow', 18)}</a>`}</div>
+        ${d.total ? `<dl><div><dt>yodlandi</dt><dd>${allL}<small>/${d.items.length}</small></dd></div><div><dt>bugun takrorlash</dt><dd>${d.items.filter((x) => x.seen && x.due <= now && x.box < 5).length}</dd></div></dl>` : ''}</div>
+      <div class="cx-a" aria-hidden="true">${(show.length ? show : [{ phrase: 'raise awareness', uz: "xabardorlikni oshirmoq" }, { phrase: 'take responsibility', uz: "mas'uliyatni o'z zimmasiga olmoq" }, { phrase: 'play a key role', uz: "muhim rol o'ynamoq" }]).map((x, k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${esc(x.phrase)}</b><span data-raw>${esc(x.uz)}</span></div>`).join('')}</div></section>
+      <a class="wdl" href="#/words">${ic('notebook', 20)}<span><b>Mening lug'atim</b><small>Test matnidan saqlagan so'zlaringiz</small></span>${ic('arrow', 18)}</a>
       ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Iboralarni tayyorlayapmiz. Kartochka va mashqlar ham shu yerda bo'ladi.", go('typing')) : `
-      <div class="cstats"><div><b>${items.length}</b><span>ibora</span></div><div><b>${learned}</b><span>o'rganilgan</span></div><div><b>${due}</b><span>bugun takrorlash</span></div><div><b>${fresh}</b><span>yangi</span></div></div>
-      ${d.topics.length > 1 ? `<div class="tabs ctopics">${[['', `Hammasi (${d.items.length})`], ...d.topics.map((t) => [t.name, `${t.name} (${t.n})`])].map(([k, n]) => `<button data-t="${esc(k)}" class="${k === topic ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
+      ${d.topics.length > 1 ? `<h2 class="sec">Mavzular</h2><div class="ct">${d.topics.map((t, k) => { const o = by(t.name), l = o.filter((x) => x.box >= 3).length, shut = !o.length; return `<button type="button" data-t="${esc(t.name)}" class="${t.name === topic ? 'on' : ''}${shut ? ' lk' : ''}" style="--c:${SKIN[k % 6]}" aria-pressed="${t.name === topic}"><b>${esc(t.name)}</b><span>${t.n} ta ibora</span>${shut ? `<i class="ct-k">${ic('lock', 15)}</i>` : `<i class="ct-b"><i style="width:${Math.max(l ? 4 : 0, (l / o.length) * 100)}%"></i></i><small>${l}/${o.length}</small>`}</button>`; }).join('')}</div>` : ''}
+      <h2 class="sec" id="cwork">${topic ? esc(topic) : 'Hamma iboralar'}${topic ? '<button type="button" class="link ct-x" data-t="">Hammasini ko\'rish</button>' : ''}</h2>
       <div class="cmodes">
-        <button class="cmode" data-m="cards"><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora, tarjimasi va misollari'}</small></button>
-        <button class="cmode" data-m="quiz"><b>Bo'sh joyni to'ldirish</b><small>IELTS'dagidek gaplar, 10 ta savol</small></button>
-        ${d.ai ? `<button class="cmode" data-m="write"><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></button>` : ''}
+        <button class="cmode" data-m="cards">${ic('words', 24)}<span><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora, tarjimasi va misollari'}</small></span></button>
+        <button class="cmode" data-m="quiz">${ic('writing', 24)}<span><b>Bo'sh joyni to'ldirish</b><small>IELTS'dagidek gaplar, 10 ta savol</small></span></button>
+        ${d.ai ? `<button class="cmode" data-m="write">${ic('speaking', 24)}<span><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></span></button>` : ''}
       </div>
-      ${d.locked ? `<a class="pmini" href="#/practice/premium"><span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Hamma mavzular ochiladi</small></span><span class="go">Batafsil</span></a>` : ''}
-      <div class="tools" style="margin-top:18px"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
+      <div class="tools"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
       <div class="clist">${items.map((x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b lang="en">${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
-        ${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>`}`;
-    $$('.ctopics [data-t]').forEach((b) => (b.onclick = () => { topic = b.dataset.t; store.set('ctopic', topic); draw(); }));
+        ${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>
+      ${d.locked ? premWall(d.locked, 'ibora', `<div class="clist">${['a', 'b', 'c', 'd', 'e', 'f'].map((k, n) => `<div class="citem"><p><b>${'sample phrase '.repeat(1 + (n % 2))}</b></p></div>`).join('')}</div>`, 'slim') : ''}`}`;
+    if ($('#cxgo')) $('#cxgo').onclick = () => { if (!me) return (location.hash = '#/signin'); collocCards(due10.length ? due10 : d.items, 10); };
+    $$('#app [data-t]').forEach((b) => (b.onclick = () => { if (b.classList.contains('lk')) return (location.hash = me ? '#/practice/premium' : '#/signin'); topic = topic === b.dataset.t ? '' : b.dataset.t; store.set('ctopic', topic); const y = scrollY; draw(); scrollTo(0, y); if (topic) $('#cwork').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
     $$('[data-m]').forEach((b) => (b.onclick = () => {
       if (!me) return (location.hash = '#/signin');
       if (!items.length) return;
@@ -69,9 +76,14 @@ function collocCards(items, max = 20) {
         <div class="back" hidden><h2>${esc(x.phrase)}</h2><p class="uz">${esc(x.uz || '')}</p>${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : ''}</div></div>
       <div class="cta fbtns"><button class="primary wide" id="flip">Kartani ochish</button></div>`;
     const flip = () => { $('#fc').classList.add('open'); flipCard($('#fc'), () => { if (!$('#fc .front')) return; $('#fc .front').hidden = true; $('#fc .back').hidden = false; });
-      $('.fbtns').innerHTML = `<button id="no">${ic('x', 16)} Takrorlash kerak</button><button class="primary" id="yes">${ic('check', 16)} Bilaman</button>`;
+      $('.fbtns').innerHTML = `<p class="fc-h">Kartani suring: o'ngga bilaman, chapga takrorlash</p><button id="no">${ic('x', 16)} Takrorlash kerak</button><button class="primary" id="yes">${ic('check', 16)} Bilaman</button>`;
       $('#no').onclick = () => grade(false); $('#yes').onclick = () => grade(true); };
     const grade = async (ok) => { if (ok) known++; TG?.HapticFeedback?.impactOccurred(ok ? 'light' : 'soft'); api(`colloc/${x.id}/grade`, { ok }).then((r) => { x.box = r.box; x.seen = true; x.due = Date.now() + 864e5; }).catch(() => {}); i++; show(); };
+    // ochilgan karta barmoq bilan suriladi: o'ngga bilaman, chapga takrorlash
+    const card = $('#fc'); let x0 = null, dx = 0;
+    card.onpointerdown = (e) => { if (card.classList.contains('open')) { x0 = e.clientX; card.style.transition = 'none'; } };
+    card.onpointermove = (e) => { if (x0 == null) return; dx = e.clientX - x0; if (Math.abs(dx) < 6) return; card.style.transform = `translateX(${dx}px) rotate(${dx / 26}deg)`; card.dataset.go = dx > 70 ? 'yes' : dx < -70 ? 'no' : ''; };
+    card.onpointerup = card.onpointercancel = (e) => { if (x0 == null) return; const d = dx; x0 = null; dx = 0; card.style.transition = 'transform .22s ease-out,opacity .22s'; if (e.type === 'pointerup' && Math.abs(d) > 70) { card.style.transform = `translateX(${d > 0 ? 130 : -130}%) rotate(${d > 0 ? 14 : -14}deg)`; card.style.opacity = 0; setTimeout(() => grade(d > 0), 190); } else { card.style.transform = ''; card.dataset.go = ''; } };
     $('#flip').onclick = flip; $('#fc').onclick = () => !$('#fc').classList.contains('open') && flip();
   };
   show();
@@ -138,23 +150,3 @@ function collocWrite(items, d) {
 }
 
 // Admin: iboralarni ommaviy qo'shish
-async function adminColloc(box) {
-  if (!box) return;
-  const d = await api('admin/colloc');
-  const done = d.rows.filter((r) => r.done).length;
-  box.innerHTML = `<h2>Collocations trener</h2>
-    <form class="panel" id="cform"><p class="mute small" style="margin-top:0">Har bir qatorda: <b>ibora — tarjima</b>. Mavzuni <b># Mavzu nomi</b> qatori bilan ajrating. Takroriy iboralar o'tkazib yuboriladi.</p>
-      <textarea name="text" rows="8" placeholder="# Environment&#10;tackle climate change — iqlim o'zgarishiga qarshi kurashmoq&#10;renewable energy sources — qayta tiklanadigan energiya manbalari"></textarea>
-      <button class="primary">Qo'shish</button> <span class="mute small" id="cres"></span></form>
-    <div class="panel"><div class="row"><b>${d.rows.length} ta ibora, ${done} tasiga AI misollar tayyor</b>${d.ai ? `<button id="cenrich">Misollarni qayta yaratish</button>` : '<span class="mute small">AI kalit kiritilmagan — misollar va mashq gaplari kalit qo\'shilgach yaratiladi</span>'}</div>
-      ${d.enriching ? '<p class="mute small">AI hozir misollar yozmoqda…</p>' : ''}
-      <div class="clist">${d.rows.slice(0, 300).map((r) => `<div class="crow"><span class="cbox ${r.done ? 'b5' : 'b0'}"></span><b>${esc(r.phrase)}</b><span class="mute">${esc(r.uz || '')}, ${esc(r.topic || 'Umumiy')}</span><button class="link" data-cdel="${r.id}">O'chirish</button></div>`).join('')}</div></div>`;
-  $('#cform').onsubmit = async (e) => {
-    e.preventDefault();
-    const r = await api('admin/colloc', { text: e.target.text.value });
-    $('#cres').textContent = `✓ ${r.added} ta qo'shildi${r.skipped ? `, ${r.skipped} ta o'tkazildi` : ''}${r.ai ? '. AI misollarni tayyorlamoqda…' : ''}`;
-    setTimeout(() => adminColloc(box), 1500);
-  };
-  if ($('#cenrich')) $('#cenrich').onclick = async () => { await api('admin/colloc/enrich', {}); adminColloc(box); };
-  $$('[data-cdel]').forEach((b) => (b.onclick = async () => { if (await ask("Ibora o'chirilsinmi?")) { await api(`admin/colloc/${b.dataset.cdel}/delete`, {}); adminColloc(box); } }));
-}
