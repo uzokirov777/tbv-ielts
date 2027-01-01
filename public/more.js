@@ -220,10 +220,23 @@ const bonusStage = () => `<div class="bn-art">${bookArt(1, '500+')}${bookArt(2, 
 const idpBanner = () => `<section class="bn-wrap"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2>
   <div class="bn"><div class="bn-l"><span class="bn-logos"><img src="${LOGO.idp}" alt="IDP"><img src="${LOGO.bc}" alt="British Council"></span>
     <p class="bn-k">IELTS'ga biz orqali yozilsangiz</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
+    <p class="bn-k bn-k2">IDP orqali yozilsangiz, yana:</p>
+    <ul class="bn-m">${['Sanani bepul ko\'chirish', 'IDP markazida bepul mock', "7+ uchun pulni qaytarishda yordam"].map((t) => `<li>${ic('check', 16)}${t}</li>`).join('')}</ul>
     <a class="btn go-c" href="#/idp">Sanani tanlash<i>${ic('arrow', 17)}</i></a></div>${bonusStage()}</div></section>`;
 const BONUS_IN = [['words', 'Collocations in Use I', "12 mavzu, 500+ ibora"], ['words', 'Collocations in Use II', '12 mavzu, 240+ ibora'], ['reading', 'Article Challenge', '42 kun, har kuni bitta maqola'], ['speaking', 'Shadowing marafoni', '30 kun talaffuz va intonatsiya'], ['listening', 'Stop-Repeat-Write', '27 kun: tinglang, takrorlang, yozing']];
 const bonusTop = () => `<section class="bn bn-top"><div class="bn-l"><p class="bn-k">Shu sahifa orqali yozilganlarga</p><p class="bn-h"><b>3 oylik Premium</b> sovg'a</p><p class="bn-p">${bonusPrice()}<strong>0 so'm</strong></p>
-    <ol class="bn-s"><li>Pastdan kunni tanlab, rasmiy sahifada yoziling</li><li>Tasdiq xatining rasmini shu yerga yuklang</li><li>Tekshiramiz va Premium yoqiladi</li></ol></div>${bonusStage()}</section>`;
+    <ol class="bn-s"><li>Pastdan kunni tanlab, rasmiy sahifada yoziling</li><li>Tasdiq xatining rasmini shu yerga yuklang</li><li>Tekshiramiz va Premium yoqiladi</li></ol><a class="bn-more" href="#hp">Yana 8 ta bepul xizmat</a></div>${bonusStage()}</section>`;
+// IDP orqali yozilganlarga bepul xizmatlar: uch bosqich (telefonda bittadan, kompyuterda yonma-yon)
+const HELP = [
+  ['Yozilishda', [['idp', "Bepul ro'yxatdan o'tkazamiz", "Qo'shimcha to'lov yo'q, hammasini biz qilib beramiz"], ['target', "Qo'shimcha joylar", "Sanalar to'lib qolgan bo'lsa ham, joy topishga yordam beramiz"], ['plan', 'Sanani bepul ko\'chirish', "<s>700 000 so'm</s> Imtihonga 10 kun qolganda ham"]]],
+  ['Tayyorgarlikda', [['reading', '400+ CDI test va kitoblar', 'Imtihondagidek formatda ishlaysiz'], ['tkt', 'IDP markazida bepul mock', 'Haqiqiy test markazida, kompyuterda topshirasiz'], ['premium', '3 oylik Premium', "Saytdagi hamma material ochiladi"]]],
+  ['Imtihondan keyin', [['progress', '7+ uchun pulni qaytarib olish', "Imtihon pulini kompensatsiya qilishda bepul yordam"], ['writing', 'One Skill Retake va EOR', 'Qayta topshirish va apellyatsiyada bepul yordam'], ['notebook', 'Sertifikatning ikkinchi nusxasi', "Yo'qolsa yoki yaroqsiz bo'lsa, 1 marta bepul"]]],
+];
+const helpBlock = () => `<section class="hp"><h2>Imtihondan oldin ham, keyin ham yoningizdamiz</h2><p>IDP orqali yozilganlarga hammasi bepul.</p>
+  <div class="hp-t" role="group" aria-label="Bosqichni tanlang">${HELP.map(([n], i) => `<button type="button" data-hp="${i}" aria-pressed="${!i}"${i ? '' : ' class="on"'}>${n}</button>`).join('')}</div>
+  <div class="hp-g" data-on="0">${HELP.map(([n, l]) => `<div><h3>${n}</h3><ul>${l.map(([k, t, d], j) => `<li style="--j:${j}">${ib(k)}<span><b>${t}</b><small>${d}</small></span></li>`).join('')}</ul></div>`).join('')}</div>
+  <p class="hp-a"><a class="btn" href="${CONTACT}" target="_blank" rel="noopener">Yozilishda yordam olish</a><span class="mute">Telegram: @murojaat_u</span></p></section>`;
+const helpLive = () => $$('[data-hp]').forEach((b) => (b.onclick = () => { $$('[data-hp]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); $('.hp-g').dataset.on = b.dataset.hp; }));
 // Tasdiqni yuklash oynasi
 async function bonusClaim() {
   const box = $('#claim'); if (!box) return;
@@ -865,8 +878,8 @@ async function examPage() {
       <h2>Kun</h2>
       <div class="panel rg-k"><div class="row"><button id="prev" aria-label="Oldingi">←</button><b id="range"></b><button id="next" aria-label="Keyingi">→</button></div><div class="cals" id="cals"></div><p class="mute" id="none"></p></div>
       <p class="mute small">${updated ? 'Sanalar yangilangan: ' + new Date(updated).toLocaleDateString('ru-RU') + '. ' : ''}Joy bor-yo'qligini ro'yxatdan o'tish sahifasida ko'rib oling.</p>
-    </div><section class="tk" id="day" aria-live="polite"></section></div><section class="bn-claim" id="claim"></section>`;
-  bonusClaim();
+    </div><section class="tk" id="day" aria-live="polite"></section></div><section class="bn-claim" id="claim"></section>${helpBlock()}`;
+  bonusClaim(); helpLive(); $('.bn-more').onclick = (e) => { e.preventDefault(); $('.hp').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const set = (box, h) => { if (box && box.innerHTML !== h) { box.innerHTML = h; box.classList.remove('new'); void box.offsetWidth; box.classList.add('new'); } };
   $('#day').innerHTML = `<div class="tk-t"><img id="tkl" alt=""><small>Imtihon varaqangiz</small></div><div class="tk-b"><div><small>Shahar</small><b id="tkc"></b></div><div><small>Kun</small><b id="tkd"></b></div><div><small>Vaqt</small><b id="tks"></b></div><p class="tk-g">+ 3 oylik Premium sovg'a</p><a class="btn primary" id="tkgo" target="_blank" rel="noopener"></a></div>`;
   $('#tkgo').addEventListener('click', () => setTimeout(() => $('#claim')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 400)); // qaytganida tasdiq yuklash joyi ko'rinib turadi
