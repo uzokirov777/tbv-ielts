@@ -1769,7 +1769,7 @@ async function api(req, res, url) {
       const { prem, all, prog, open, meta } = collocRows(user), cnt = new Map(); for (const r of all) { const t = r.topic || 'Umumiy'; cnt.set(t, (cnt.get(t) || 0) + 1); }
       const won = new Map(user ? q('SELECT topic, SUM(CASE WHEN lv>=0 THEN stars END) s, MAX(lv=-1) b FROM topic_stars WHERE user_id=? GROUP BY topic').all(user.id).map((r) => [r.topic, r]) : []), topics = [...cnt].map(([name, n]) => ({ name, n, stars: won.get(name)?.s || 0, boss: !!won.get(name)?.b, uz: meta.get(name)?.uz || undefined, free: !!meta.get(name)?.free })).sort((a, b) => b.free - a.free || (meta.get(a.name)?.ord ?? 1e9) - (meta.get(b.name)?.ord ?? 1e9));
       return send(res, 200, { total: all.length, locked: all.length - open.length, premium: prem, ai: !!API_KEY, topics,
-        items: open.map((r) => collocOut(r, prog)) });
+        items: url.searchParams.get('lite') ? [] : open.map((r) => collocOut(r, prog)) });
     }
     case 'GET /api/topic': { // bitta mavzu: so'zlar, hikoya
       const { all, prog, open, meta } = collocRows(user), name = url.searchParams.get('name') || '', rows = all.filter((r) => (r.topic || 'Umumiy') === name), m = meta.get(name);

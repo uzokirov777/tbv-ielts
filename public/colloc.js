@@ -10,6 +10,8 @@ const hl = (sentence, phrase) => {
 
 async function collocPage() {
   const d = await api('colloc');
+  const row = (x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b lang="en">${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
+        ${x.examples.length ? `<ul>${exHtml(x)}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`;
   const draw = () => {
     const items = d.items;
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
@@ -30,8 +32,7 @@ async function collocPage() {
         ${d.ai ? `<button class="cmode" data-m="write">${ic('speaking', 24)}<span><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></span></button>` : ''}
       </div>
       <div class="tools"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
-      <div class="clist">${items.map((x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b lang="en">${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
-        ${x.examples.length ? `<ul>${exHtml(x)}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>
+      <div class="clist" id="clist">${items.length > 60 ? '' : items.map(row).join('')}</div>
       ${d.locked ? premWall(d.locked, 'ibora', `<div class="clist">${['a', 'b', 'c', 'd', 'e', 'f'].map((k, n) => `<div class="citem"><p><b>${'sample phrase '.repeat(1 + (n % 2))}</b></p></div>`).join('')}</div>`, 'slim') : ''}`}`;
     if ($('#cxgo')) $('#cxgo').onclick = () => { if (!me) return (location.hash = '#/signin'); collocCards(due10.length ? due10 : d.items, 10); };
     $$('#app [data-t]').forEach((b) => (b.onclick = () => { location.hash = '#/topic/' + encodeURIComponent(b.dataset.t); }));
@@ -41,7 +42,8 @@ async function collocPage() {
       ({ cards: collocCards, quiz: collocQuiz, write: collocWrite })[b.dataset.m](items, d);
     }));
     const f = $('#cfind');
-    if (f) f.oninput = () => $$('.citem').forEach((el) => (el.hidden = !el.textContent.toLowerCase().includes(f.value.toLowerCase())));
+    // ko'p iborada ro'yxat faqat qidirilganda chiqadi, aks holda sahifa juda uzayib ketadi
+    if (f) f.oninput = () => { const v = f.value.trim().toLowerCase(), hit = v.length > 1 ? items.filter((x) => (x.phrase + ' ' + (x.uz || '')).toLowerCase().includes(v)).slice(0, 40) : items.length > 60 ? [] : items; $('#clist').innerHTML = hit.map(row).join('') || (v.length > 1 ? `<p class="mute">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>` : ''); };
   };
   if (store.get('cgo')) { store.set('cgo', 0); const need = d.items.filter((x) => !x.seen || (x.due <= Date.now() && x.box < 5)); if (me && need.length) { draw(); return collocCards(need, 10); } } // kunlik vazifadan kelgan
   draw();

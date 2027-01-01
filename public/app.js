@@ -505,7 +505,7 @@ async function premium() {
     if (!forever) payBox();
     return;
   }
-  const [qz, mk, cl] = await Promise.all([api('quizzes').catch(() => []), api('mocks').catch(() => ({ sets: [] })), api('colloc').catch(() => ({}))]), d = { quizzes: qz, mocks: mk.sets, colloc: cl.total || 0, locked: cl.locked || 0 };
+  const [qz, mk, cl] = await Promise.all([api('quizzes').catch(() => []), api('mocks').catch(() => ({ sets: [] })), api('colloc?lite=1').catch(() => ({}))]), d = { quizzes: qz, mocks: mk.sets, colloc: cl.total || 0, locked: cl.locked || 0 };
   app.innerHTML = (me?.until > 0 ? `<div class="expwarn off">${ic('clock', 18)}<span><b>Premium muddati tugagan</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} da tugadi, natijalaringiz saqlangan, obunani yangilang</small></span></div>` : '') + offerHTML(d);
   $('#pxgo').onclick = (e) => { e.preventDefault(); $('#paybox').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   payBox();
