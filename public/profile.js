@@ -15,11 +15,11 @@ async function profilePage() {
   app.innerHTML = `
   <header class="phead"><div><h1>Profilim</h1><p>${esc(d.name)}</p></div></header>
   <section class="psec"><h2>Obuna</h2><div>
-    <p>${state} ${d.admin ? 'Siz adminsiz, hamma narsa ochiq.'
-      : forever ? 'Hamma narsa siz uchun doim ochiq.'
-      : active ? `<b>${dt(d.until)}</b> gacha, <b>${left}</b> kun qoldi. Uzaytirsangiz, shu kunlar ustiga qo'shiladi.`
+    <p>${state} ${d.admin ? 'Siz adminsiz, hammasi ochiq.'
+      : forever ? 'Sizga hammasi doim ochiq.'
+      : active ? `<b>${dt(d.until)}</b> gacha, <b>${left}</b> kun qoldi. Uzaytirsangiz, yangi kunlar shunga qo'shiladi.`
       : d.until > 0 ? `Premium <b>${dt(d.until)}</b> kuni tugagan.` : 'Hozircha bepul foydalanyapsiz.'}</p>
-    ${d.admin || forever ? '' : pend ? '<p class="mute">Chekingizni tekshiryapmiz, tayyor bo\'lsa botda xabar beramiz.</p>' : '<a class="btn primary" href="#/practice/premium">' + (active ? 'Uzaytirish' : 'Premium olish') + '</a>'}</div></section>
+    ${d.admin || forever ? '' : pend ? '<p class="mute">Chekingizni tekshiryapmiz, botdan xabar beramiz.</p>' : '<a class="btn primary" href="#/practice/premium">' + (active ? 'Uzaytirish' : 'Premium olish') + '</a>'}</div></section>
   <section class="psec"><h2>Mashq</h2><div class="nums">${dl(stat)}<p><a href="#/progress">Hamma natijalarim</a></p></div></section>
   <section class="psec"><h2>To'lovlar tarixi</h2><div>
     ${d.payments.length ? `<table class="ptab"><thead><tr><th>Sana</th><th>Tarif</th><th>Summa</th><th>Holat</th></tr></thead><tbody>${d.payments.map((p) => `<tr><td>${dt(p.created)}</td><td>${planName(p.plan_days ?? 0)}</td><td>${p.amount ? som(p.amount) + " so'm" : p.amount === 0 ? 'IELTS bonusi' : ''}</td><td>${st[p.status] || ''}</td></tr>`).join('')}</tbody></table>` : `<p class="mute">Hali to'lov qilmagansiz.</p>`}</div></section>

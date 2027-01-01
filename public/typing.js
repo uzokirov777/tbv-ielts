@@ -62,13 +62,13 @@ async function typingPage() {
   const touch = matchMedia('(pointer:coarse)').matches;
   app.innerHTML = `${practiceTabs('writing')}
     ${pHero('writing', 'Typing trener', 'IELTS\'da esse klaviaturada yoziladi. Tez va xatosiz yozishni shu yerda o\'rganing')}
-    ${touch ? `<div class="panel mute">Bu mashqni klaviaturada qilgan ma'qul, kompyuterdan kiring.</div>` : ''}
+    ${touch ? `<div class="panel mute">Bu mashqni kompyuterda qilgan ma'qul.</div>` : ''}
     <div class="ty" id="tyroot" data-size="${size}">
       <div class="ty-modes">${Object.entries(TY_MODES).map(([k, v]) => `<button data-m="${k}" class="${k === mode ? 'on' : ''}">${v[0]}</button>`).join('')}<span class="grow"></span><span class="mute" id="tybest"></span><div class="ty-size" title="Harf o'lchami">${[['s', 'A'], ['m', 'A'], ['l', 'A']].map(([k, l], i) => `<button data-sz="${k}" class="${k === size ? 'on' : ''}" style="font-size:${12 + i * 3}px">${l}</button>`).join('')}</div></div>
       <div class="ty-live"><b id="tytime">—</b><span id="tywpm"></span></div>
       <div class="ty-box" id="tybox" tabindex="0"><div class="ty-view" id="tyview"><div class="ty-text" id="tytext"></div></div></div>
       <textarea id="tyin" class="ty-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Yozing"></textarea>
-      <p class="mute small" id="tyhint">Matnni bosib, yozishni boshlang. Birinchi harfni yozishingiz bilan vaqt ketadi. <kbd>Esc</kbd> — qaytadan.</p>
+      <p class="mute small" id="tyhint">Matnni bosib, yozishni boshlang. Vaqt birinchi harfdan boshlab hisoblanadi. <kbd>Esc</kbd> — qaytadan.</p>
       <div id="tyres"></div>
       <div id="tyhist"></div>
     </div>`;

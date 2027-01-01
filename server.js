@@ -305,7 +305,7 @@ function rateLimit(req) {
   const ip = ((IS_CF || process.env.RAILWAY_ENVIRONMENT_ID) && req.headers['x-real-ip']) || req.socket.remoteAddress, now = Date.now();
   if (hits.size > 5000) for (const [k, v] of hits) if (now - v.at(-1) > 600000) hits.delete(k);
   const list = (hits.get(ip) || []).filter((t) => now - t < 600000);
-  if (list.length >= 30) fail(429, "Ko'p urindingiz. 10 daqiqadan keyin yana bir ko'ring.");
+  if (list.length >= 30) fail(429, "Ko'p urindingiz. 10 daqiqadan keyin qayta urinib ko'ring.");
   list.push(now); hits.set(ip, list);
 }
 
@@ -486,7 +486,7 @@ async function payCard(chatId, tg, d) {
   if (!plan) return;
   payWait.set(tg.id, { d, t: Date.now() });
   return botCall('sendMessage', { chat_id: chatId, parse_mode: 'HTML', text:
-    `💳 <b>Premium — ${hesc(planName(plan.d))}</b>\n\nTo'lanadigan summa: <b>${plan.p.toLocaleString('ru-RU')} so'm</b>\n\nKarta raqami (bosib nusxalang):\n<code>${hesc(getSetting('card'))}</code>${getSetting('holder') ? `\nKarta egasi: <b>${hesc(getSetting('holder'))}</b>` : ''}\n\n1️⃣ Summani shu kartaga o'tkazing.\n2️⃣ <b>Chekning rasmini (skrinshotini) shu chatga yuboring</b> 📎\n\nChekni ko'rib chiqamiz, odatda 1–2 soatda Premium yoqiladi.` });
+    `💳 <b>Premium — ${hesc(planName(plan.d))}</b>\n\nTo'lanadigan summa: <b>${plan.p.toLocaleString('ru-RU')} so'm</b>\n\nKarta raqami (bosib nusxalang):\n<code>${hesc(getSetting('card'))}</code>${getSetting('holder') ? `\nKarta egasi: <b>${hesc(getSetting('holder'))}</b>` : ''}\n\n1️⃣ Summani shu kartaga o'tkazing.\n2️⃣ <b>Chekning rasmini (skrinshotini) shu chatga yuboring</b> 📎\n\nChekni ko'rib chiqamiz, odatda 1–2 soatda Premium ochiladi.` });
 }
 async function payReceipt(m) {
   const w = payWait.get(m.from.id);
@@ -1222,7 +1222,7 @@ async function api(req, res, url) {
     case 'GET /api/tests/:id': {
       need();
       const t = q('SELECT * FROM tests WHERE id=? AND hidden=0').get(id) || fail(404, 'Test topilmadi');
-      if (t.premium && !isPremium(user)) fail(403, 'Bu test faqat Premium a\'zolar uchun');
+      if (t.premium && !isPremium(user)) fail(403, 'Bu test faqat Premium olganlar uchun');
       await needChannel(user);
       return send(res, 200, t);
     }
@@ -1230,7 +1230,7 @@ async function api(req, res, url) {
       need();
       const b = await readJson(req);
       const t = q('SELECT * FROM tests WHERE id=? AND hidden=0').get(Number(b.testId)) || fail(404, 'Test topilmadi');
-      if (t.premium && !isPremium(user)) fail(403, 'Bu test faqat Premium a\'zolar uchun');
+      if (t.premium && !isPremium(user)) fail(403, 'Bu test faqat Premium olganlar uchun');
       const part = [1, 2].includes(b.part) ? b.part : 0; // 0 = to'liq test
       const snap = { title: t.title, task1: part === 2 ? null : t.task1, image: part === 2 ? null : t.image, task2: part === 1 ? null : t.task2 };
       const r = q('INSERT INTO attempts(user_id,test_id,snapshot,answer1,answer2,seconds,status,created) VALUES(?,?,?,?,?,?,?,?)')
@@ -1278,7 +1278,7 @@ async function api(req, res, url) {
     case 'GET /api/files/:id': {
       need();
       const m = q('SELECT * FROM materials WHERE id=? AND file IS NOT NULL').get(id) || fail(404, 'Fayl topilmadi');
-      if (!isPremium(user) && !OPEN.includes(m.section)) fail(403, "Bu fayl faqat Premium a'zolar uchun");
+      if (!isPremium(user) && !OPEN.includes(m.section)) fail(403, "Bu fayl faqat Premium olganlar uchun");
       return sendFile(req, res, path.join(FILES, m.file), m.name);
     }
     case 'POST /api/admin/posts': {
@@ -1332,7 +1332,7 @@ async function api(req, res, url) {
       if (user.is_admin || user.premium_until >= FOREVER) fail(400, 'Sizda doimiy Premium bor');
       const bonus = url.searchParams.get('plan') === 'bonus', plan = bonus ? BONUS : plans().find((x) => x.d === Number(url.searchParams.get('plan'))) || fail(400, 'Tarifni tanlang');
       if (bonus && q("SELECT 1 FROM payments WHERE user_id=? AND status='approved' AND amount=0").get(user.id)) fail(400, 'Bu bonus bir marta beriladi');
-      if (q(`SELECT 1 FROM payments WHERE user_id=? AND status='pending' AND COALESCE(amount,1)${bonus ? '=' : '<>'}0`).get(user.id)) fail(400, bonus ? "Tasdig'ingiz tekshirilmoqda, biroz kuting" : 'Chekingiz tekshirilmoqda, biroz kuting');
+      if (q(`SELECT 1 FROM payments WHERE user_id=? AND status='pending' AND COALESCE(amount,1)${bonus ? '=' : '<>'}0`).get(user.id)) fail(400, bonus ? "Skrinshotingizni tekshiryapmiz, biroz kuting" : 'Chekingiz tekshirilmoqda, biroz kuting');
       if (req.headers['content-type'] !== 'application/octet-stream') fail(415, "Noto'g'ri so'rov");
       const ext = { png: '.png', jpg: '.jpg', jpeg: '.jpg', webp: '.webp', pdf: '.pdf' }[String(url.searchParams.get('ext')).toLowerCase()];
       if (!ext) fail(400, 'Chek rasmini (JPG, PNG) yoki PDF yuklang');
@@ -1683,7 +1683,7 @@ async function api(req, res, url) {
       need();
       const b = await readJson(req);
       const { open } = collocRows(user);
-      if (!open.some((r) => r.id === id)) fail(403, "Bu ibora Premium a'zolar uchun");
+      if (!open.some((r) => r.id === id)) fail(403, "Bu ibora Premium olganlar uchun");
       const cur = q('SELECT box FROM colloc_prog WHERE user_id=? AND cid=?').get(user.id, id)?.box || 0;
       const box = b.ok ? Math.min(cur + 1, 5) : 0, days = [0, 1, 3, 7, 14, 30][box];
       q('INSERT OR REPLACE INTO colloc_prog VALUES(?,?,?,?)').run(user.id, id, box, Date.now() + days * 864e5);
@@ -1695,7 +1695,7 @@ async function api(req, res, url) {
       if (!API_KEY) fail(503, "AI tekshiruv hozircha yoqilmagan");
       const b = await readJson(req);
       const { prem, open } = collocRows(user);
-      const r = open.find((x) => x.id === id) || fail(403, "Bu ibora Premium a'zolar uchun");
+      const r = open.find((x) => x.id === id) || fail(403, "Bu ibora Premium olganlar uchun");
       const sentence = str(b.sentence, 400);
       if (sentence.split(/\s+/).length < 4) fail(400, "Kamida 4 so'zdan iborat gap yozing");
       const key = user.id + ':' + tday(Date.now()), n = checkUse.get(key) || 0, lim = prem ? 60 : 5;

@@ -17,7 +17,7 @@ async function collocPage() {
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
     const fresh = items.filter((x) => !x.seen).length, learned = items.filter((x) => x.box >= 3).length;
     app.innerHTML = `${tabHero('collocations')}
-      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Iboralarni tayyorlayapmiz. Qo'shilishi bilan kartochka va mashqlar shu yerda chiqadi.", go('typing')) : `
+      ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Iboralarni tayyorlayapmiz. Kartochka va mashqlar ham shu yerda bo'ladi.", go('typing')) : `
       <div class="cstats"><div><b>${items.length}</b><span>ibora</span></div><div><b>${learned}</b><span>o'rganilgan</span></div><div><b>${due}</b><span>bugun takrorlash</span></div><div><b>${fresh}</b><span>yangi</span></div></div>
       ${d.topics.length > 1 ? `<div class="tabs ctopics">${[['', `Hammasi (${d.items.length})`], ...d.topics.map((t) => [t.name, `${t.name} (${t.n})`])].map(([k, n]) => `<button data-t="${esc(k)}" class="${k === topic ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` : ''}
       <div class="cmodes">
@@ -25,7 +25,7 @@ async function collocPage() {
         <button class="cmode" data-m="quiz"><b>Bo'sh joyni to'ldirish</b><small>IELTS'dagidek gaplar, 10 ta savol</small></button>
         ${d.ai ? `<button class="cmode" data-m="write"><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></button>` : ''}
       </div>
-      ${d.locked ? `<a class="pmini" href="#/practice/premium"><span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Hamma mavzular ochiladi, xohlagancha mashq qilasiz</small></span><span class="go">Batafsil</span></a>` : ''}
+      ${d.locked ? `<a class="pmini" href="#/practice/premium"><span><b>Yana ${d.locked} ta ibora Premium'da</b><small>Hamma mavzular ochiladi</small></span><span class="go">Batafsil</span></a>` : ''}
       <div class="tools" style="margin-top:18px"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
       <div class="clist">${items.map((x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b lang="en">${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
         ${x.examples.length ? `<ul>${x.examples.map((e) => `<li lang="en">${hl(e, x.phrase)}</li>`).join('')}</ul>` : '<p class="mute small">Misollar tayyorlanmoqda…</p>'}</details>`).join('')}</div>`}`;
@@ -106,14 +106,14 @@ function collocQuiz(items) {
 
 // 3. O'z gapini tuzish, AI tekshiradi
 function collocWrite(items, d) {
-  if (!d.ai) return ask("AI tekshiruv hozircha yoqilmagan. Tez orada ishga tushadi!", 'Yaxshi', 'Yopish');
+  if (!d.ai) return ask("AI tekshiruv tez orada ishga tushadi!", 'Yaxshi', 'Yopish');
   const list = shuffle(items).slice(0, 5);
   let i = 0, good = 0;
   const show = () => {
     const x = list[i];
     if (!x) return cdone(`${list.length} ta gapdan ${good} tasi to'g'ri chiqdi.`, () => collocWrite(items, d));
     app.innerHTML = `${cframe("O'z gapingizni tuzing", i, list.length)}<form class="panel cq" id="wf">
-      <p class="mute small">Shu ibora bilan IELTS uslubida bitta gap yozing:</p><h2 style="margin:4px 0">${esc(x.phrase)}</h2><p class="uz">${esc(x.uz || '')}</p>
+      <p class="mute small">Shu ibora bilan bitta gap yozing:</p><h2 style="margin:4px 0">${esc(x.phrase)}</h2><p class="uz">${esc(x.uz || '')}</p>
       <textarea name="s" rows="3" maxlength="400" placeholder="Masalan: Governments should ${esc(x.phrase)} …"></textarea>
       <div id="fb"></div><div class="cta"><button class="primary" id="chk">${ic('check', 16)} AI tekshirsin</button><button type="button" id="skip">O'tkazib yuborish</button></div></form>`;
     $('#wf textarea').focus();

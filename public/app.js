@@ -91,7 +91,7 @@ async function api(url, body) {
     if (!r) await new Promise((ok) => setTimeout(ok, 500 * 2 ** k));
   }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || "Nimadir xato ketdi, qayta urinib ko'ring"), { channel: j.channel });
+  if (!r.ok) throw Object.assign(new Error(j.error || "Xatolik chiqdi, qayta urinib ko'ring"), { channel: j.channel });
   return j;
 }
 
@@ -116,7 +116,7 @@ async function practice() {
   const tests = await api('tests');
   app.innerHTML = `
   ${practiceTabs('writing')}
-  ${pHero('writing', 'Writing', "IELTS uslubidagi mashq savollari. Vaqtni ham, so'zlarni ham sayt sanab boradi")}
+  ${pHero('writing', 'Writing', "IELTS'dagidek savollar. Vaqtni ham, so'zlarni ham sayt sanab turadi")}
   <p class="tylink"><a href="#/typing">Typing trener</a> Klaviaturada tez yozishni o'rganing, imtihonda vaqtingiz tejaladi.</p>
   <div class="pfilters${tests.length < 6 ? ' few1' : ''}" ${tests.length ? '' : 'hidden'}><label class="psearch">${ic('search', 16)}<input id="q" placeholder="Test qidirish" value="${esc(filters.q)}"></label>
     <div class="seg">${["Full test", 'Task 1', 'Task 2'].map((n, i) => `<button data-part="${i}">${n}</button>`).join('')}</div>
@@ -191,7 +191,7 @@ function signin() {
         $('#tglink').href = link;
         const box = $('#qr'); box.innerHTML = '';
         if (window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(link); qr.make(); box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
-        else box.innerHTML = '<span class="mute small">QR chiqmadi, tugmani bosing</span>';
+        else box.innerHTML = '<span class="mute small">QR kod chiqmadi, tugmani bosing</span>';
         const began = Date.now();
         const poll = async () => {
           if (stop) return;
@@ -268,8 +268,8 @@ async function exam(id, part, arg) {
 const STATUS = {
   pending: 'Javobingizni tekshiryapmiz, bir necha daqiqa kuting...',
   error: "Tekshirib bo'lmadi, lekin javobingiz saqlanib qoldi.",
-  limit: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, lekin yozganingizni xohlagan payt qaytib o'qiysiz.",
-  nokey: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, lekin yozganingizni xohlagan payt qaytib o'qiysiz.",
+  limit: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, lekin yozganingizni istagan payt ochib o'qiysiz.",
+  nokey: "Javobingiz saqlandi. Bu bo'limga band qo'yilmaydi, lekin yozganingizni istagan payt ochib o'qiysiz.",
 };
 // Reading, Listening, TKT natijasi: band, javoblar varaqasi (har savol bitta doiracha), savol turlari, xatolar, keyingi mashq
 function quizResult(a, quiz, all) {
@@ -288,7 +288,7 @@ function quizResult(a, quiz, all) {
     <section class="res-head"><div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
         <div class="rs-num"><span class="band">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
         ${say ? `<p>${say}</p>` : ''}
-        ${a.pts ? `<a class="rs-pts" href="#/leaderboard">${ic('trophy', 16)} +${a.pts} ball</a>` : a.first ? '' : `<p class="mute small">Bu test uchun ball birinchi topshirganda berilgan.</p>`}
+        ${a.pts ? `<a class="rs-pts" href="#/leaderboard">${ic('trophy', 16)} +${a.pts} ball</a>` : a.first ? '' : `<p class="mute small">Bu test uchun ballni birinchi marta topshirganda olgansiz.</p>`}
         <div class="rs-btns">${wrong ? '<a class="btn primary" href="#/mistakes">Xatolar ustida ishlash</a>' : ''}<a class="btn${wrong ? '' : ' primary'}" href="#/quiz/${a.test_id}">Yana bir marta ishlash</a></div></div>
       <div class="sheet"><div class="sh-dots">${rows.map((r, i) => `<button type="button" class="${st(r)}" data-go="${i}" aria-label="${r.n}-savol: ${NM[st(r)]}">${r.n}</button>`).join('')}</div>
         <p><span class="k-ok">${R.correct} to'g'ri</span>${wrong - blank ? `<span class="k-bad">${wrong - blank} xato</span>` : ''}${blank ? `<span class="k-nil">${blank} javobsiz</span>` : ''}<span class="k-t">${a.seconds ? min + ' daqiqa' : ''}</span></p></div></section>
@@ -323,11 +323,11 @@ async function result(id) {
     if (a.skill === 'speaking') {
       const r = a.result?.speaking, said = JSON.parse(a.answer1);
       app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a><h1 class="rt-h">${esc(a.snapshot.title)}</h1>
-        ${r ? `<div class="panel"><div class="mute">AI taxmini (talaffuz baholanmaydi)</div><div class="band">${Number(r.band)}</div><p>${esc(r.summary)}</p>
+        ${r ? `<div class="panel"><div class="mute">AI bahosi (talaffuz hisobga olinmaydi)</div><div class="band">${Number(r.band)}</div><p>${esc(r.summary)}</p>
           <div class="scores">${['fluency', 'lexis', 'grammar'].map((k) => `<div><b>${esc(r.criteria[k])}</b><span class="mute">${k}</span></div>`).join('')}</div>
           ${list('Yaxshi tomonlari', r.strengths)}${list('Nimani yaxshilash kerak', r.improvements)}
           ${(r.corrections || []).map((c) => `<div class="fix"><s>${esc(c.original)}</s><br><b>${esc(c.better)}</b><div class="mute">${esc(c.why)}</div></div>`).join('')}</div>`
-          : `<p class="rt-st">${STATUS[a.status] || ''}${a.status === 'error' ? ' <button id="retry">Qayta urinish</button>' : ''}</p><p class="rs-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Yana bir marta gapirish</a><a class="btn" href="#/practice/speaking">Boshqa savollar</a></p>`}
+          : `<p class="rt-st">${STATUS[a.status] || ''}${a.status === 'error' ? ' <button id="retry">Qayta urinish</button>' : ''}</p><p class="rs-btns"><a class="btn primary" href="#/quiz/${a.test_id}">Yana gapirib ko'rish</a><a class="btn" href="#/practice/speaking">Boshqa savollar</a></p>`}
         <div class="rt-l">${a.snapshot.questions.map((x, i) => `<section><h2 lang="en">${esc(x)}</h2><p class="pre" lang="en">${esc(said[i]) || '<span class="mute">Javob berilmagan</span>'}</p></section>`).join('')}</div>`;
       const again = $('#retry');
       if (again) again.onclick = async () => { await api(`attempts/${id}/grade`, {}); load(); };
@@ -349,7 +349,7 @@ async function result(id) {
     const open = $$('details').map((d) => d.open);
     app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
       <h1 class="rt-h">${esc(a.snapshot.title)}</h1>
-      ${a.status === 'done' ? `<div class="panel"><div class="mute">Umumiy Writing band (AI taxmini, rasmiy IELTS bahosi emas)</div><div class="band">${Number(a.band)}</div></div>`
+      ${a.status === 'done' ? `<div class="panel"><div class="mute">Umumiy Writing band (AI bahosi, rasmiy IELTS natijasi emas)</div><div class="band">${Number(a.band)}</div></div>`
         : `<p class="rt-st">${STATUS[a.status] || ''}${window.AI && a.status !== 'pending' ? ' <button id="retry">Tekshirish</button>' : ''}</p>${a.status === 'pending' ? '' : `<p class="rs-btns"><a class="btn primary" href="#/test/${a.test_id}/0">Qaytadan yozish</a><a class="btn" href="#/practice/writing">Boshqa savollar</a></p>`}`}
       ${block(1)}${block(2)}`;
     $$('details').forEach((d, i) => (d.open = !!open[i]));
@@ -512,10 +512,10 @@ const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'wor
 const perkList = () => `<ul class="plist">${PERKS.map(([k, t, d]) => `<li>${ib(k)}<b>${t}</b><span>${d}</span></li>`).join('')}</ul>`;
 function offerHTML() {
   return `<div class="offer"><header><h1>Premium obuna</h1>
-      <p class="of-lead">Hamma testlar va materiallar ochiladi. Yangilari qo'shilsa, ular ham sizniki.</p></header>
+      <p class="of-lead">Hamma testlar va materiallar ochiladi. Keyin qo'shiladigan yangilari ham.</p></header>
     <div class="buy" id="paybox"></div>
-    <section class="of-l"><h2>Obuna bilan nimalar ochiladi</h2>${perkList()}
-      <p class="mute">Muddat tugashiga 3 kun qolganda bot eslatadi. Oldinroq uzaytirsangiz, qolgan kunlaringiz kuyib ketmaydi. <a href="${REVIEWS}" target="_blank" rel="noopener">O'quvchilar fikri</a></p></section>
+    <section class="of-l"><h2>Obuna bo'lsangiz, nimalar ochiladi</h2>${perkList()}
+      <p class="mute">Muddat tugashiga 3 kun qolganda bot eslatadi. Oldinroq uzaytirsangiz ham, qolgan kunlaringiz saqlanadi. <a href="${REVIEWS}" target="_blank" rel="noopener">O'quvchilar fikri</a></p></section>
     </div>`;
 }
 // Tarif narxi oyiga qancha tushadi va eng qisqa tarifga nisbatan qancha tejaladi
@@ -540,7 +540,7 @@ async function payBox() {
   if (mine?.status === 'pending') {
     const t = new Date(mine.created), hm = `${t.getDate()}.${String(t.getMonth() + 1).padStart(2, '0')}, ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
     box.innerHTML = `<div class="paystate wait" role="status"><h2>Chekingizni tekshiryapmiz</h2><p>${planName(mine.plan_days ?? 0)}${mine.amount ? `, ${som(mine.amount)} so'm` : ''}. Odatda 1–2 soatda javob beramiz.</p>
-      <ol class="pay-line"><li class="ok"><b>Chek yuborildi</b><span>${hm}</span></li><li class="now"><b>Admin tekshiradi</b><span>Pul tushganini ko'rib chiqadi</span></li><li><b>Premium yoqiladi</b><span>${me?.premium ? "Yangi kunlar qolganining ustiga qo'shiladi" : "O'zi yoqiladi, botda xabar beramiz"}</span></li></ol></div>${help}`;
+      <ol class="pay-line"><li class="ok"><b>Chek yuborildi</b><span>${hm}</span></li><li class="now"><b>Admin tekshiradi</b><span>Pul tushganini ko'rib chiqadi</span></li><li><b>Premium ochiladi</b><span>${me?.premium ? "Yangi kunlar qolganiga qo'shiladi" : "Botdan xabar keladi"}</span></li></ol></div>${help}`;
     const was = me?.until || 0; clearInterval(payBox.t);
     payBox.t = setInterval(async () => { // tasdiqlangan zahoti sahifa o'zi yangilanadi
       if (!box.isConnected) return clearInterval(payBox.t);
@@ -552,7 +552,7 @@ async function payBox() {
   }
   if (!plans.some((x) => x.d === payPlan)) payPlan = (plans.find((x) => x.d === 90) || plans[0]).d;
   const cur = () => plans.find((x) => x.d === payPlan), one = plans.length === 1;
-  box.innerHTML = `${mine?.status === 'rejected' ? `<div class="paystate bad" role="status"><b>Oldingi chek o'tmadi${mine.note ? ': ' + esc(mine.note) : ''}.</b> To'g'ri chekni qayta yuboring.</div>` : ''}
+  box.innerHTML = `${mine?.status === 'rejected' ? `<div class="paystate bad" role="status"><b>Oldingi chek qabul qilinmadi${mine.note ? ': ' + esc(mine.note) : ''}.</b> To'g'ri chekni qayta yuboring.</div>` : ''}
     <section class="pay-s"><h2><i>1</i>${one ? 'Tarif' : 'Tarifni tanlang'}</h2>${planCards(plans, payPlan, !one)}</section>
     ${me ? `<div class="pay-two"><section class="pay-s"><h2><i>2</i>Pulni o'tkazing</h2>
         <div class="paycard"><span>Summa</span><b class="pc-sum"><span id="paysum">${som(cur().p)}</span> so'm</b>
@@ -562,7 +562,7 @@ async function payBox() {
       <section class="pay-s"><h2><i>3</i>Chekni yuboring</h2>
         <label class="upload" id="up"><input type="file" id="receipt" accept="image/*,.pdf"><span class="up-t"><b>Chek rasmini tanlang</b><small>Skrinshot yoki PDF, 8 MB gacha</small></span></label>
         <button class="btn primary lg" id="sendpay">Chekni yuborish</button><div class="err" role="alert"></div></section></div>`
-      : `<a class="btn primary lg" href="#/signin">Kirib, to'lovni boshlash</a>`}${help}`;
+      : `<a class="btn primary lg" href="#/signin">Saytga kirib, to'lash</a>`}${help}`;
   $$('[name=plan]').forEach((r) => (r.onchange = () => { payPlan = +r.value; $$('.tarif').forEach((l) => l.classList.toggle('on', l.contains(r))); if ($('#paysum')) $('#paysum').textContent = som(cur().p); }));
   if (!me) return;
   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(info.card.replace(/\s/g, '')); $('#copy').textContent = 'Nusxa olindi'; setTimeout(() => { if ($('#copy')) $('#copy').textContent = 'Nusxa olish'; }, 2500); } catch {} };
@@ -586,13 +586,13 @@ async function premium() {
   await refreshMe().catch(() => {});
   if (me?.premium) {
     const forever = me.admin || me.until > 4e12, dl = daysLeft(me.until);
-    app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Hamma narsa siz uchun doim ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
+    app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Sizga hammasi doim ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
       ${forever ? '' : `<section class="renew"><h2 class="sec">Obunani uzaytirish</h2><p class="mute">Hozir uzaytirsangiz, qolgan ${dl} kuningiz ham saqlanib qoladi.</p><div class="buy" id="paybox"></div></section>`}
       <h2 class="sec">Sizga ochiq</h2>${perkList()}`;
     if (!forever) payBox();
     return;
   }
-  app.innerHTML = (me?.until > 0 ? `<div class="expwarn off">${ic('clock', 18)}<span><b>Premium muddatingiz tugagan</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} da tugadi, natijalaringiz saqlangan, obunani yangilang</small></span></div>` : '') + offerHTML();
+  app.innerHTML = (me?.until > 0 ? `<div class="expwarn off">${ic('clock', 18)}<span><b>Premium muddati tugagan</b><small>${new Date(me.until).toLocaleDateString('uz-UZ')} da tugadi, natijalaringiz saqlangan, obunani yangilang</small></span></div>` : '') + offerHTML();
   payBox();
 }
 
@@ -746,8 +746,8 @@ const failView = (e) => (app.innerHTML = e.net ? `<div class="empty netfail"><b>
       <p class="mute">Bepul testlar <b>${esc(e.channel)}</b> kanali a'zolari uchun. Kanalda har kuni foydali narsalar chiqadi.</p>
       <a class="btn primary lg wide" href="https://t.me/${esc(e.channel.replace(/^@/, ''))}" target="_blank" rel="noopener">Kanalga o'tish</a>
       <button class="wide" onclick="route()">A'zo bo'ldim, tekshirish</button>
-      <p class="mute small">Premium olganlarga bu shart emas.</p></div></div>`
-  : `<div class="empty"><b>${esc(e.message)}</b><span>Balki havola eskirgandir. Sahifani yangilang yoki bosh sahifaga o'ting.</span><div class="cta"><a class="btn primary" href="#/">Bosh sahifa</a><button type="button" onclick="route()">Qayta yuklash</button></div></div>`);
+      <p class="mute small">Premium olganlar a'zo bo'lishi shart emas.</p></div></div>`
+  : `<div class="empty"><b>${esc(e.message)}</b><span>Havola eskirgan bo'lishi mumkin. Sahifani yangilang yoki bosh sahifaga qayting.</span><div class="cta"><a class="btn primary" href="#/">Bosh sahifa</a><button type="button" onclick="route()">Qayta yuklash</button></div></div>`);
 async function route() {
   cleanup?.(); cleanup = null;
   if (TG?.BackButton) { if (location.hash.length > 2) TG.BackButton.show(); else TG.BackButton.hide(); }

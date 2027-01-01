@@ -38,8 +38,8 @@ async function tktHome() {
     <div id="resume"></div>
     <h2 class="sec">Modullar</h2><div class="prog">${cards}</div>
     <h2 class="sec">Tayyorgarlik uchun</h2>${secCards([['words', "Atamalar lug'ati", "TKT'da so'raladigan atamalar, o'zbekcha izohi va misoli bilan", '', `${TKT_TERMS.length} ta atama`, '#/tkt/terms'],
-      ['notebook', 'Xatolar daftari', "Xato qilgan savollaringizni yana ishlab ko'rasiz", '', '', '#/mistakes'], ['progress', 'Natijalarim', "Har modulda necha foiz to'g'ri topyapsiz", '', '', '#/progress']])}
-    <section class="regs one"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2><a class="banner" href="#/tkt-reg"><span class="logos rg-tkt">TKT</span><span class="rg-t"><b>TKT imtihoniga yozilish</b><small>Sayt yoki bot orqali yozilasiz. Modullarni bittalab topshirsa ham bo'ladi</small></span><span class="rg-go">Ro'yxatdan o'tish</span></a></section>`;
+      ['notebook', 'Xatolar daftari', "Xato qilgan savollaringizni qayta ishlaysiz", '', '', '#/mistakes'], ['progress', 'Natijalarim', "Har bir modul bo'yicha foizingiz", '', '', '#/progress']])}
+    <section class="regs one"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2><a class="banner" href="#/tkt-reg"><span class="logos rg-tkt">TKT</span><span class="rg-t"><b>TKT'ga ro'yxatdan o'tish</b><small>Saytdan yoki botdan ro'yxatdan o'tasiz. Modullarni bittalab topshirsa ham bo'ladi</small></span><span class="rg-go">Ro'yxatdan o'tish</span></a></section>`;
   $$('[data-tm]').forEach((a) => (a.onclick = () => { tkf.mod = a.dataset.tm; }));
   if (me) resumeBlock();
 }
