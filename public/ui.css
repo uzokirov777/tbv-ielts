@@ -1068,3 +1068,7 @@ body:has(.hr,.wh,.au,.rz,.px,.mx:not(.mh),.pf){overflow-x:clip}
 @media(max-width:560px){.tx-f:is(.ok,.no){display:grid;gap:14px}.tx-f:is(.ok,.no)>button.primary{width:100%}.tp-s{gap:24px}}
 @media(prefers-reduced-motion:reduce){.pa em,.pa .now>button::after,.tx-3 .on,.tx-f,.nope,.tx-l.hit,.sp-c>div,.to button{animation:none!important}}
 .pa{margin-top:74px}.pa .now>div{margin-top:10px}.to button{justify-content:flex-start}.tx-e dl div{justify-content:flex-end}.tx-e dt{line-height:1.25}.tg{align-items:stretch}.tg button{justify-content:flex-start}
+/* rangli xizmat belgilari */
+.ar{display:grid;place-items:center;flex:none;width:60px;height:60px;border-radius:20px;background:var(--t)}.ar svg{display:block;width:46px;height:46px;overflow:visible;filter:drop-shadow(0 3px 3px #20142f2e);transition:transform .35s cubic-bezier(.3,1.7,.5,1)}.hp-g li,.bn-in li{align-items:center}.bn-in .ar{width:54px;height:54px;border-radius:18px}.bn-in .ar svg{width:41px;height:41px}.phead .ar{width:68px;height:68px;border-radius:22px}.phead .ar svg{width:52px;height:52px}:root[data-theme=dark] .ar{background:color-mix(in srgb,var(--t) 24%,#1c1426)}
+@media(hover:hover){li:hover>.ar svg{transform:rotate(-7deg) scale(1.12)}}
+@media(prefers-reduced-motion:reduce){.ar svg{transition:none}}
