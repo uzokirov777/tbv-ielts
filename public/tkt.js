@@ -1,7 +1,7 @@
 // TKT bo'limi: imtihon tanlash (IELTS yoki TKT), TKT bosh sahifasi, atamalar lug'ati
 let track = (() => { try { return /tkt/.test(localStorage.getItem('track')) ? 'tkt' : 'ielts'; } catch { return 'ielts'; } })();
 document.body.dataset.track = track;
-const TRACK_PAGES = { tkt: 'tkt', 'tkt-reg': 'tkt', practice: 'ielts', mock: 'ielts', idp: 'ielts', typing: 'ielts', plan: 'ielts', about: 'ielts', test: 'ielts' };
+const TRACK_PAGES = { tkt: 'tkt', 'tkt-reg': 'tkt', practice: 'ielts', mock: 'ielts', idp: 'ielts', bc: 'ielts', typing: 'ielts', plan: 'ielts', about: 'ielts', test: 'ielts' };
 function setTrack(t, save = true) {
   track = t === 'tkt' ? 'tkt' : 'ielts';
   document.body.dataset.track = track;
