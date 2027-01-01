@@ -425,7 +425,22 @@ async function hubPage() {
 // Kirish ekrani: javob varaqasida xatolar birma-bir tuzaladi, band jonli oshib boradi (Reading jadvali bo'yicha)
 const SHEET_BAD = [3, 6, 9, 11, 14, 16, 17, 20, 23, 25, 28, 30, 31, 34, 35, 37, 39, 40], SHEET_FIX = [9, 20, 31, 3, 25, 37, 14, 34, 6, 28, 17, 39];
 const sheetBand = (n) => (n >= 35 ? 8 : n >= 33 ? 7.5 : n >= 30 ? 7 : n >= 27 ? 6.5 : n >= 23 ? 6 : 5.5);
-const heroBlock = (st, start) => {
+// birinchi ekrandagi o'quvchilar: saytga qo'yilgan natija va fikrlardan, o'zgartirmasdan olinadi
+function heroVoices(tms) {
+  const res = tms.filter((t) => t.kind === 'result' && t.overall).sort((a, b) => !!b.quote - !!a.quote || b.overall - a.overall), rev = tms.filter((t) => t.kind === 'review' && t.quote), all = [];
+  for (let i = 0; all.length < 8 && (res[i] || rev[i]); i++) all.push(...[res[i], rev[i]].filter(Boolean));
+  if (!all.length) return '';
+  const line = (t) => (t.quote ? `<q>${esc(t.quote)}</q>` : t.bands ? `<span>${Object.entries(t.bands).filter(([, b]) => b[1] != null).map(([k, b]) => `${BK[k]} ${fmtB(b[1])}`).join(', ')}</span>` : '');
+  return `<a class="hv" href="#fikrlar" aria-label="O'quvchilar natijalari va fikrlari"><div class="hv-l">${all.map((t, i) => `<div class="hv-i${i ? '' : ' on'}"${i ? ' aria-hidden="true"' : ''}>${t.kind === 'result' ? `<span class="hv-b"><small>Band</small>${fmtB(t.overall)}</span>` : `<span class="hv-b hv-a">${esc(initials(t.name))}</span>`}<div><b>${esc(t.name)}</b>${line(t)}</div></div>`).join('')}</div>${all.length > 1 ? `<div class="hv-d" aria-hidden="true">${all.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</a>`;
+}
+function voicesLive() {
+  const v = $('.hv'); if (!v) return;
+  v.onclick = (e) => { e.preventDefault(); $('#fikrlar')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const it = [...v.querySelectorAll('.hv-i')], d = [...v.querySelectorAll('.hv-d i')]; if (it.length < 2 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  let k = 0, hold = false; v.onmouseenter = v.onfocus = () => (hold = true); v.onmouseleave = v.onblur = () => (hold = false);
+  const t = setInterval(() => { if (!v.isConnected) return clearInterval(t); if (hold || document.hidden) return; k = (k + 1) % it.length; it.forEach((x, i) => { x.classList.toggle('on', i === k); x.setAttribute('aria-hidden', i !== k); }); d.forEach((x, i) => x.classList.toggle('on', i === k)); }, 5200);
+}
+const heroBlock = (st, start, tms = []) => {
   const nums = [[st.passages || st.reading || 0, 'Reading passage'], [st.listening || 0, 'Listening test'], [st.mocks || 0, 'mock exam']].filter(([n]) => n > 0);
   return `<section class="hr"><div class="hr-bg" aria-hidden="true"><i></i><i></i><i></i>${Array.from({ length: 9 }, (_, i) => `<b style="--x:${6 + i * 11}%;--s:${[14, 9, 20, 11, 16, 8, 22, 12, 10][i]}px;--t:${13 + (i * 5) % 9}s;--w:${-(i * 3.1).toFixed(1)}s"></b>`).join('')}</div>
     <div class="hr-in"><div class="hr-x">
@@ -436,7 +451,7 @@ const heroBlock = (st, start) => {
       ${nums.length ? `<dl class="hr-n">${nums.map(([n, t]) => `<div><dt>${t}</dt><dd data-n="${n}">${n}</dd></div>`).join('')}</dl>` : ''}</div>
     <div class="hr-v" aria-hidden="true"><div class="sh"><div class="sh-p"><header><b>Reading</b><span>Javoblar varaqasi</span></header>
       <ol>${Array.from({ length: 40 }, (_, i) => `<li class="${SHEET_BAD.includes(i + 1) ? 'q-n' : 'q-y'}" style="--i:${i}"><i>${i + 1}</i></li>`).join('')}</ol><footer><span><b id="shn">22</b>/40 to'g'ri</span><small>Namuna</small></footer></div>
-      <div class="sh-b"><small>Band</small><b id="shb">5.5</b></div><div class="sh-t"><span id="sht"></span></div></div></div></div></section>`;
+      <div class="sh-b"><small>Band</small><b id="shb">5.5</b></div><div class="sh-t"><span id="sht"></span></div></div></div>${heroVoices(tms)}</div></section>`;
 };
 const sceneBg = (n) => `<div class="hr-bg" aria-hidden="true"><i></i><i></i><i></i>${Array.from({ length: n }, (_, i) => `<b style="--x:${5 + i * (92 / n)}%;--s:${[14, 9, 20, 11, 16, 8, 22, 12, 10][i % 9]}px;--t:${13 + (i * 5) % 9}s;--w:${-(i * 3.1).toFixed(1)}s"></b>`).join('')}</div>`;
 function heroLive() {
@@ -466,7 +481,7 @@ async function landing(idp) {
   const win = [['clock', 'Taymer', 'vaqt oz qolsa, rangi o\'zgaradi'], ['writing', 'Matnni belgilash', "kerakli joyni bo'yab, izoh yozib qo'yasiz"], ['practice', 'Savollar qatori', "qaysi savol qolgani ko'rinib turadi"], ['flag', 'Bayroqcha', "qiyin savolni belgilab, keyin qaytasiz"], ['contrast', 'Shrift va kontrast', "ko'zingizga moslab olasiz"]];
   const start = me ? '#/practice/reading' : '#/signin';
   app.innerHTML = `
-  ${heroBlock(st, start)}
+  ${heroBlock(st, start, tms)}
   <section class="land-hero lh-demo" id="sinov">
     <h2 class="land-try">IELTS testini hozir sinab ko'ring</h2><div class="land-stage"><div class="demo-t" id="demo"></div></div>
   </section>
@@ -486,7 +501,7 @@ async function landing(idp) {
   <ul class="wins" aria-label="Test oynasidagi qulayliklar">${win.map(([k, a, b]) => `<li>${ib(k)}<b>${a}</b><span>${b}</span></li>`).join('')}</ul>
 
   ${planDemo()}
-  ${resultsBlock(results)}${reviewsBlock(reviews)}
+  <div id="fikrlar">${resultsBlock(results)}${reviewsBlock(reviews)}</div>
   ${idp}
 
   <section class="land-prem"><div><h2>Premium nima beradi</h2><p>Hamma testlar va o'zimiz tayyorlagan materiallar ochiladi.</p><a class="btn" href="#/practice/premium">Tariflarni ko'rish</a></div>
@@ -496,7 +511,7 @@ async function landing(idp) {
   <div class="land-faq">${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
   ${finalCta(start)}`;
   $$('.bt,.fin').forEach(onSee);
-  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive(); giftLive(); heroLive();
+  smp ? realDemo($('#demo'), smp) : demoTest($('#demo')); bindPick(); landAnimate(); bandLive(); planLive(); giftLive(); heroLive(); voicesLive();
 }
 // ---------- o'quvchilar natijalari va fikrlari (admin qo'shadi)
 const BK = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
