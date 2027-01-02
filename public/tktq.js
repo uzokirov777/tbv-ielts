@@ -1,5 +1,5 @@
 // TKT test oynasi: boshlash sahifasi, imtihon va mashq rejimi, bir ekranda bitta topshiriq, pastda yurish tugmalari
-function tktQuiz(t) {
+function tktQuiz(t, auto) { // auto: 'study' yoki 'exam' — rejim kartada tanlangan
   const key = `quiz:${me.username}:${t.id}`, mk = key + ':m', fk = key + ':flags', P = t.parts, Q = P.flatMap((p, pi) => p.items.map((x) => ({ ...x, pi }))), N = Q.length, at = []; P.reduce((n, p, i) => { at[i] = n; return n + p.items.length; }, 0);
   let A = store.get(key) || {}, M = store.get(mk), flags = new Set(store.get(fk) || []), cur = 0, clock = null, stopMarks = null, offTools = null, offMain = null, busy = false;
   const has = (i) => !!A['a' + i], cnt = () => Q.filter((_, i) => has(i)).length, of = (pi) => P[pi].items.map((_, j) => at[pi] + j), full = (pi) => of(pi).every(has), study = () => M?.mode === 'study', seen = (pi) => M?.c?.[pi];
@@ -14,6 +14,7 @@ function tktQuiz(t) {
     app.innerHTML = `<a class="link" href="${mod ? '#/tkt/' + mod : '#/tkt'}">← Testlar</a><section class="mx tk tz-i">${sceneBg(6)}<div><h1>${esc(t.title)}</h1><p>${t.tkt === 'level' ? 'Uch moduldan aralash savollar. Qaysi modulni kuchaytirish kerakligini bilib olasiz.' : TKT_INFO.find(([k]) => k === mod)?.[3] || ''}</p><dl><div><dt>savol</dt><dd>${N}</dd></div><div><dt>daqiqa</dt><dd>${N}</dd></div><div><dt>topshiriq</dt><dd>${P.length}</dd></div></dl></div></section>
       ${going ? `<div class="tz-m one">${mc('go', study() ? 'writing' : 'clock', 'Davom ettirish', `${study() ? 'Mashq rejimi' : 'Imtihon rejimi'}, ${cnt()} / ${N} javob berilgan`)}</div><p class="mute tz-r">Yoki boshidan boshlang, avvalgi javoblar o'chadi:</p>` : ''}
       <div class="tz-m">${mc('exam', 'clock', 'Imtihon rejimi', `${N} daqiqa vaqt, javoblar oxirida chiqadi`)}${mc('study', 'writing', 'Mashq rejimi', "Vaqt cheklanmaydi, har topshiriqdan keyin javobi va izohi chiqadi")}</div><div class="err"></div>`;
+    if (auto) { const b = going ? null : $(`[data-mode=${auto}]`); auto = null; if (b) setTimeout(() => b.click(), 0); }
     $$('[data-mode]').forEach((b) => (b.onclick = async () => {
       const m = b.dataset.mode; if (m === 'go') return run();
       if (going && !(await ask("Avvalgi javoblaringiz o'chib ketadi. Boshidan boshlaysizmi?", 'Boshidan', 'Bekor qilish', true))) return;

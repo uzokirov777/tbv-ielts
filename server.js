@@ -805,7 +805,7 @@ async function postWeeklyWinners(current) {
 }
 // --- xatolar daftari
 db.exec('CREATE TABLE IF NOT EXISTS quiz_checks(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, quiz_id INTEGER NOT NULL, part INTEGER NOT NULL, answers TEXT, created INTEGER, PRIMARY KEY(user_id, quiz_id, part))');
-const quizMeta = new Map();
+const quizMeta = new Map(); let tktSample = null;
 const quizItems = (data) => data.parts.flatMap((p, pi) => p.items.filter((i) => !i.note).map((i) => ({ ...i, pi })));
 function mistakesOf(uid) {
   const latest = new Map();
@@ -1584,6 +1584,16 @@ async function api(req, res, url) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
       return res.end(page);
     }
+    case 'GET /api/tkt/sample': { // bosh sahifadagi 5 ta savollik sinov: kirmasdan ishlasa bo'ladi
+      if (!tktSample) {
+        const pick = []; for (const [m, n] of [[1, 2], [2, 2], [3, 1]]) {
+          const t = q("SELECT data FROM quizzes WHERE skill='tkt' AND hidden=0 AND title GLOB ? ORDER BY id DESC LIMIT 1").get(`Module ${m}: Test *`); if (!t) continue;
+          JSON.parse(t.data).parts.filter((p) => !p.opts && !p.text && p.items[0]?.options.length === 3).sort((a, b) => a.items[0].q.length + a.items[0].options.join('').length - b.items[0].q.length - b.items[0].options.join('').length).slice(0, n)
+            .forEach((p) => { const x = p.items[0]; pick.push({ m, type: x.type, instr: p.instr, q: x.q, options: x.options, answer: x.answers[0], explain: x.explain || null }); });
+        } if (pick.length) tktSample = pick; else return send(res, 200, []);
+      }
+      return send(res, 200, tktSample);
+    }
     case 'POST /api/quizzes/:id/check': { // TKT mashq rejimi: bitta topshiriq tekshiriladi. Birinchi javob yoziladi, yakuniy natija shundan chiqadi
       need(); const b = await readJson(req), t = q("SELECT * FROM quizzes WHERE id=? AND hidden=0 AND skill='tkt'").get(id) || fail(404, 'Test topilmadi'); if (quizShut(t, user)) fail(403, 'Bu test Premium bilan ochiladi'); await needChannel(user);
       if (b.reset) { q('DELETE FROM quiz_checks WHERE user_id=? AND quiz_id=?').run(user.id, id); return send(res, 200, { ok: true }); }
@@ -1640,7 +1650,7 @@ async function api(req, res, url) {
         const data = JSON.stringify({ tkt: ['mock', 'level'].includes(d.tkt) ? d.tkt : 'test', slug, start: 1, parts }), old = q("SELECT id FROM quizzes WHERE skill='tkt' AND json_extract(data,'$.slug')=?").get(slug);
         if (old) { q('UPDATE quizzes SET title=?, data=?, hidden=0 WHERE id=?').run(title, data, old.id); quizMeta.delete(old.id); updated++; } else { q("INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES('tkt',?,?,0,0,?)").run(title, data, Date.now()); added++; }
       }
-      if (b.last === true) tktMocks();
+      if (b.last === true) tktMocks(); tktSample = null;
       statsCache = null; return send(res, 200, { added, updated });
     }
     case 'POST /api/admin/quizzes/:id/delete':

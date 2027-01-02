@@ -147,12 +147,13 @@ async function tktPage() {
       ${mods.length ? `<div class="seg">${[['all', 'Hammasi'], ...mods].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>` : ''}
       <span class="grow"></span>
       ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}</div>
-    <div class="tlist" id="grid"></div>`;
+    <div id="tkbx"></div><div class="tlist" id="grid"></div>`;
   const draw = () => {
     $$('[data-mod]').forEach((x) => x.classList.toggle('on', x.dataset.mod === tkf.mod));
     $$('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === tkf.status));
     const rows = list.filter((t) => t.title.toLowerCase().includes(tkf.find.toLowerCase()) && (tkf.find || tkf.mod === 'all' || t.mod === tkf.mod || t.kind === 'level')
-      && (tkf.status === 'all' || (tkf.status === 'done') === best.has(t.title))).sort((a, b) => (!!a.locked - !!b.locked) || a.i - b.i);
+      && (tkf.status === 'all' || (tkf.status === 'done') === best.has(t.title))).sort((a, b) => (!!a.locked - !!b.locked) || tkOrder(a, b));
+    const top1 = !tkf.find && tkf.status === 'all' && rows.find((t) => t.kind && t.kind !== 'level' && !best.has(t.title) && !t.locked); $('#tkbx').innerHTML = top1 ? tkHero(top1, best.size) : '';
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, r = best.get(t.title); if (t.kind) return tktRow(t, r);
       return testRow({ icon: 'tkt', cls: 'sk-tkt' + (r ? ' isdone' : ''), title: t.title, sub: t.mod ? TKT_MODS.find(([k]) => k === t.mod)[1] : '', cols: [`${t.count} savol`, `${t.count} daqiqa`],
         res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Yana ishlash' : 'Boshlash' }); }).join('')
@@ -759,7 +760,7 @@ async function quiz(id, arg) {
   const mock = /^mock-(\d+)$/.exec(arg || '')?.[1];
   const t = await api('quizzes/' + id);
   if (t.html) return htmlQuiz(t, mock);
-  if (t.parts[0]?.instr) return tktQuiz(t);
+  if (t.parts[0]?.instr) return tktQuiz(t, ['study', 'exam'].includes(arg) ? arg : null);
   if (t.skill === 'speaking') return speaking(t);
   let n = 0, curPart = 0;
   const qPart = [];
