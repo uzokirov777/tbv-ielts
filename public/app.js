@@ -302,7 +302,7 @@ function quizResult(a, quiz, all) {
     <div id="next"></div>
     <section class="rs-ans"><header><h2>Javoblar</h2>${wrong && R.correct ? `<div class="seg"><button data-only="1">Xatolar</button><button data-only="">Hammasi</button></div>` : ''}</header>
       <div class="alist">${rows.map((r, i) => `${insAt[i] ? `<p class="al-i${insAt[i][0] === '\u0001' ? ' fine' : ''}" lang="en">${rich(insAt[i].replace('\u0001', ''))}</p>` : ''}<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${rich(text(i))}</p>` : ''}
-        <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(full(i, r.answer))}</b>`}</span>${r.explain ? `<small>${rich(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
+        <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(full(i, r.answer))}</b>`}</span>${r.explain ? `<small>${rich(r.explain)}</small>` : ''}${tkt && same ? tkRepBtn(a.test_id, i) : ''}</div></div>`).join('')}</div></section>`;
   // band sanalib chiqadi; o'tgan safargidan yaxshi yoki maqsadga yetgan bo'lsa, tabriklaymiz
   $('#shr').onclick = () => shareResult(a, pct, tkt, diff);
   const bz = $('#rzb'), win = diff > 0 || (!tkt && me.goal && a.band >= me.goal) || (tkt && pct >= 80);
@@ -553,7 +553,7 @@ async function route() {
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    tkt: () => (a === 'terms' ? tktTerms() : /^m[123]$/.test(a) ? tktModule(a) : tktPage()), typing: typingPage, words: wordsPage, topic: () => topicPage(a), profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: () => (a === 'mashq' ? (b && !/^m[123]$/.test(b) ? tktDrillRun(decodeURIComponent(b), /^m[123]$/.test(c) ? c : '') : tktDrills(b)) : a === 'terms' ? tktTerms() : /^m[123]$/.test(a) ? tktModule(a) : tktPage()), typing: typingPage, words: wordsPage, topic: () => topicPage(a), profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), fix: () => (me ? fixRun(+a, +b || 0, +c || 0) : signin()), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: () => examPage('idp'), bc: () => examPage('bc'),
     practice: async () => { if (!a) return hubPage();
@@ -563,7 +563,7 @@ async function route() {
     quiz: () => (me ? quiz(+a, b) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
-    admin: async () => { if (!me?.admin) return signin(); await lazy('admin'); await ({ colloc: async () => { app.innerHTML = adminTabs('colloc') + '<div id="cadm"></div>'; await adminColloc($('#cadm')); }, materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, results: adminResults, broadcast: adminBroadcast, backup: adminBackup }[a] || admin)(); adminStats(); },
+    admin: async () => { if (!me?.admin) return signin(); await lazy('admin'); await ({ colloc: async () => { app.innerHTML = adminTabs('colloc') + '<div id="cadm"></div>'; await adminColloc($('#cadm')); }, materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, reports: adminReports, results: adminResults, broadcast: adminBroadcast, backup: adminBackup }[a] || admin)(); adminStats(); },
   };
   try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }

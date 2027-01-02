@@ -96,7 +96,7 @@ let mkQuiz = 0; // eski (matnli) testlar uchun mashq qaysi testdan
 const mkName = (x) => { const part = String(x.part || '').replace(/^(Passage|Part) \d:?\s*/, ''), sk = { reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill] || ''; return x.np > 1 && x.html ? [part || x.title, `${sk} ${x.title}, ${x.skill === 'reading' ? 'Passage' : 'Part'} ${x.pi + 1}`] : [x.title, sk]; };
 const mkItem = (x, k = 0, all = []) => `<div class="mk ${x.now == null ? '' : x.now ? 'is-ok' : 'is-no'}">${x.instr && all[k - 1]?.instr !== x.instr ? `<p class="mute small mk-in" lang="en">${rich(x.instr)}</p>` : ''}<p class="mk-q" lang="en"><b>${x.n}.</b> ${rich(x.q)}</p>
   <p class="${x.now ? 'good' : 'bad'}">${x.now != null ? 'Hozirgi javobingiz' : 'Sizning javobingiz'}: <b>${esc(x.now != null ? x.mine : x.given) || "bo'sh"}</b></p>
-  ${x.now ? '' : `<p class="good">To'g'ri javob: <b>${esc(fullAns(x.answer, x.options))}</b></p>`}${x.explain ? `<p class="mute">${rich(x.explain)}</p>` : ''}</div>`;
+  ${x.now ? '' : `<p class="good">To'g'ri javob: <b>${esc(fullAns(x.answer, x.options))}</b></p>`}${x.explain ? `<p class="mute">${rich(x.explain)}</p>` : ''}${x.skill === 'tkt' ? tkRepBtn(x.quiz, x.idx) : ''}</div>`;
 // xatolarni testning o'zida qayta ishlash
 async function fixRun(id, pi, max) { // max: eng ko'p uchraydigan turdan boshlab shuncha xato
   const all = (await api('mistakes')).filter((x) => x.html), f = store.get('mfilter') || '', here = all.filter((x) => x.quiz === id && x.pi === pi);

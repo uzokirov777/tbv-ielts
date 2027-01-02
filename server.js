@@ -666,6 +666,7 @@ const TZ = 5 * 3600000;
 const tday = (ms) => new Date(ms + TZ).toISOString().slice(0, 10);
 function streakOf(uid) {
   const days = new Set(q('SELECT created FROM attempts WHERE user_id=? AND created>?').all(uid, Date.now() - 400 * 864e5).map((r) => tday(r.created)));
+  try { for (const r of q("SELECT date((created+18000000)/1000,'unixepoch') d FROM tkt_practice WHERE user_id=? GROUP BY d HAVING COUNT(*)>=10").all(uid)) days.add(r.d); } catch {} // 10 ta savollik TKT mashqi ham kunni hisoblaydi
   const now = Date.now(), today = days.has(tday(now));
   let n = 0, d = today ? now : now - 864e5;
   while (days.has(tday(d))) { n++; d -= 864e5; }
@@ -812,12 +813,13 @@ function mistakesOf(uid) {
   for (const a of q("SELECT id, test_id, skill, result, created FROM attempts WHERE user_id=? AND skill IN ('reading','listening','tkt') AND status='done' AND result IS NOT NULL ORDER BY id").all(uid))
     JSON.parse(a.result).rows.forEach((r, i) => latest.set(a.test_id + ':' + i, { a, r, i }));
   const fixed = new Map(q('SELECT quiz_id, idx, created FROM fixed WHERE user_id=?').all(uid).map((f) => [f.quiz_id + ':' + f.idx, f.created]));
+  for (const p of TKT.practiced(uid)) { const k = p.quiz_id + ':' + p.idx, was = latest.get(k); if (!was || was.a.created < p.created) latest.set(k, { a: { test_id: p.quiz_id, skill: 'tkt', created: p.created }, r: { ok: !!p.ok, given: p.given, lazy: 1 }, i: p.idx }); }
   const cache = new Map(), out = [];
   for (const [k, { a, r, i }] of latest) {
     if (r.ok || (fixed.get(k) || 0) > a.created) continue;
     if (!cache.has(a.test_id)) { const x = q('SELECT title, data, hidden FROM quizzes WHERE id=?').get(a.test_id); cache.set(a.test_id, x && !x.hidden ? ((d) => ({ title: x.title, items: quizItems(d), html: !!d.html, parts: d.parts.map((p) => p.title), pn: d.parts.map((p) => p.items.filter((i) => !i.note).length), ins: d.tkt ? d.parts.map((p) => [p.instr, p.text]) : null }))(JSON.parse(x.data)) : null); }
     const t = cache.get(a.test_id), it = t?.items[i];
-    if (!it) continue;
+    if (!it) continue; if (r.lazy) Object.assign(r, { n: it.n || i + 1, type: it.type, answer: it.answers[0], explain: it.explain });
     out.push({ quiz: a.test_id, title: t.title, skill: a.skill, idx: i, n: r.n, type: r.type, q: it.q, options: it.options, pi: it.pi, html: t.html, np: t.parts.length, part: t.parts[it.pi], instr: t.ins?.[it.pi][0], text: t.ins?.[it.pi][1] || undefined, total: t.pn[it.pi], given: r.given, answer: r.answer, explain: r.explain, created: a.created });
   }
   return out.sort((x, y) => y.created - x.created || x.n - y.n);
@@ -871,10 +873,10 @@ function backfillPoints() { // ball joriy bo'lguncha qilingan ishlar ham hisobga
   for (const f of q('SELECT * FROM fixed').all()) { const t = q('SELECT id, data FROM quizzes WHERE id=?').get(f.quiz_id); if (!t) continue; const d = JSON.parse(t.data), items = quizItems(d); if (items[f.idx]) addPts(f.user_id, 'fix', qKey(t.id, d, items, f.idx), PTS.fix, null, f.created); }
   q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('points_v1', '1');
 }
-function pointBoard(from, to, limit = 10) {
+function pointBoard(from, to, limit = 10, tkt = false) {
   return q(`WITH w AS (SELECT user_id, SUM(n) p, 0 sec FROM points WHERE created>=? AND created<? GROUP BY user_id UNION ALL SELECT s.user_id, SUM(${TIME_PTS}), SUM(s.sec) FROM study s WHERE s.day>=? AND s.day<? GROUP BY s.user_id)
     SELECT u.id, u.username, COALESCE(u.tg_name, u.username) name, u.premium_until>? prem, SUM(w.p) pts, SUM(w.sec) sec, (SELECT COUNT(*) FROM attempts a WHERE a.user_id=u.id AND a.created>=? AND a.created<?) n
-    FROM w JOIN users u ON u.id=w.user_id WHERE u.is_admin=0 GROUP BY u.id HAVING pts>0 ORDER BY pts DESC, n DESC, sec DESC, u.id LIMIT ?`).all(from, to, tday(from), tday(to + 864e5 - 1), Date.now(), from, to, limit);
+    FROM w JOIN users u ON u.id=w.user_id WHERE u.is_admin=0${tkt ? " AND u.track='tkt'" : ''} GROUP BY u.id HAVING pts>0 ORDER BY pts DESC, n DESC, sec DESC, u.id LIMIT ?`).all(from, to, tday(from), tday(to + 864e5 - 1), Date.now(), from, to, limit);
 }
 const totalPts = (uid) => q('SELECT COALESCE(SUM(n),0) n FROM points WHERE user_id=?').get(uid).n + q(`SELECT COALESCE(SUM(${TIME_PTS}),0) n FROM study s WHERE s.user_id=?`).get(uid).n;
 // o'zib ketilganlarga botdan xabar: bir kishiga kuniga ko'pi bilan bitta, kechasi yuborilmaydi
@@ -1054,7 +1056,18 @@ function eveningNudge(day) {
       sendQueue.push([tgIdOf(u.username), `${head}\n\nQolgani: ${what}. Hammasini bajarsangiz, +${d.daily.pts} ball.\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn('Vazifani ochish', '#/')]);
     } catch (e) { console.error('Eslatma:', e.message); }
   }
-  if (rows.length) pumpQueue();
+  // TKT'ga tayyorlanayotganlar: bugungi test, zaif mavzu mashqi, xatolar
+  const tk = q("SELECT * FROM users WHERE is_admin=0 AND username LIKE 'tg_%' AND COALESCE(nudge,1)=1 AND COALESCE(nudge_day,'')<>? AND track='tkt' AND (id IN (SELECT user_id FROM attempts WHERE created>?) OR id IN (SELECT user_id FROM tkt_practice WHERE created>?)) ORDER BY id LIMIT 40").all(day, Date.now() - 7 * 864e5, Date.now() - 7 * 864e5);
+  for (const u of tk) {
+    q('UPDATE users SET nudge_day=? WHERE id=?').run(day, u.id);
+    try {
+      const t = TKT.today(u.id), s = streakOf(u.id); if (t.tests || t.practice >= 10) continue; // bugun ishlagan
+      let left = null; try { const v = q('SELECT v FROM drafts WHERE user_id=? AND k=?').get(u.id, `tktexam:${u.tg_name || u.username}:`)?.v, d = v && JSON.parse(v)?.date; if (d) left = Math.round((Date.parse(d) - Date.parse(day)) / 864e5); } catch {} if (left != null && left <= 0) continue;
+      const head = !s.today && s.streak >= 2 ? `🔥 ${s.streak} kundan beri uzmay kelyapsiz, bugun ham uzilib qolmasin!` : left != null ? `🎓 TKT imtihoniga ${left} kun qoldi.` : '🎓 Bugun TKT uchun hali ishlamadingiz.';
+      sendQueue.push([tgIdOf(u.username), `${head}\n\n${t.weak[0] ? `Eng qiynalayotgan mavzungiz: ${t.weak[0].type}, ${t.weak[0].pct}%.` : "Bitta mavzudan boshlang."} 10 ta savol, 5–7 daqiqa yetadi.\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn('Mashqni boshlash', '#/tkt/mashq')]);
+    } catch (e) { console.error('TKT eslatma:', e.message); }
+  }
+  if (rows.length || tk.length) pumpQueue();
 }
 every(60000, () => {
   if (!BOT_TOKEN || !botLive()) return;
@@ -1066,9 +1079,10 @@ every(60000, () => {
     if (p) broadcast(q('SELECT username FROM users WHERE daily_opt=1').all(), `📌 Kunlik ibora\n\n${p}\n\nShu ibora bilan bitta gap tuzib ko'ring ✍️\n(O'chirish: /kunlik)`, openBtn('Collocations', '#/practice/collocations'));
   });
   if (hour === 18) once('remind_sent', () => {
-    const rows = q('SELECT id, username FROM users WHERE last_seen < ? AND (reminded IS NULL OR reminded < last_seen)').all(Date.now() - 3 * 864e5);
+    const rows = q('SELECT id, username, track FROM users WHERE last_seen < ? AND (reminded IS NULL OR reminded < last_seen)').all(Date.now() - 3 * 864e5);
     for (const r of rows) q('UPDATE users SET reminded=? WHERE id=?').run(Date.now(), r.id);
-    broadcast(rows, "Salom! 👋 3 kundan beri ko'rinmadingiz.\nBugun bitta test ishlab ko'ring — 20 daqiqa yetadi 💪", openBtn('Test ishlash', '#/practice/reading'));
+    broadcast(rows.filter((r) => r.track !== 'tkt'), "Salom! 👋 3 kundan beri ko'rinmadingiz.\nBugun bitta test ishlab ko'ring — 20 daqiqa yetadi 💪", openBtn('Test ishlash', '#/practice/reading'));
+    const tk = rows.filter((r) => r.track === 'tkt'); if (tk.length) broadcast(tk, "Salom! 👋 3 kundan beri ko'rinmadingiz.\nTKT uchun 10 ta savollik qisqa mashq bor, 5–7 daqiqa yetadi 💪", openBtn('Mashqni boshlash', '#/tkt/mashq'));
   });
   if (hour === 19 || hour === 20) eveningNudge(day);
   // Premium muddati: 3 kun qolganda va tugagan kuni eslatma (har muddat uchun bir marta)
@@ -1089,7 +1103,7 @@ const movedTo = () => (IS_CF ? '' : getSetting('moved_to')); // eski server: ko'
 const botLive = () => (IS_CF ? !!getSetting('bot_live') : !movedTo());
 const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
 // ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
-const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts'];
+const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts', 'tkt_practice', 'tkt_reports'];
 const migSign = (ts, body) => crypto.createHmac('sha256', BOT_TOKEN).update(`migrate.${ts}.`).update(crypto.createHash('sha256').update(body).digest('hex')).digest('hex');
 const enterSign = (uid, ts) => crypto.createHmac('sha256', BOT_TOKEN).update(`enter.${uid}.${ts}`).digest('hex');
 async function migrateOut(to, user, dry) {
@@ -1183,6 +1197,7 @@ function tktMocks() {
   }
 }
 tktMocks();
+const TKT = require('./tktplus')({ db, q, str, fail, isCorrect, quizItems, shut: quizShut, addPts, tday, botSend, tgIdOf });
 
 async function api(req, res, url) {
   const user = currentUser(req);
@@ -1584,6 +1599,13 @@ async function api(req, res, url) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
       return res.end(page);
     }
+    case 'GET /api/tkt/topics': { const m = url.searchParams.get('mod') || ''; return send(res, 200, { topics: TKT.topics(user, /^m[123]$/.test(m) ? m : ''), weak: user ? TKT.weakOf(user.id, /^m[123]$/.test(m) ? m : '').map((x) => ({ type: x.type, pct: x.pct })) : [] }); }
+    case 'GET /api/tkt/practice': { need(); await needChannel(user); const m = url.searchParams.get('mod') || ''; return send(res, 200, TKT.pick(user, { type: str(url.searchParams.get('type'), 60), mod: /^m[123]$/.test(m) ? m : '', n: Math.min(20, Math.max(5, Number(url.searchParams.get('n')) || 10)) })); }
+    case 'POST /api/tkt/practice': need(); return send(res, 200, TKT.check(user, await readJson(req)));
+    case 'GET /api/tkt/today': need(); return send(res, 200, TKT.today(user.id));
+    case 'POST /api/tkt/report': need(); return send(res, 200, TKT.report(user, await readJson(req)));
+    case 'GET /api/admin/reports': admin(); return send(res, 200, TKT.reports());
+    case 'POST /api/admin/reports/:id/done': admin(); await readJson(req); q('UPDATE tkt_reports SET done=1 WHERE id=?').run(id); return send(res, 200, { ok: true });
     case 'GET /api/tkt/sample': { // bosh sahifadagi 5 ta savollik sinov: kirmasdan ishlasa bo'ladi
       if (!tktSample) {
         const pick = []; for (const [m, n] of [[1, 2], [2, 2], [3, 1]]) {
@@ -1650,7 +1672,7 @@ async function api(req, res, url) {
         const data = JSON.stringify({ tkt: ['mock', 'level'].includes(d.tkt) ? d.tkt : 'test', slug, start: 1, parts }), old = q("SELECT id FROM quizzes WHERE skill='tkt' AND json_extract(data,'$.slug')=?").get(slug);
         if (old) { q('UPDATE quizzes SET title=?, data=?, hidden=0 WHERE id=?').run(title, data, old.id); quizMeta.delete(old.id); updated++; } else { q("INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES('tkt',?,?,0,0,?)").run(title, data, Date.now()); added++; }
       }
-      if (b.last === true) tktMocks(); tktSample = null;
+      if (b.last === true) tktMocks(); tktSample = null; TKT.reset();
       statsCache = null; return send(res, 200, { added, updated });
     }
     case 'POST /api/admin/quizzes/:id/delete':
@@ -2126,7 +2148,7 @@ async function api(req, res, url) {
       return send(res, 200, statsCache.data);
     }
     case 'GET /api/leaderboard': {
-      const from = weekStart(), all = pointBoard(from, Date.now() + 1, 1000), last = pointBoard(from - 7 * 864e5, from, 3), champ = last[0]?.id;
+      const tk = url.searchParams.get('track') === 'tkt', from = weekStart(), all = pointBoard(from, Date.now() + 1, 1000, tk), last = pointBoard(from - 7 * 864e5, from, 3, tk), champ = last[0]?.id;
       const pub = (r, i) => ({ rank: i + 1, name: shortName(r.name), pts: r.pts, n: r.n, sec: r.sec, prem: !!r.prem, champ: r.id === champ, level: levelOf(totalPts(r.id)).i, me: !!user && r.id === user.id });
       const k = user ? all.findIndex((r) => r.id === user.id) : -1, total = user ? totalPts(user.id) : 0;
       return send(res, 200, { top: all.slice(0, 100).map(pub), me: k >= 0 ? pub(all[k], k) : null, total: all.length, ends: from + 7 * 864e5, last: last.map(pub), pts: PTS, levels: LEVELS,
@@ -2167,7 +2189,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/og.jpg': 'og.jpg', '/art.js': 'art.js', '/topic.js': 'topic.js', '/tktq.js': 'tktq.js', '/admin.js': 'admin.js', '/robots.txt': 'robots.txt', '/sitemap.xml': 'sitemap.xml', '/ielts-reading': 'ielts-reading.html', '/ielts-listening': 'ielts-listening.html', '/ielts-mock': 'ielts-mock.html', '/ielts-band-kalkulyator': 'ielts-band-kalkulyator.html', '/ielts-royxatdan-otish': 'ielts-royxatdan-otish.html', '/tkt-exam': 'tkt-exam.html', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/og.jpg': 'og.jpg', '/art.js': 'art.js', '/topic.js': 'topic.js', '/tktq.js': 'tktq.js', '/tktp.js': 'tktp.js', '/admin.js': 'admin.js', '/robots.txt': 'robots.txt', '/sitemap.xml': 'sitemap.xml', '/ielts-reading': 'ielts-reading.html', '/ielts-listening': 'ielts-listening.html', '/ielts-mock': 'ielts-mock.html', '/ielts-band-kalkulyator': 'ielts-band-kalkulyator.html', '/ielts-royxatdan-otish': 'ielts-royxatdan-otish.html', '/tkt-exam': 'tkt-exam.html', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.txt': 'text/plain', '.xml': 'application/xml', '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 async function handler(req, res) {

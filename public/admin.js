@@ -1,6 +1,11 @@
 // Admin sahifalari: faqat admin ochganda yuklanadi
-const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"], ['results', 'Natijalar'], ['backup', 'Zaxira']]
+const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['reports', 'Xato savollar'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"], ['results', 'Natijalar'], ['backup', 'Zaxira']]
   .map(([k, n]) => `<a class="btn${on === k ? ' primary' : ''}" href="#/admin/${k}">${n}</a>`).join('')}</div>`;
+async function adminReports() {
+  const L = await api('admin/reports');
+  app.innerHTML = `${adminTabs('reports')}<h2>O'quvchilar xato deb belgilagan TKT savollari</h2>${L.map((r) => `<div class="panel" data-rr="${r.id}"><b>${esc(r.title || '')}, ${r.n}-savol</b> <span class="badge bad">${esc(r.reason)}</span><p class="mute small">${esc(r.who)}, ${new Date(r.created).toLocaleString('uz')}</p>${r.note ? `<p>Izohi: ${esc(r.note)}</p>` : ''}${r.q ? `<p lang="en">${rich(r.q)}</p><p lang="en">${(r.options || []).map((o) => (o === r.answer ? `<b>${rich(o)} ✓</b>` : rich(o))).join('<br>')}</p>${r.explain ? `<p class="mute">${rich(r.explain)}</p>` : ''}` : ''}<button type="button" class="btn" data-rok="${r.id}">Ko'rib chiqdim</button></div>`).join('') || '<p class="mute">Hozircha xabar yo\'q.</p>'}<p class="mute small">Savolni tuzatish uchun test faylini to'g'rilab, Reading/Listening/Speaking bo'limidan qayta yuklang.</p>`;
+  $$('[data-rok]').forEach((b) => (b.onclick = async () => { b.disabled = true; await api(`admin/reports/${b.dataset.rok}/done`, {}); adminReports(); }));
+}
 async function adminPayments() {
   const [list, info] = await Promise.all([api('admin/payments'), api('pay-info')]);
   const label = { pending: '<span class="badge gold">Kutilmoqda</span>', approved: '<span class="badge free">Tasdiqlandi</span>', rejected: '<span class="badge bad">Rad etildi</span>' };

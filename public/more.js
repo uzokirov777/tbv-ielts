@@ -638,20 +638,21 @@ async function myStats() {
 let lbAll = false;
 const premTag = (x) => (x.prem ? `<span class="lb-prem">${ic('premium', 11)}Premium</span>` : '');
 const lbIni = (n) => { const w = String(n).replace(/^@/, '').split(/[\s_.]+/).filter(Boolean); return ((w[0]?.[0] || '?') + (w[1]?.[0] || w[0]?.[1] || '')).toUpperCase(); };
+let lbAllTracks = false;
 async function leaderboardPage() {
-  const [r] = await Promise.all([api('leaderboard'), me && refreshMe()]);
+  const tk = track === 'tkt', only = tk && !lbAllTracks, [r] = await Promise.all([api('leaderboard' + (only ? '?track=tkt' : '')), me && refreshMe()]);
   const left = Math.max(0, r.ends - Date.now()), dd = Math.floor(left / 864e5), hh = Math.floor((left % 864e5) / 36e5), L = r.levels, P = r.pts, m = r.mine;
   const lev = (x) => `<span class="lb-lev l${x.level}">${L[x.level][0]}</span>`, champ = (x) => (x.champ ? `<span class="lb-champ" title="O'tgan hafta g'olibi">${ic('trophy', 14)}</span>` : '');
   const row = (x) => `<div class="lbr${x.me ? ' me' : ''}"><span class="lb-n">${x.rank}</span><span class="lb-av">${esc(lbIni(x.name))}</span><span class="lb-who"><b>${esc(x.name)}</b>${champ(x)}${premTag(x)}<small>${L[x.level][0]}${x.me ? ', siz' : ''}</small></span><span class="lb-t">${x.n} test</span><span class="lb-t">${fmtT(x.sec)}</span><b class="lb-p">${x.pts}<small> ball</small></b></div>`;
   const step = (i) => { const x = r.top[i], k = i + 1; return `<div class="pd p${k}${x ? '' : ' vac'}${x?.me ? ' me' : ''}"><div class="pd-w">${x ? `${k === 1 ? `<span class="pd-cr">${ic('crown', 26)}</span>` : ''}<span class="lb-av big">${esc(lbIni(x.name))}</span><b class="pd-nm">${esc(x.name)}${champ(x)}</b><span class="pd-tg">${premTag(x)}${lev(x)}</span><span class="pd-pt"><b>${x.pts}</b> ball</span><small>${x.n} test, ${fmtT(x.sec)}</small>` : `<span class="lb-av big">?</span><b class="pd-nm">Bo'sh o'rin</b><small>Sizni kutyapti</small>`}</div><div class="pd-s">${k}</div></div>`; };
   const need = m?.ahead ? m.gap + 1 : 0;
   const mine = m ? `<section class="lb-me"><div class="lb-me1"><span>Darajangiz</span><b>${m.name}</b><div class="lb-bar"><i style="width:${m.next ? Math.max(2, ((m.total - m.from) / (m.next - m.from)) * 100) : 100}%"></i></div><small>${m.next ? `${m.total} ball. ${m.nextName} darajasigacha ${m.next - m.total} ball` : `${m.total} ball. Eng yuqori daraja`}</small></div>
-    <div class="lb-me2">${m.admin ? `<b>Siz adminsiz</b><small>Reytingda faqat o'quvchilar ko'rinadi.</small>` : m.rank ? `<b>${m.rank}-o'rin, ${m.week} ball</b><small>${m.ahead ? `Oldingizda ${esc(m.ahead)}. O'zib ketish uchun ${need} ball kerak${need <= 25 ? ', bitta passage yetadi' : ''}.` : "Siz birinchisiz. Shu zaylda davom eting!"}</small>` : `<b>Bu hafta ballingiz yo'q</b><small>Bitta test ishlasangiz, ro'yxatga tushasiz.</small>`}<a class="btn primary" href="#/practice/reading">Ball yig'ish</a></div></section>` : '';
-  const rules = [[P.ok, "har bir to'g'ri javob"], [P.part, 'har bir passage yoki Listening qismi'], [P.mock, "mock examni oxirigacha ishlash"], [P.fix, "Xatolar daftaridan tuzatilgan xato"], [P.time, `har 10 daqiqa mashq, kuniga ${P.timeMax} ballgacha`], [P.daily, 'kunlik vazifani to\'liq bajarish'], [P.week, '7 kun ketma-ket test ishlash']];
+    <div class="lb-me2">${m.admin ? `<b>Siz adminsiz</b><small>Reytingda faqat o'quvchilar ko'rinadi.</small>` : m.rank ? `<b>${m.rank}-o'rin, ${m.week} ball</b><small>${m.ahead ? `Oldingizda ${esc(m.ahead)}. O'zib ketish uchun ${need} ball kerak${need <= 25 && !tk ? ', bitta passage yetadi' : need <= 20 && tk ? ', bitta mashq yetadi' : ''}.` : "Siz birinchisiz. Shu zaylda davom eting!"}</small>` : `<b>Bu hafta ballingiz yo'q</b><small>Bitta test ishlasangiz, ro'yxatga tushasiz.</small>`}<a class="btn primary" href="${tk ? '#/tkt/mashq' : '#/practice/reading'}">Ball yig'ish</a></div></section>` : '';
+  const rules = tk ? [[P.ok, "testdagi har bir to'g'ri javob"], [1, "mavzu mashqidagi to'g'ri javob, kuniga 20 tagacha"], [P.fix, 'Xatolar daftaridan tuzatilgan xato'], [P.time, `har 10 daqiqa mashq, kuniga ${P.timeMax} ballgacha`], [P.week, '7 kun ketma-ket test ishlash']] : [[P.ok, "har bir to'g'ri javob"], [P.part, 'har bir passage yoki Listening qismi'], [P.mock, "mock examni oxirigacha ishlash"], [P.fix, "Xatolar daftaridan tuzatilgan xato"], [P.time, `har 10 daqiqa mashq, kuniga ${P.timeMax} ballgacha`], [P.daily, 'kunlik vazifani to\'liq bajarish'], [P.week, '7 kun ketma-ket test ishlash']];
   const draw = () => {
     const rest = r.top.slice(3, lbAll ? 100 : 10), out = !lbAll && r.me && r.me.rank > 10;
     app.innerHTML = `${me ? meTabs('leaderboard') : `<h1>Haftalik reyting</h1>`}
-    ${mine}
+    ${tk ? `<nav class="ts tkg lb-tk" aria-label="Reyting turi">${[[0, "TKT o'qituvchilari"], [1, 'Hamma']].map(([k, n]) => `<button type="button" data-lk="${k}" aria-pressed="${!!k === lbAllTracks}">${n}</button>`).join('')}</nav>` : ''}${mine}
     <section class="lbw"><header><h2>Bu hafta</h2><span>${r.total ? `${r.total} ishtirokchi, t` : 'T'}ugashiga ${dd ? dd + ' kun ' : ''}${hh} soat</span></header>
       <div class="pod">${[1, 0, 2].map(step).join('')}</div>
       ${rest.map(row).join('')}${out ? `<div class="lb-sep">…</div>${row(r.me)}` : ''}${!lbAll && r.top.length > 10 ? `<button class="wide" id="lball">Hammasini ko'rish (${r.total})</button>` : ''}</section>
@@ -660,6 +661,7 @@ async function leaderboardPage() {
       <p class="mute small">Ball faqat testni birinchi marta topshirganda beriladi. Haftalik hisob har dushanba noldan boshlanadi, darajangiz esa tushmaydi. G'oliblar @topic_based_vocabulary kanalida e'lon qilinadi.</p>
       <div class="lb-levs">${L.map(([n, p], i) => `<span class="lb-lev l${i}${m && m.i === i ? ' on' : ''}">${n}<small>${p}+</small></span>`).join('')}</div></section>
     ${r.last.length ? `<section class="lbw"><header><h2>O'tgan hafta g'oliblari</h2></header>${r.last.map(row).join('')}</section>` : ''}`;
+    $$('[data-lk]').forEach((b) => (b.onclick = () => { lbAllTracks = b.dataset.lk === '1'; leaderboardPage(); }));
     if ($('#lball')) $('#lball').onclick = () => { lbAll = true; draw(); };
   };
   draw();
