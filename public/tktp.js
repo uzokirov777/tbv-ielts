@@ -90,6 +90,15 @@ async function tkWin(k, list) {
   if (navigator.canShare?.({ files: [new File([await blob()], name, { type: 'image/png' })] })) { s.hidden = false; s.onclick = async () => navigator.share({ files: [new File([await blob()], name, { type: 'image/png' })], text: 'topexams.uz' }).catch(() => {}); }
   d.querySelector('[data-d]').onclick = async () => { const l = document.createElement('a'); l.href = URL.createObjectURL(await blob()); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 9e3); };
 }
+// --- yozilish yo'li: qaysi qadamgacha kelgani sanaladi, har qadam bir kirishda bir marta
+const tkEvs = new Set(), tkEv = (k) => { const key = (me?.username || '') + k; if (tkEvs.has(key) || me?.admin) return; tkEvs.add(key); let g; if (!me) { try { g = localStorage.getItem('tkg') || 'g_' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => (x % 36).toString(36)).join(''); localStorage.setItem('tkg', g); } catch { return; } } fetch('/api/tkt/ev', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k, g }) }).catch(() => {}); };
+document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href]'); if (!a) return; if (a.href.includes('edu-action.uk')) tkEv('web'); else if (a.href.includes('tktregbot')) tkEv('bot'); else if (a.id === 'tktadm') tkEv('adm'); }, true);
+// yozilish ochiq sanalar tugma bo'lib chiqadi: hali yozilmagan odam ham mo'ljalini tanlaydi
+async function tkSessions(box, pick) {
+  const { dates } = await api('tkt/dates').catch(() => ({ dates: [] })); if (!box?.isConnected || !dates.length) return;
+  box.innerHTML = `<p class="tkses"><span>Qaysi imtihonni mo'ljallayapsiz?</span>${dates.slice(0, 4).map((d) => { const [, m, x] = d.day.split('-').map(Number); return `<button type="button" data-ses="${d.day}">${x}-${TK_MON[m - 1]}</button>`; }).join('')}</p>`;
+  box.querySelectorAll('[data-ses]').forEach((b) => (b.onclick = () => pick(b.dataset.ses)));
+}
 // --- imtihon sanalari: yozilish hali ochiq bo'lganlari
 const TK_MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'], TK_DAY = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
 const TK_CITY = { Toshkent: 'Tashkent', Samarqand: 'Samarkand', Andijon: 'Andijan', "Farg'ona": 'Fergana', "Qo'qon": 'Kokand', Buxoro: 'Bukhara', Navoiy: 'Navoi', Qarshi: 'Karshi', Termiz: 'Termez', Urganch: 'Urgench', Jizzax: 'Jizzakh', Guliston: 'Gulistan' }, tkCity = (c) => (window.LANG === 'en' && TK_CITY[c]) || c;

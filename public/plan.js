@@ -81,7 +81,8 @@ async function startPage(from) {
     } else if (n === 1 || n === 10) { const tk = n === 10, fin = async (date) => { store.set(tkKey(), { date, mod: tm }); if (first) { await api('start', { skip: 1 }).catch(() => {}); await refreshMe(); } setTrack('tkt'); location.hash = '#/'; };
       const [em, ed] = v.exam ? [v.exam.slice(0, 7), +v.exam.slice(8)] : ['', 0];
       shell('Imtihon qachon?', tk ? 'Kuniga nechta test kerakligini hisoblab beramiz.' : "Yaqin qolgan bo'lsa, ko'proq topshiriq beramiz.", `<div class="st-date"><label>Oy<select id="sm"><option value="">Tanlang</option>${months.map((m) => `<option value="${iso(m)}"${iso(m) === em ? ' selected' : ''}>${MON[m.getMonth()]} ${m.getFullYear()}</option>`).join('')}</select></label>
-        <label>Kun<select id="sd"></select></label></div><button type="button" class="btn primary lg" id="sn" disabled>${tk ? 'Rejani tuzish' : 'Davom etish'}</button><button type="button" class="st-alt" id="sx">Hali ro'yxatdan o'tmaganman</button>`);
+        <label>Kun<select id="sd"></select></label></div><button type="button" class="btn primary lg" id="sn" disabled>${tk ? 'Rejani tuzish' : 'Davom etish'}</button><button type="button" class="st-alt" id="sx">${tk ? 'Hali aniq emas' : "Hali ro'yxatdan o'tmaganman"}</button>`);
+      if (tk) { const bx = document.createElement('div'); $('.st-date').before(bx); tkSessions(bx, fin); }
       const days = () => { const m = $('#sm').value, sel = +$('#sd').value || ed, last = m ? new Date(+m.slice(0, 4), +m.slice(5), 0).getDate() : 31, from = m === iso(now) ? now.getDate() : 1;
         $('#sd').innerHTML = '<option value="">Tanlang</option>' + Array.from({ length: last - from + 1 }, (_, i) => from + i).map((d) => `<option${d === sel ? ' selected' : ''}>${d}</option>`).join(''); ok(); };
       const ok = () => { $('#sn').disabled = !($('#sm').value && $('#sd').value); };

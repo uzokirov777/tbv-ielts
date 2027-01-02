@@ -569,7 +569,7 @@ async function route() {
     quiz: () => (me ? quiz(+a, b) : signin()),
     result: () => (me ? result(+a) : signin()),
     premium: () => { location.replace('#/practice/premium' + (a ? '/' + a : '')); },
-    admin: async () => { if (!me?.admin) return signin(); await lazy('admin'); await ({ colloc: async () => { app.innerHTML = adminTabs('colloc') + '<div id="cadm"></div>'; await adminColloc($('#cadm')); }, materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, reports: adminReports, results: adminResults, broadcast: adminBroadcast, backup: adminBackup }[a] || admin)(); adminStats(); },
+    admin: async () => { if (!me?.admin) return signin(); await lazy('admin'); await ({ colloc: async () => { app.innerHTML = adminTabs('colloc') + '<div id="cadm"></div>'; await adminColloc($('#cadm')); }, materials: adminMaterials, users: adminUsers, quizzes: adminQuizzes, dates: adminDates, payments: adminPayments, reports: adminReports, funnel: adminFunnel, results: adminResults, broadcast: adminBroadcast, backup: adminBackup }[a] || admin)(); adminStats(); },
   };
   try { await (pages[page || ''] || home)(); } catch (e) { fail(e); } finally { clearTimeout(loading); }
 }

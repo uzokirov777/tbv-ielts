@@ -96,6 +96,7 @@ function tkPath(D, m, now) {
     ${cur ? '' : `<p class="tkw-e"><span><b>Bu modulning hamma qadamini bajardingiz.</b> <span>Imtihongacha haftasiga 1–2 ta test ishlab turing.</span></span><button type="button" class="primary" data-goal="${next[0]}">${next[1]} ga o'tish</button></p>`}</section>` };
 }
 async function tktHome() {
+  tkEv('open');
   const goal = tkGoal(), [D, now] = await Promise.all([tktData(), me ? api('tkt/today' + (goal ? '?mod=' + goal : '')).catch(() => null) : null]), { tests, done, did, mods, topics } = D;
   const pref = me ? goal || store.get('tktmod') : null, first = (l) => l.find((m) => m.k === pref) || l[0], ord = goal ? [first(mods)] : pref ? [first(mods), ...mods.filter((m) => m.k !== pref)] : mods;
   const nt = ord.flatMap((m) => m.topics).find((t) => !t.boss) || topics[0], lvl = !pref && tests.find((t) => t.kind === 'level' && !did.size), nx = lvl || ord.flatMap((m) => [...m.tests].sort(tkOrder)).find((t) => !did.has(t.title) && !t.locked), day0 = new Date().setHours(0, 0, 0, 0), tested = done.some((a) => a.created >= day0), wrong = done.some((a) => a.rows.some((x) => !x[1]));
@@ -107,7 +108,7 @@ async function tktHome() {
       <div class="px-c">${gm && todo ? `<a class="btn" href="${todo.h}">${did.size || gm.stars ? 'Davom ettirish' : 'Boshlash'}${ic('arrow', 18)}</a>` : me ? (nx ? `<a class="btn" href="#/quiz/${nx.id}">${lvl ? 'Darajani aniqlash' : done.length ? 'Navbatdagi test' : 'Birinchi testni boshlash'}${ic('arrow', 18)}</a>` : nt ? `<a class="btn" href="#/topic/${encodeURIComponent(nt.name)}">Atamalarni takrorlash${ic('arrow', 18)}</a>` : '') : `<a class="btn" href="#/signin">Bepul boshlash${ic('arrow', 18)}</a>`}</div>
       <dl>${gm ? `<div><dt>test</dt><dd>${gm.done}<small>/${gm.tests.length}</small></dd></div><div><dt>to'g'ri javob</dt><dd>${gm.pct == null ? '—' : gm.pct + '<small>%</small>'}</dd></div><div><dt>reja</dt><dd>${path.pct}<small>%</small></dd></div>` : `<div><dt>test</dt><dd>${me && tests.length ? `${did.size}<small>/${tests.length}</small>` : tests.length || '…'}</dd></div><div><dt>atama</dt><dd>${topics.reduce((n, t) => n + t.n, 0)}</dd></div><div><dt>modul</dt><dd>3</dd></div>`}</dl></div></section>
     ${me && !ex ? `<section class="tkp-w"><h2 class="sec">Qaysi modulga tayyorlanasiz?</h2><p class="mute">Tanlasangiz, reja, mashqlar va natijalar shu modulga moslanadi.</p>${tkPickList()}</section>` : ''}${path ? path.html : ''}
-    ${tasks.length ? `<section class="tkd"><header><h2 class="sec">Bugungi reja</h2><label>${ic('clock', 17)}<span>${ex?.date ? 'Imtihon' : 'Imtihon sanasi'}</span><input type="date" id="tkdate" value="${esc(ex?.date || '')}" min="${new Date().toLocaleDateString('sv')}"></label></header><ol>${tasks.map((x, k) => `<li class="${x.ok ? 'ok' : ''}"><a href="${x.h}"><i>${x.ok ? ic('check', 20) : k + 1}</i><span><b>${x.t}</b><small>${x.s}</small></span>${ic('arrow', 18)}</a></li>`).join('')}</ol></section>` : ''}
+    ${tasks.length ? `<section class="tkd"><header><h2 class="sec">Bugungi reja</h2><label>${ic('clock', 17)}<span>${ex?.date ? 'Imtihon' : 'Imtihon sanasi'}</span><input type="date" id="tkdate" value="${esc(ex?.date || '')}" min="${new Date().toLocaleDateString('sv')}"></label></header>${ex?.date ? '' : '<div id="tkses"></div>'}<ol>${tasks.map((x, k) => `<li class="${x.ok ? 'ok' : ''}"><a href="${x.h}"><i>${x.ok ? ic('check', 20) : k + 1}</i><span><b>${x.t}</b><small>${x.s}</small></span>${ic('arrow', 18)}</a></li>`).join('')}</ol></section>` : ''}
     ${me?.tkt && !me.admin ? '' : '<div id="tkdt"></div>'}<div id="resume"></div>${done.length ? '' : '<div id="tktry"></div>'}
     ${me && !ex ? '' : `<div class="tkm-h"><h2 class="sec">${gm ? 'Boshqa modullar' : 'Modullar'}</h2>${me && !gm ? '<button type="button" data-goals>Bitta modulni tanlash</button>' : ''}</div>${tkModCards(gm ? mods.filter((m) => m !== gm) : mods)}`}
     ${D.shut ? tkGate(D.shut) : ''}
@@ -116,6 +117,7 @@ async function tktHome() {
   if ($('#tkdt')) tkDates($('#tkdt'));
   if ($('#tktry')) tkTry($('#tktry'));
   $('#tkielts').onclick = () => document.querySelector('.trk [data-trk=ielts]').click();
+  if ($('#tkses')) tkSessions($('#tkses'), (d) => { store.set(tkKey(), { date: d, mod: exm }); tktHome(); });
   if ($('#tkdate')) $('#tkdate').onchange = (e) => { e.target.value || ex ? store.set(tkKey(), { date: e.target.value, mod: exm }) : 0; tktHome(); };
   if (me) resumeBlock();
 }

@@ -760,6 +760,36 @@ const doneIds = (uid) => new Set(q("SELECT DISTINCT test_id id FROM attempts WHE
 // TKT imtihon sanalari: Edu-Action kalendaridan (02.01.2027 holati), keyin admin paneldan yangilanadi
 const TKT_12 = ['Toshkent', 'Samarqand', 'Andijon', "Farg'ona", 'Namangan', "Qo'qon", 'Buxoro', 'Navoiy', 'Qarshi', 'Termiz', 'Urganch', 'Nukus'];
 const TKT_DATES = [{ day: '2027-02-07', till: '2027-01-07T16:00', cities: [...TKT_12, 'Jizzax'] }, { day: '2027-02-14', till: '2027-01-14T16:00', cities: [...TKT_12, 'Guliston'] }, { day: '2027-02-28', till: '2027-01-28T16:00', cities: TKT_12 }];
+db.exec('CREATE TABLE IF NOT EXISTS tkt_ev(who TEXT NOT NULL, kind TEXT NOT NULL, first INTEGER, last INTEGER, PRIMARY KEY(who, kind))'); // who: u<hisob> yoki g_<tasodifiy belgi>
+db.exec('CREATE TABLE IF NOT EXISTS tkt_notes(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, kind INTEGER NOT NULL, created INTEGER, PRIMARY KEY(user_id, day, kind))');
+const TKT_EV = ['open', 'reg', 'web', 'bot', 'adm'];
+// o'quvchining TKT rejasi: modul va imtihon sanasi (drafts ichida, oxirgi saqlangani)
+const tktPlans = () => { const m = new Map(); for (const r of q("SELECT user_id, v, at FROM drafts WHERE k LIKE 'tktexam:%' ORDER BY at").all()) { try { const v = JSON.parse(r.v); if (v) m.set(r.user_id, { date: /^\d{4}-\d\d-\d\d$/.test(v.date || '') ? v.date : '', mod: tkM(v.mod), at: r.at }); } catch {} } return m; };
+// yozilish muddati: 4–7 kun va 1–2 kun qolganda bittadan eslatma. Testlari ochilgan yoki tasdiq yuborganlarga ketmaydi
+function tktDeadline(day) {
+  const soon = tktDates().map((d) => ({ ...d, left: Math.round((Date.parse(d.till.slice(0, 10)) - Date.parse(day)) / 864e5) })).filter((d) => d.left >= 1 && d.left <= 7 && d.left !== 3); if (!soon.length) return;
+  const plans = tktPlans(), MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'], say = (x) => { const [, m, n] = x.slice(0, 10).split('-').map(Number); return `${n}-${MON[m - 1]}`; };
+  const rows = q("SELECT id, username FROM users WHERE is_admin=0 AND username LIKE 'tg_%' AND COALESCE(nudge,1)=1 AND tkt_open IS NULL AND COALESCE(track,'ielts')='tkt' AND id NOT IN (SELECT user_id FROM payments WHERE plan_days=-1 AND status<>'rejected')").all();
+  for (const u of rows) { const p = plans.get(u.id), d = p?.date && soon.find((x) => x.day === p.date); if (!d) continue; const kind = d.left > 3 ? 7 : 2;
+    if (!q('INSERT OR IGNORE INTO tkt_notes VALUES(?,?,?,?)').run(u.id, d.day, kind, Date.now()).changes) continue;
+    sendQueue.push([tgIdOf(u.username), `🎓 ${say(d.day)} kungi TKT imtihoniga yozilish ${d.left === 1 ? 'ertaga' : `${d.left} kundan keyin`} yopiladi: ${say(d.till)}, soat ${d.till.slice(11, 16)} gacha.\n\nHali yozilmagan bo'lsangiz, biz orqali yoziling, saytdagi hamma TKT testi bepul ochiladi.\nBiz orqali yozilib bo'lgan bo'lsangiz, tasdiq skrinshotini shu sahifaga yuklang.\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn("TKT'ga yozilish", '#/tkt-reg')]); }
+  pumpQueue();
+}
+// yozilish yo'li: har qadamda nechta odam. Adminlar sanalmaydi
+function tktFunnel(days) {
+  const from = days ? Date.now() - days * 864e5 : 0, U = new Map(q('SELECT id, username, tg_name, created, track, tkt_open, last_seen FROM users WHERE is_admin=0').all().map((u) => [u.id, u])), plans = tktPlans();
+  const ids = (sql, ...a) => new Set(q(sql).all(...a).map((r) => Number(r.id)).filter((x) => U.has(x))), ev = new Map(TKT_EV.map((k) => [k, { u: new Set(), g: 0 }]));
+  for (const r of q('SELECT who, kind FROM tkt_ev WHERE last>=?').all(from)) { const e = ev.get(r.kind); if (!e) continue; if (r.who[0] === 'u') { const n = Number(r.who.slice(1)); if (U.has(n)) e.u.add(n); } }
+  const guests = (kinds) => q(`SELECT COUNT(DISTINCT who) n FROM tkt_ev WHERE substr(who,1,1)='g' AND last>=? AND kind IN (${kinds.map(() => '?').join(',')})`).get(from, ...kinds).n;
+  const mod = new Set([...plans].filter(([id, p]) => U.has(id) && p.mod && p.at >= from).map(([id]) => id)), test = new Set([...ids("SELECT DISTINCT user_id id FROM attempts WHERE skill='tkt' AND created>=?", from), ...ids('SELECT DISTINCT user_id id FROM tkt_practice WHERE created>=?', from)]);
+  const go = new Set([...ev.get('web').u, ...ev.get('bot').u, ...ev.get('adm').u]), sent = ids('SELECT DISTINCT user_id id FROM payments WHERE plan_days=-1 AND created>=?', from), open = new Set([...U.values()].filter((u) => u.tkt_open >= Math.max(1, from)).map((u) => u.id));
+  const came = new Set([...ev.get('open').u, ...mod, ...test, ...ev.get('reg').u, ...go, ...sent, ...(days ? [] : [...U.values()].filter((u) => u.track === 'tkt').map((u) => u.id))]);
+  const claimed = new Map(q('SELECT user_id, status FROM payments WHERE plan_days=-1 ORDER BY id').all().map((r) => [r.user_id, r.status]));
+  const near = [...new Set([...go, ...ev.get('reg').u])].filter((id) => !U.get(id).tkt_open && !['pending', 'approved'].includes(claimed.get(id))).map((id) => { const u = U.get(id), p = plans.get(id); return { id, name: u.tg_name || u.username, tg: /^tg_\d+$/.test(u.username) ? u.username.slice(3) : null, go: go.has(id), mod: p?.mod || '', date: p?.date || '', seen: u.last_seen }; }).sort((a, b) => b.go - a.go || (b.seen || 0) - (a.seen || 0)).slice(0, 60);
+  const dates = new Map(); for (const [id, p] of plans) if (U.has(id) && p.date) dates.set(p.date, (dates.get(p.date) || 0) + 1);
+  return { steps: [came.size, mod.size, test.size, ev.get('reg').u.size, go.size, sent.size, open.size], guests: { open: guests(['open']), reg: guests(['reg']), go: guests(['web', 'bot', 'adm']) }, ways: { web: ev.get('web').u.size, bot: ev.get('bot').u.size, adm: ev.get('adm').u.size }, mods: ['m1', 'm2', 'm3'].map((m) => [...plans].filter(([id, p]) => U.has(id) && p.mod === m).length), near,
+    dates: tktDates().map((d) => ({ day: d.day, till: d.till, n: dates.get(d.day) || 0 })), since: q('SELECT MIN(first) t FROM tkt_ev').get().t, told: q('SELECT COUNT(*) n FROM tkt_notes WHERE created>=?').get(from).n };
+}
 const tktDates = () => { try { return JSON.parse(getSetting('tkt_dates') || 'null') || TKT_DATES; } catch { return TKT_DATES; } };
 const tktGate = (t) => { const m = /^Module \d: Test (\d+)$/.exec(t.title ?? q('SELECT title FROM quizzes WHERE id=?').get(t.id)?.title); return m ? +m[1] > freeN().tkt : !!t.premium; };
 const tktAll = (user) => !!user && (!!user.tkt_open || !!user.is_admin); // IELTS Premium TKT'ni ochmaydi: ikkalasi alohida imtihon
@@ -1102,6 +1132,7 @@ every(60000, () => {
     broadcast(rows.filter((r) => r.track !== 'tkt'), "Salom! 👋 3 kundan beri ko'rinmadingiz.\nBugun bitta test ishlab ko'ring — 20 daqiqa yetadi 💪", openBtn('Test ishlash', '#/practice/reading'));
     const tk = rows.filter((r) => r.track === 'tkt'); if (tk.length) broadcast(tk, "Salom! 👋 3 kundan beri ko'rinmadingiz.\nTKT uchun 10 ta savollik qisqa mashq bor, 5–7 daqiqa yetadi 💪", openBtn('Mashqni boshlash', '#/tkt/mashq'));
   });
+  if (hour === 12) once('tkt_till', () => tktDeadline(day));
   if (hour === 19 || hour === 20) eveningNudge(day);
   // Premium muddati: 3 kun qolganda va tugagan kuni eslatma (har muddat uchun bir marta)
   if (hour >= 11 && hour < 21) {
@@ -1121,7 +1152,7 @@ const movedTo = () => (IS_CF ? '' : getSetting('moved_to')); // eski server: ko'
 const botLive = () => (IS_CF ? !!getSetting('bot_live') : !movedTo());
 const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
 // ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
-const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts', 'tkt_practice', 'tkt_reports', 'tkt_rev', 'mat_done'];
+const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts', 'tkt_practice', 'tkt_reports', 'tkt_rev', 'mat_done', 'tkt_ev', 'tkt_notes'];
 const migSign = (ts, body) => crypto.createHmac('sha256', BOT_TOKEN).update(`migrate.${ts}.`).update(crypto.createHash('sha256').update(body).digest('hex')).digest('hex');
 const enterSign = (uid, ts) => crypto.createHmac('sha256', BOT_TOKEN).update(`enter.${uid}.${ts}`).digest('hex');
 async function migrateOut(to, user, dry) {
@@ -1831,6 +1862,12 @@ async function api(req, res, url) {
       return send(res, 200, { ok: true });
     }
     case 'GET /api/tkt/dates': return send(res, 200, { dates: tktDates().filter((d) => Date.parse(`${d.till}:00+05:00`) > Date.now()) });
+    case 'POST /api/tkt/ev': { // yozilish yo'lidagi qadam; mehmon tasodifiy belgi bilan, shaxsiy ma'lumotsiz
+      const b = await readJson(req), k = TKT_EV.includes(b.k) ? b.k : fail(400, "Noto'g'ri so'rov"), who = user ? 'u' + user.id : /^g_[a-z0-9]{10,16}$/.test(b.g || '') ? b.g : null;
+      if (!who || user?.is_admin || (!user && q("SELECT COUNT(*) n FROM tkt_ev WHERE who LIKE 'g%' AND first>?").get(Date.now() - 864e5).n > 5000)) return send(res, 200, { ok: true });
+      q('INSERT INTO tkt_ev VALUES(?,?,?,?) ON CONFLICT(who, kind) DO UPDATE SET last=excluded.last').run(who, k, Date.now(), Date.now()); return send(res, 200, { ok: true });
+    }
+    case 'GET /api/admin/tkt-funnel': admin(); return send(res, 200, tktFunnel([7, 30].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 0));
     case 'GET /api/admin/tkt-dates': admin(); return send(res, 200, { source: tktDates().map((d) => `${d.day} | ${d.till.replace('T', ' ')} | ${d.cities.join(', ')}`).join('\n') });
     case 'POST /api/admin/tkt-dates': {
       admin(); const out = [];
