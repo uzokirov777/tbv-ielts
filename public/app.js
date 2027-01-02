@@ -282,6 +282,7 @@ function quizResult(a, quiz, all) {
   rows.forEach((r) => { types[r.type] ||= [0, 0]; types[r.type][0] += r.ok; types[r.type][1]++; });
   const pct = Math.round((R.correct / R.total) * 100), min = Math.max(1, Math.round((a.seconds || 0) / 60));
   const qs = quiz ? quiz.parts.flatMap((p) => p.items.filter((i) => !i.note)) : [], same = qs.length === rows.length, text = (i) => (same ? qs[i].q : ''), full = (i, v) => (same ? fullAns(v, qs[i].options) : v);
+  const insAt = {}; if (tkt && same) quiz.parts.reduce((n, p) => { if (p.instr) insAt[n] = (p.items.every((_, j) => rows[n + j].ok) ? '\u0001' : '') + p.instr + (p.text ? '<br>' + p.text.replace(/\n/g, '<br>') : ''); return n + p.items.length; }, 0); // TKT: har topshiriqning ko'rsatmasi
   const blank = rows.filter((r) => !r.given).length, wrong = R.total - R.correct, prev = all.find((x) => x.id < a.id && x.title === a.snapshot.title && x.status === 'done');
   const was = prev && (tkt ? (prev.rows ? Math.round((prev.rows.filter((x) => x[1]).length / prev.rows.length) * 100) : null) : prev.band);
   const diff = was == null ? 0 : Math.round(((tkt ? pct : a.band) - was) * 10) / 10, u = tkt ? '%' : ' band';
@@ -300,7 +301,7 @@ function quizResult(a, quiz, all) {
     <section class="psec"><h2>Savol turlari</h2><div>${Object.entries(types).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).map(([t, [ok, n]]) => `<div class="trow"><span lang="en">${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div></section>
     <div id="next"></div>
     <section class="rs-ans"><header><h2>Javoblar</h2>${wrong && R.correct ? `<div class="seg"><button data-only="1">Xatolar</button><button data-only="">Hammasi</button></div>` : ''}</header>
-      <div class="alist">${rows.map((r, i) => `<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${rich(text(i))}</p>` : ''}
+      <div class="alist">${rows.map((r, i) => `${insAt[i] ? `<p class="al-i${insAt[i][0] === '\u0001' ? ' fine' : ''}" lang="en">${rich(insAt[i].replace('\u0001', ''))}</p>` : ''}<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${rich(text(i))}</p>` : ''}
         <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(full(i, r.answer))}</b>`}</span>${r.explain ? `<small>${rich(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
   // band sanalib chiqadi; o'tgan safargidan yaxshi yoki maqsadga yetgan bo'lsa, tabriklaymiz
   $('#shr').onclick = () => shareResult(a, pct, tkt, diff);
@@ -545,7 +546,7 @@ async function route() {
   if (TRACK_PAGES[page] && TRACK_PAGES[page] !== track) setTrack(TRACK_PAGES[page]);
   document.body.classList.toggle('at-home', !page || page === 'about' || (['practice', 'tkt'].includes(page) && !a));
   const nav = page === 'tkt' && a === 'terms' ? 'terms' : page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
-    : { '': 'home', words: 'collocations', topic: /^TKT/.test(decodeURIComponent(a || '')) ? 'terms' : 'collocations', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home', fix: 'mistakes' }[page || ''] ?? page;
+    : { '': 'home', words: 'collocations', topic: /^TKT/.test(decodeURIComponent(a || '')) ? 'terms' : 'collocations', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : track === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home', fix: 'mistakes' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));

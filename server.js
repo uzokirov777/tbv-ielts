@@ -815,10 +815,10 @@ function mistakesOf(uid) {
   const cache = new Map(), out = [];
   for (const [k, { a, r, i }] of latest) {
     if (r.ok || (fixed.get(k) || 0) > a.created) continue;
-    if (!cache.has(a.test_id)) { const x = q('SELECT title, data, hidden FROM quizzes WHERE id=?').get(a.test_id); cache.set(a.test_id, x && !x.hidden ? ((d) => ({ title: x.title, items: quizItems(d), html: !!d.html, parts: d.parts.map((p) => p.title), pn: d.parts.map((p) => p.items.filter((i) => !i.note).length) }))(JSON.parse(x.data)) : null); }
+    if (!cache.has(a.test_id)) { const x = q('SELECT title, data, hidden FROM quizzes WHERE id=?').get(a.test_id); cache.set(a.test_id, x && !x.hidden ? ((d) => ({ title: x.title, items: quizItems(d), html: !!d.html, parts: d.parts.map((p) => p.title), pn: d.parts.map((p) => p.items.filter((i) => !i.note).length), ins: d.tkt ? d.parts.map((p) => [p.instr, p.text]) : null }))(JSON.parse(x.data)) : null); }
     const t = cache.get(a.test_id), it = t?.items[i];
     if (!it) continue;
-    out.push({ quiz: a.test_id, title: t.title, skill: a.skill, idx: i, n: r.n, type: r.type, q: it.q, options: it.options, pi: it.pi, html: t.html, np: t.parts.length, part: t.parts[it.pi], total: t.pn[it.pi], given: r.given, answer: r.answer, explain: r.explain, created: a.created });
+    out.push({ quiz: a.test_id, title: t.title, skill: a.skill, idx: i, n: r.n, type: r.type, q: it.q, options: it.options, pi: it.pi, html: t.html, np: t.parts.length, part: t.parts[it.pi], instr: t.ins?.[it.pi][0], text: t.ins?.[it.pi][1] || undefined, total: t.pn[it.pi], given: r.given, answer: r.answer, explain: r.explain, created: a.created });
   }
   return out.sort((x, y) => y.created - x.created || x.n - y.n);
 }
@@ -1173,6 +1173,16 @@ function importTopics(topics) {
 // TKT atamalari: tktdata.js o'zgarganda bir marta yangilanadi, o'quvchilarning natijasi joyida qoladi
 { const T = require('./tktdata'), v = crypto.createHash('sha256').update(JSON.stringify(T)).digest('hex').slice(0, 16);
   if (getSetting('tkt_terms') !== v) { importTopics(T); q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('tkt_terms', v); } }
+
+// TKT: "Mock" ham boshqa testlar bilan bir xil (80 savol), shuning uchun ro'yxatda navbatdagi test bo'lib turadi
+function tktMocks() {
+  for (const t of q("SELECT id, title, data FROM quizzes WHERE skill='tkt' AND json_extract(data,'$.tkt')='mock' ORDER BY id").all()) {
+    const m = /^Module \d/.exec(t.title)?.[0]; if (!m) continue;
+    const n = Math.max(0, ...q("SELECT title FROM quizzes WHERE skill='tkt' AND hidden=0 AND id<>? AND title GLOB ?").all(t.id, m + ': Test [0-9]*').map((x) => +x.title.split('Test ')[1] || 0)) + 1, title = `${m}: Test ${n}`;
+    q("UPDATE quizzes SET title=?, data=json_set(data,'$.tkt','test') WHERE id=?").run(title, t.id); q("UPDATE attempts SET snapshot=json_set(snapshot,'$.title',?) WHERE test_id=? AND skill='tkt'").run(title, t.id); quizMeta.delete(t.id);
+  }
+}
+tktMocks();
 
 async function api(req, res, url) {
   const user = currentUser(req);
@@ -1630,6 +1640,7 @@ async function api(req, res, url) {
         const data = JSON.stringify({ tkt: ['mock', 'level'].includes(d.tkt) ? d.tkt : 'test', slug, start: 1, parts }), old = q("SELECT id FROM quizzes WHERE skill='tkt' AND json_extract(data,'$.slug')=?").get(slug);
         if (old) { q('UPDATE quizzes SET title=?, data=?, hidden=0 WHERE id=?').run(title, data, old.id); quizMeta.delete(old.id); updated++; } else { q("INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES('tkt',?,?,0,0,?)").run(title, data, Date.now()); added++; }
       }
+      if (b.last === true) tktMocks();
       statsCache = null; return send(res, 200, { added, updated });
     }
     case 'POST /api/admin/quizzes/:id/delete':

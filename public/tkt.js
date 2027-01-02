@@ -55,7 +55,7 @@ async function tktHome() {
   const flash = [['elicit', "javobni o'quvchidan chiqarib olish"], ['realia', 'sinfga olib kelingan haqiqiy buyumlar'], ['scanning', "matndan aniq ma'lumotni qidirish"], ['rapport', "o'qituvchi va o'quvchi orasidagi iliq munosabat"]];
   const deck = `<div class="cx-a" aria-hidden="true">${flash.map(([t, u], k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${t}</b><span data-raw>${u}</span></div>`).join('')}</div>`;
   const pref = me ? store.get('tktmod') : null, first = (l) => l.find((m) => m.k === pref) || l[0], ord = pref ? [first(mods), ...mods.filter((m) => m.k !== pref)] : mods;
-  const nt = ord.flatMap((m) => m.topics).find((t) => !t.boss) || topics[0], lvl = tests.find((t) => t.kind === 'level' && !did.size), nx = lvl || ord.flatMap((m) => [...m.tests].sort((a, b) => (a.kind === 'mock') - (b.kind === 'mock') || tkNo(a) - tkNo(b))).find((t) => !did.has(t.title) && !t.locked), day0 = new Date().setHours(0, 0, 0, 0), tested = done.some((a) => a.created >= day0), wrong = done.some((a) => a.rows.some((x) => !x[1]));
+  const nt = ord.flatMap((m) => m.topics).find((t) => !t.boss) || topics[0], lvl = tests.find((t) => t.kind === 'level' && !did.size), nx = lvl || ord.flatMap((m) => [...m.tests].sort(tkOrder)).find((t) => !did.has(t.title) && !t.locked), day0 = new Date().setHours(0, 0, 0, 0), tested = done.some((a) => a.created >= day0), wrong = done.some((a) => a.rows.some((x) => !x[1]));
   const ex = me ? store.get(tkKey()) : null, left = ex?.date ? tkDays(ex.date) : null, rest = tests.filter((t) => !did.has(t.title)).length, perDay = left > 0 && rest ? Math.max(1, Math.ceil(rest / left)) : 0;
   const tasks = me ? [lvl && { i: 'tkt', t: 'Darajangizni aniqlang', s: '30 ta savol, qaysi moduldan boshlashni bilasiz', h: '#/quiz/' + lvl.id }, nt && { ok: D.today >= 10, i: 'words', t: `10 ta atama o'rganing`, s: `${tkName(nt.name)}: ${Math.min(10, D.today)}/10 bajarildi`, h: '#/topic/' + encodeURIComponent(nt.name) }, nx && !lvl && { ok: tested, i: 'tkt', t: perDay > 1 ? `${perDay} ta test ishlang` : 'Bitta test ishlang', s: esc(nx.title), h: '#/quiz/' + nx.id }, wrong && { i: 'notebook', t: 'Eski xatolaringizni qaytaring', s: 'Xatolar daftaridan', h: '#/mistakes' }].filter(Boolean) : [];
   app.innerHTML = `<section class="mx cx tk">${sceneBg(6)}<div>${tkSwitch}<h1>${me ? `Salom, ${esc(me.username)}!` : "TKT'ga modullar bo'yicha tayyorlaning"}</h1>
@@ -73,9 +73,9 @@ async function tktHome() {
 }
 // Bitta modul: tepada tavsiya, ostida ikki bo'lim — testlar va atamalar
 async function tktModule(k) {
-  const D = await tktData(), m = D.mods.find((x) => x.k === k), list = [...m.tests].sort(tkOrder), plain = list.filter((t) => t.kind !== 'mock'), mocks = list.filter((t) => t.kind === 'mock');
-  const nt = m.topics.find((t) => !t.boss) || m.topics[0], nx = plain.find((t) => !D.did.has(t.title) && !t.locked) || mocks.find((t) => !D.did.has(t.title) && !t.locked), half = me && list.find((t) => Object.values(store.get(`quiz:${me.username}:${t.id}`) || {}).some(Boolean));
-  const G = []; for (let i = 0; i < plain.length; i += 10) G.push(plain.slice(i, i + 10)); const groups = G.map((g) => [g.length > 1 ? `${tkNo(g[0])}–${tkNo(g.at(-1))}` : String(tkNo(g[0])), g]); if (mocks.length) groups.push(['Mock', mocks]);
+  const D = await tktData(), m = D.mods.find((x) => x.k === k), list = [...m.tests].sort(tkOrder), plain = list;
+  const nt = m.topics.find((t) => !t.boss) || m.topics[0], nx = plain.find((t) => !D.did.has(t.title) && !t.locked), half = me && list.find((t) => Object.values(store.get(`quiz:${me.username}:${t.id}`) || {}).some(Boolean));
+  const G = []; for (let i = 0; i < plain.length; i += 10) G.push(plain.slice(i, i + 10)); if (G.length > 1 && G.at(-1).length < 5) G.at(-2).push(...G.pop()); const groups = G.map((g) => [g.length > 1 ? `${tkNo(g[0])}–${tkNo(g.at(-1))}` : String(tkNo(g[0])), g]);
   let tab = tktModule.tab?.[k] || (m.done || half ? 'tests' : 'terms'), gi = Math.max(0, groups.findIndex(([, g]) => g.includes(half || nx)));
   if (me) store.set('tktmod', k);
   const draw = () => {
@@ -90,13 +90,13 @@ async function tktModule(k) {
   };
   draw();
 }
-const tkNo = (t) => +(/(\d+)$/.exec(t.title)?.[1] || 0), tkOrder = (a, b) => (a.kind === 'level' ? -1 : b.kind === 'level' ? 1 : 0) || tktMod(a.title).localeCompare(tktMod(b.title)) || (b.kind === 'mock') - (a.kind === 'mock') || tkNo(a) - tkNo(b) || a.id - b.id;
-const tktRow = (t, r) => { return testRow({ icon: t.kind === 'mock' ? 'target' : t.kind === 'level' ? 'progress' : 'tkt', cls: `sk-tkt${r ? ' isdone' : ''}${t.kind === 'mock' ? ' tk-mock' : ''}`, title: t.title, sub: t.kind === 'level' ? '3 modul' : t.kind === 'mock' ? "To'liq sinov" : '', cols: [`${t.count} savol`, `${t.count} daqiqa`], res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock: !me || t.locked, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Yana ishlash' : 'Boshlash' }); };
+const tkNo = (t) => +(/(\d+)$/.exec(t.title)?.[1] || 0), tkOrder = (a, b) => (a.kind === 'level' ? -1 : b.kind === 'level' ? 1 : 0) || tktMod(a.title).localeCompare(tktMod(b.title)) || tkNo(a) - tkNo(b) || a.id - b.id;
+const tktRow = (t, r) => { return testRow({ icon: t.kind === 'level' ? 'progress' : 'tkt', cls: `sk-tkt${r ? ' isdone' : ''}`, title: t.title, sub: '', cols: [`${t.count} savol`, `${t.count} daqiqa`], res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock: !me || t.locked, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Yana ishlash' : 'Boshlash' }); };
 const tktRows = (list, done) => { const best = new Map(); done.forEach((a) => { const r = { correct: a.rows.filter((x) => x[1]).length, total: a.rows.length }; if (!best.has(a.title) || best.get(a.title).correct < r.correct) best.set(a.title, r); });
   return [...list].sort(tkOrder).map((t) => tktRow(t, best.get(t.title))).join(''); };
 // natijadan keyin: shu moduldagi navbatdagi test
 async function tktNext(box, a) {
-  const D = await tktData(), m = D.mods.find((x) => x.k === tktMod(a.snapshot.title)) || D.mods.map((x) => ({ x, p: tkPct([{ rows: a.result.rows.filter((r) => tkRowMod({ title: '' }, [r.type]) === x.k).map((r) => [r.type, r.ok]) }]) ?? 101 })).sort((x, y) => x.p - y.p)[0].x, n = [...m.tests].sort(tkOrder).find((t) => !D.did.has(t.title) && t.kind !== 'mock' && !t.locked); if (!box.isConnected) return;
+  const D = await tktData(), m = D.mods.find((x) => x.k === tktMod(a.snapshot.title)) || D.mods.map((x) => ({ x, p: tkPct([{ rows: a.result.rows.filter((r) => tkRowMod({ title: '' }, [r.type]) === x.k).map((r) => [r.type, r.ok]) }]) ?? 101 })).sort((x, y) => x.p - y.p)[0].x, n = [...m.tests].sort(tkOrder).find((t) => !D.did.has(t.title) && !t.locked); if (!box.isConnected) return;
   // eng ko'p xato qilingan mavzular: o'sha atamalarga havola
   const by = new Map(); a.result.rows.forEach((r) => { const z = TK_TERMS[r.type]; if (!z) return; const v = by.get(z) || [0, 0]; v[0] += r.ok ? 1 : 0; v[1]++; by.set(z, v); });
   const weak = [...by].filter(([, v]) => v[1] - v[0] >= 2 && v[0] / v[1] < 0.75).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).slice(0, 3);
@@ -122,7 +122,7 @@ async function tktTerms() {
       <div class="cx-a" aria-hidden="true">${d.items.filter((_, i) => i % 41 === 3).slice(0, 4).map((x, k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${esc(x.phrase)}</b><span data-raw>${esc(x.uz)}</span></div>`).join('')}</div></section>
     <div class="cs"><label>${ic('search', 20)}<input id="cfind" type="search" autocomplete="off" placeholder="Atama yoki izohini qidiring"></label></div><div class="clist" id="clist" hidden></div>
     <div id="cmain"><nav class="ts" aria-label="Modullar">${[['', 'Hammasi'], ...TKT_INFO].map(([k, n]) => `<button type="button" data-g="${k}" aria-pressed="${k === mod}">${n}</button>`).join('')}</nav>
-      ${TKT_INFO.map(([k, n, h]) => `<section data-gr="${k}"><h2 class="sec">${n}: ${h}</h2><div class="ct">${d.topics.filter((t) => tkModOf(t.name) === k).map(tkTopicCard).join('')}</div></section>`).join('')}</div>`;
+      ${TKT_INFO.map(([k, n, h]) => `<section data-gr="${k}"><h2 class="sec">${n}: <span>${h}</span></h2><div class="ct">${d.topics.filter((t) => tkModOf(t.name) === k).map(tkTopicCard).join('')}</div></section>`).join('')}</div>`;
   bindTopics(); const show = (g) => { store.set('tkgr', g); $$('#app [data-g]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.g === g)); $$('#app [data-gr]').forEach((x) => (x.hidden = !!g && x.dataset.gr !== g)); }; show(mod); $$('#app [data-g]').forEach((b) => (b.onclick = () => show(b.dataset.g)));
   $('#tkgo').onclick = () => { if (!me) return (location.hash = '#/signin'); collocCards(pool.length ? pool : d.items, 10); };
   const f = $('#cfind'); f.oninput = () => { const v = f.value.trim().toLowerCase(), on = v.length > 1; $('#clist').hidden = !on; $('#cmain').hidden = on; if (on) $('#clist').innerHTML = d.items.filter((x) => (x.phrase + ' ' + x.uz).toLowerCase().includes(v)).slice(0, 40).map(row).join('') || `<p class="mute cno">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>`; };

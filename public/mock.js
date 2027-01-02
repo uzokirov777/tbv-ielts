@@ -94,9 +94,9 @@ function mkHero(list, fixed) {
 }
 let mkQuiz = 0; // eski (matnli) testlar uchun mashq qaysi testdan
 const mkName = (x) => { const part = String(x.part || '').replace(/^(Passage|Part) \d:?\s*/, ''), sk = { reading: 'Reading', listening: 'Listening', tkt: 'TKT' }[x.skill] || ''; return x.np > 1 && x.html ? [part || x.title, `${sk} ${x.title}, ${x.skill === 'reading' ? 'Passage' : 'Part'} ${x.pi + 1}`] : [x.title, sk]; };
-const mkItem = (x) => `<div class="mk ${x.now == null ? '' : x.now ? 'is-ok' : 'is-no'}"><p class="mk-q" lang="en"><b>${x.n}.</b> ${rich(x.q)}</p>
+const mkItem = (x, k = 0, all = []) => `<div class="mk ${x.now == null ? '' : x.now ? 'is-ok' : 'is-no'}">${x.instr && all[k - 1]?.instr !== x.instr ? `<p class="mute small mk-in" lang="en">${rich(x.instr)}</p>` : ''}<p class="mk-q" lang="en"><b>${x.n}.</b> ${rich(x.q)}</p>
   <p class="${x.now ? 'good' : 'bad'}">${x.now != null ? 'Hozirgi javobingiz' : 'Sizning javobingiz'}: <b>${esc(x.now != null ? x.mine : x.given) || "bo'sh"}</b></p>
-  ${x.now ? '' : `<p class="good">To'g'ri javob: <b>${esc(fullAns(x.answer, x.options))}</b></p>`}${x.explain ? `<p class="mute">${esc(x.explain)}</p>` : ''}</div>`;
+  ${x.now ? '' : `<p class="good">To'g'ri javob: <b>${esc(fullAns(x.answer, x.options))}</b></p>`}${x.explain ? `<p class="mute">${rich(x.explain)}</p>` : ''}</div>`;
 // xatolarni testning o'zida qayta ishlash
 async function fixRun(id, pi, max) { // max: eng ko'p uchraydigan turdan boshlab shuncha xato
   const all = (await api('mistakes')).filter((x) => x.html), f = store.get('mfilter') || '', here = all.filter((x) => x.quiz === id && x.pi === pi);
@@ -181,7 +181,7 @@ async function mistakesPractice(all) {
         ${reading ? `<div class="panel passage"><h3>${esc(part.title)}</h3><div class="pre">${esc(part.text.trim())}</div></div>` : ''}
         <form class="panel mk-card" id="mf"><div class="mk-meta"><span class="badge">${esc(x.type)}</span><span class="mute">${esc(x.title)}, ${x.n}-savol</span></div>
           ${x.skill === 'listening' && t?.audio?.length ? `<p class="mute small">Audio (kerakli joyni topib tinglang):</p>${t.audio.map((a) => `<audio controls preload="none" src="/audio/${esc(a)}" style="width:100%"></audio>`).join('')}` : ''}
-          <p class="mk-q">${rich(x.q)}</p>${input}
+          ${x.instr ? `<p class="mk-in" lang="en">${rich(x.instr)}</p>` : ''}${x.text ? `<div class="tq-x" lang="en">${rich(x.text).replace(/\n/g, '<br>')}</div>` : ''}<p class="mk-q">${rich(x.q)}</p>${input}
           <p class="mute small">Oldingi javobingiz: <s>${esc(x.given) || '—'}</s></p>
           <div id="fb"></div>
           <div class="cta"><button class="primary" id="chk">Tekshirish</button><button type="button" id="skip">O'tkazib yuborish</button></div></form>
@@ -198,7 +198,7 @@ async function mistakesPractice(all) {
         const r = await api('mistakes/check', { quiz: x.quiz, idx: x.idx, answer: ans });
         if (r.ok) fixedN++;
         $('#fb').innerHTML = `<div class="fb ${r.ok ? 'ok' : 'no'}">${ic(r.ok ? 'check' : 'x', 18)}<div><b>${r.ok ? "To'g'ri! Daftardan o'chirildi." : "Yana xato."}</b>
-          ${r.ok ? '' : `<div>To'g'ri javob: <b>${esc(fullAns(r.answer, x.options))}</b></div>`}${r.explain ? `<div class="mute">${esc(r.explain)}</div>` : ''}</div></div>`;
+          ${r.ok ? '' : `<div>To'g'ri javob: <b>${esc(fullAns(r.answer, x.options))}</b></div>`}${r.explain ? `<div class="mute">${rich(r.explain)}</div>` : ''}</div></div>`;
         form.querySelectorAll('input').forEach((el) => (el.disabled = true));
         $('#chk').hidden = true;
         $('#skip').textContent = i === list.length - 1 ? 'Yakunlash' : 'Keyingi →';

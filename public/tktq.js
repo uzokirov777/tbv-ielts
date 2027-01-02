@@ -5,6 +5,7 @@ function tktQuiz(t) {
   const has = (i) => !!A['a' + i], cnt = () => Q.filter((_, i) => has(i)).length, of = (pi) => P[pi].items.map((_, j) => at[pi] + j), full = (pi) => of(pi).every(has), study = () => M?.mode === 'study', seen = (pi) => M?.c?.[pi];
   const wipe = () => { [key, mk, fk].forEach((k) => store.del(k)); store.del(key + ':t'); };
   const stop = () => { clock?.stop(); stopMarks?.(); offTools?.(); offMain?.(); clock = stopMarks = offTools = offMain = null; document.querySelector('.tz-s')?.remove(); removeEventListener('keydown', onKey); };
+  if (track !== 'tkt') { setTrack('tkt'); document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === 'tkt')); document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === 'tkt')); }
   cleanup = () => { stop(); document.body.classList.remove('in-exam'); };
   // --- boshlash sahifasi
   const intro = () => {
@@ -54,7 +55,7 @@ function tktQuiz(t) {
   const put = (i, v) => { A['a' + i] = v; store.set(key, A); TG?.HapticFeedback?.selectionChanged(); bar(); };
   const next = async () => {
     if (study() && !seen(cur)) {
-      if (busy) return; busy = true; try { const r = await api(`quizzes/${t.id}/check`, { part: cur, answers: of(cur).map((i) => A['a' + i] || '') }); M.c[cur] = r.rows; store.set(mk, M); const ok = r.rows.filter((x) => x.ok).length; buzz(ok === r.rows.length); draw(); toastT(`${r.rows.length} tadan ${ok} tasi to'g'ri`); $('.tz-2').scrollIntoView({ block: 'start' }); } catch (e) { ask(e.message, 'Yaxshi', 'Yopish'); } busy = false; return;
+      if (busy) return; busy = true; try { const r = await api(`quizzes/${t.id}/check`, { part: cur, answers: of(cur).map((i) => A['a' + i] || '') }); M.c[cur] = r.rows; of(cur).forEach((i, j) => { if (r.rows[j].given) A['a' + i] = r.rows[j].given; }); store.set(key, A); store.set(mk, M); const ok = r.rows.filter((x) => x.ok).length; buzz(ok === r.rows.length); draw(); toastT(`${r.rows.length} tadan ${ok} tasi to'g'ri`); $('.tz-2').scrollIntoView({ block: 'start' }); } catch (e) { ask(e.message, 'Yaxshi', 'Yopish'); } busy = false; return;
     }
     cur === P.length - 1 ? finish() : go(cur + 1);
   };

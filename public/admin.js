@@ -267,7 +267,7 @@ async function adminQuizzes() {
   htmlUploader($('#hup'));
   $('#freeForm').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/settings', { free: Object.fromEntries(new FormData(e.target)) }); adminQuizzes(); } catch (x) { $('#freeForm .err').textContent = x.message; } };
   $('#tkfile').onchange = async (e) => { const f = e.target.files[0], out = $('#tkres'); if (!f) return; try { const j = JSON.parse(await f.text()); if (j.topexams !== 'tkt') throw new Error('Bu TKT testlari fayli emas'); let a = 0, u = 0;
-    for (let i = 0; i < j.quizzes.length; i += 12) { out.textContent = `Yuklanmoqda: ${i} / ${j.quizzes.length}`; const r = await api('admin/tkt/import', { topexams: 'tkt', quizzes: j.quizzes.slice(i, i + 12) }); a += r.added; u += r.updated; }
+    for (let i = 0; i < j.quizzes.length; i += 12) { out.textContent = `Yuklanmoqda: ${i} / ${j.quizzes.length}`; const r = await api('admin/tkt/import', { topexams: 'tkt', quizzes: j.quizzes.slice(i, i + 12), last: i + 12 >= j.quizzes.length }); a += r.added; u += r.updated; }
     await adminQuizzes(); $('#tkres').textContent = `✓ ${a} ta test qo'shildi, ${u} tasi yangilandi.`; } catch (x) { out.textContent = x instanceof SyntaxError ? "Faylni o'qib bo'lmadi" : x.message; } };
   $('#quizForm').onsubmit = async (e) => {
     e.preventDefault();

@@ -930,14 +930,14 @@ async function drawCard(cv, a, pct, tkt, diff) {
   font(700, 62); c.fillStyle = '#fff'; const ws = a.snapshot.title.split(' '), L = ['']; ws.forEach((w) => { const t = (L.at(-1) + ' ' + w).trim(); c.measureText(t).width > W - 180 && L.at(-1) ? L.push(w) : (L[L.length - 1] = t); });
   if (L.length > 2) { L.length = 2; L[1] += '…'; } L.forEach((t, i) => c.fillText(t, 90, 484 + i * 76));
   const y0 = 484 + (L.length - 1) * 76, big = tkt ? pct + '%' : Number(a.band).toFixed(1);
-  font(700, 300); c.fillStyle = '#fdc741'; c.fillText(big, 76, y0 + 330); const bw = c.measureText(big).width;
+  font(700, big.length > 3 ? 226 : 300); c.fillStyle = '#fdc741'; c.fillText(big, 76, y0 + 330); const bw = c.measureText(big).width;
   font(600, 42); c.fillStyle = '#fff'; c.fillText(tkt ? "to'g'ri javoblar" : 'taxminiy band', 100 + bw, y0 + 250);
-  font(400, 38); c.fillStyle = '#dccfec'; c.fillText(`${R.total} tadan ${R.correct} tasi to'g'ri`, 100 + bw, y0 + 312);
-  const top = y0 + 410, n = R.rows.length, k = n <= 15 ? 5 : n <= 30 ? 7 : 8, gap = n <= 15 ? 26 : 18, pad = 54, bx = (W - 180 - pad * 2 - gap * (k - 1)) / k, d = Math.min(bx, n <= 15 ? 128 : 92), rows = Math.ceil(n / k), step = (W - 180 - pad * 2 - d) / (k - 1);
+  font(400, 38); c.fillStyle = '#dccfec'; c.fillText(tkt ? `${R.correct} / ${R.total}` : `${R.total} tadan ${R.correct} tasi to'g'ri`, 100 + bw, y0 + 312);
+  const top = y0 + 410, n = R.rows.length, k = n <= 15 ? 5 : n <= 30 ? 7 : n <= 50 ? 8 : 10, gap = n <= 15 ? 26 : n <= 50 ? 18 : 12, pad = n <= 50 ? 54 : 46, bx = (W - 180 - pad * 2 - gap * (k - 1)) / k, d = Math.min(bx, n <= 15 ? 128 : n <= 50 ? 92 : 60), rows = Math.ceil(n / k), step = (W - 180 - pad * 2 - d) / (k - 1);
   const ph = pad * 2 + rows * d + (rows - 1) * gap; rr(90, top, W - 180, ph, 48); c.fillStyle = 'rgba(255,255,255,.1)'; c.fill(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.2)'; c.stroke();
   c.textAlign = 'center'; c.textBaseline = 'middle'; font(600, Math.round(d * .36));
   R.rows.forEach((r, i) => { const x = 90 + pad + (i % k) * step + d / 2, y = top + pad + Math.floor(i / k) * (d + gap) + d / 2; c.beginPath(); c.arc(x, y, d / 2 - (r.ok ? 0 : 2), 0, 7); if (r.ok) { c.fillStyle = '#fdc741'; c.fill(); c.fillStyle = '#20142f'; } else { c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.45)'; c.stroke(); c.fillStyle = '#dccfec'; } c.fillText(String(r.n), x, y + 2); });
-  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; let y = top + ph + 84;
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; let y = top + ph + (n > 50 ? 66 : 84);
   if (diff > 0) { font(600, 42); c.fillStyle = '#fff'; c.fillText(tkt ? `O'tgan safargidan ${diff}% yuqori` : `O'tgan safargidan ${diff} band yuqori`, 90, y); }
   rr(90, 1660, W - 180, 124, 62); c.fillStyle = '#fdc741'; c.fill(); c.textAlign = 'center'; c.fillStyle = '#20142f'; font(700, 46); c.fillText('topexams.uz', W / 2, 1738);
   font(400, 30); c.fillStyle = '#c9b8de'; c.fillText('Mashq testi natijasi, rasmiy IELTS natijasi emas'.replace('IELTS', tkt ? 'TKT' : 'IELTS'), W / 2, 1836);
