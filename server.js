@@ -40,12 +40,14 @@ CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY, user_id INTEGER NOT 
 CREATE TABLE IF NOT EXISTS usage(user_id INTEGER, day TEXT, n INTEGER, PRIMARY KEY(user_id, day));
 `);
 db.exec('CREATE TABLE IF NOT EXISTS materials(id INTEGER PRIMARY KEY, section TEXT NOT NULL, title TEXT NOT NULL, body TEXT, file TEXT, name TEXT, created INTEGER)');
+db.exec('CREATE TABLE IF NOT EXISTS mat_done(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, mid INTEGER NOT NULL, created INTEGER, PRIMARY KEY(user_id, mid))');
 const FILES = path.join(DATA, 'files');
 fs.mkdirSync(FILES, { recursive: true });
 const OPEN = ['free-articles', 'podcasts', 'idp']; // premiumsiz bo'limlar
 const SECTIONS = [...OPEN, 'lessons', 'cd-tests', 'support', 'collocations', 'books', 'writing-questions', 'shadowing', 'articles', 'listening', 'bonus'];
 const FILE_TYPES = { '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.zip': 'application/zip' };
 const MAX_FILE = IS_CF ? 95e6 : 200e6; // Cloudflare bir so'rovda 100 MB gacha qabul qiladi
+const fileSign = (id, uid, till) => { let key = getSetting('filekey'); if (!key) q('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run('filekey', (key = crypto.randomBytes(32).toString('hex'))); return crypto.createHmac('sha256', key).update(`${id}.${uid}.${till}`).digest('hex'); };
 const isPremium = (u) => !!u && (!!u.is_admin || u.premium_until > Date.now());
 db.exec(`
 CREATE TABLE IF NOT EXISTS quizzes(id INTEGER PRIMARY KEY, skill TEXT NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL, premium INTEGER DEFAULT 0, real_exam INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, created INTEGER);
@@ -1118,7 +1120,7 @@ const movedTo = () => (IS_CF ? '' : getSetting('moved_to')); // eski server: ko'
 const botLive = () => (IS_CF ? !!getSetting('bot_live') : !movedTo());
 const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
 // ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
-const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts', 'tkt_practice', 'tkt_reports', 'tkt_rev'];
+const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts', 'tkt_practice', 'tkt_reports', 'tkt_rev', 'mat_done'];
 const migSign = (ts, body) => crypto.createHmac('sha256', BOT_TOKEN).update(`migrate.${ts}.`).update(crypto.createHash('sha256').update(body).digest('hex')).digest('hex');
 const enterSign = (uid, ts) => crypto.createHmac('sha256', BOT_TOKEN).update(`enter.${uid}.${ts}`).digest('hex');
 async function migrateOut(to, user, dry) {
@@ -1405,14 +1407,29 @@ async function api(req, res, url) {
       admin(); await readJson(req);
       q('UPDATE tests SET hidden=1 WHERE id=?').run(id);
       return send(res, 200, { ok: true });
-    case 'GET /api/materials': {
-      return send(res, 200, q('SELECT id,section,title,body,name,file IS NOT NULL AS hasFile,created FROM materials ORDER BY id DESC').all()
-        .filter((m) => isPremium(user) || (OPEN.includes(m.section) && (user || m.section === 'idp'))));
+    case 'GET /api/materials': { // "Day 2" "Day 10" dan oldin tursin: nomi bo'yicha, raqamlar son sifatida
+      const seen = new Set(user ? q('SELECT mid FROM mat_done WHERE user_id=?').all(user.id).map((r) => r.mid) : []);
+      return send(res, 200, q('SELECT id,section,title,body,name,file IS NOT NULL AS hasFile,created FROM materials').all()
+        .filter((m) => isPremium(user) || (OPEN.includes(m.section) && (user || m.section === 'idp')))
+        .sort((x, y) => x.title.localeCompare(y.title, 'en', { numeric: true, sensitivity: 'base' }) || x.id - y.id).map((m) => ({ ...m, done: seen.has(m.id) })));
+    }
+    case 'POST /api/materials/:id/done': {
+      need(); const b = await readJson(req), m = q('SELECT section FROM materials WHERE id=?').get(id) || fail(404, 'Fayl topilmadi');
+      if (!isPremium(user) && !OPEN.includes(m.section)) fail(403, "Bu fayl faqat Premium olganlar uchun");
+      if (b.on === false) q('DELETE FROM mat_done WHERE user_id=? AND mid=?').run(user.id, id); else q('INSERT OR IGNORE INTO mat_done VALUES(?,?,?)').run(user.id, id, Date.now());
+      return send(res, 200, { ok: true });
+    }
+    case 'POST /api/files/:id/link': { // Telegram ichida fayl tashqi brauzerda ochiladi, u yerda odam kirmagan bo'ladi: 15 daqiqalik havola
+      need(); await readJson(req); const m = q('SELECT section FROM materials WHERE id=? AND file IS NOT NULL').get(id) || fail(404, 'Fayl topilmadi');
+      if (!isPremium(user) && !OPEN.includes(m.section)) fail(403, "Bu fayl faqat Premium olganlar uchun");
+      const till = Date.now() + 9e5; return send(res, 200, { url: `/api/files/${id}?k=${user.id}.${till}.${fileSign(id, user.id, till)}` });
     }
     case 'GET /api/files/:id': {
-      need();
+      let who = user; const k = /^(\d+)\.(\d+)\.([a-f0-9]{64})$/.exec(url.searchParams.get('k') || '');
+      if (!who && k && Number(k[2]) > Date.now() && crypto.timingSafeEqual(Buffer.from(k[3]), Buffer.from(fileSign(id, k[1], k[2])))) who = q('SELECT * FROM users WHERE id=?').get(Number(k[1]));
+      if (!who) fail(401, k ? "Havola muddati tugadi. Saytga qaytib, faylni qayta oching." : 'Avval saytga kiring');
       const m = q('SELECT * FROM materials WHERE id=? AND file IS NOT NULL').get(id) || fail(404, 'Fayl topilmadi');
-      if (!isPremium(user) && !OPEN.includes(m.section)) fail(403, "Bu fayl faqat Premium olganlar uchun");
+      if (!isPremium(who) && !OPEN.includes(m.section)) fail(403, "Bu fayl faqat Premium olganlar uchun");
       return sendFile(req, res, path.join(FILES, m.file), m.name);
     }
     case 'POST /api/admin/posts': {
@@ -1438,14 +1455,17 @@ async function api(req, res, url) {
           for await (const chunk of source) { if ((size += chunk.length) > MAX_FILE) fail(413, 'Fayl juda katta (' + MAX_FILE / 1e6 + ' MB gacha)'); yield chunk; }
         }, fs.createWriteStream(full));
       } catch (e) { fs.rmSync(full, { force: true }); throw e; }
-      q('INSERT INTO materials(section,title,file,name,created) VALUES(?,?,?,?,?)').run(section, path.basename(name, ext), file, name, Date.now());
-      return send(res, 200, { ok: true });
+      // shu bo'limda shu nomli fayl bor bo'lsa, nusxa ochilmaydi: fayl almashadi, o'quvchining belgisi saqlanadi
+      const old = q('SELECT id, file FROM materials WHERE section=? AND name=? AND file IS NOT NULL').get(section, name);
+      if (old) { q('UPDATE materials SET file=? WHERE id=?').run(file, old.id); fs.rmSync(path.join(FILES, old.file), { force: true }); }
+      else q('INSERT INTO materials(section,title,file,name,created) VALUES(?,?,?,?,?)').run(section, path.basename(name, path.extname(name)), file, name, Date.now());
+      return send(res, 200, { ok: true, updated: !!old });
     }
     case 'POST /api/admin/materials/:id/delete': {
       admin(); await readJson(req);
       const m = q('SELECT file FROM materials WHERE id=?').get(id);
       if (m?.file) fs.rmSync(path.join(FILES, m.file), { force: true });
-      q('DELETE FROM materials WHERE id=?').run(id);
+      q('DELETE FROM materials WHERE id=?').run(id); q('DELETE FROM mat_done WHERE mid=?').run(id);
       return send(res, 200, { ok: true });
     }
     case 'GET /api/profile': {

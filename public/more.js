@@ -81,14 +81,31 @@ const PERKS = [
   ['paper', '42-Day Article Challenge', "Har kuni New Scientist'dan bitta maqola"],
   ['mic', 'Shadowing marafoni', '30 kun talaffuz va ohang ustida ishlaysiz'],
 ];
-const premiumBanner = () => `<a class="plock" href="${me ? '#/practice/premium' : '#/signin'}">${ic('lock', 18)}<span><b>Bu bo'lim Premium bilan ochiladi</b><small>${me ? "Obuna bo'lsangiz, hammasi shu yerda ochiladi" : 'Avval saytga kiring'}</small></span><span class="go">${me ? "Tariflarni ko'rish" : 'Kirish'}</span></a>`;
+const premiumBanner = (n) => `<a class="plock" href="${me ? '#/practice/premium' : '#/signin'}">${ic('lock', 18)}<span><b>${n ? `${n} ta material Premium bilan ochiladi` : "Bu bo'lim Premium bilan ochiladi"}</b><small>${me ? "Obuna bo'lsangiz, hammasi shu yerda ochiladi" : 'Avval saytga kiring'}</small></span><span class="go">${me ? "Tariflarni ko'rish" : 'Kirish'}</span></a>`;
 const skillTabs = () => '';
 const tabHero = (k) => { const t = TABS.find((x) => x[0] === k); return pHero('', SECTIONS.find((s) => s[0] === (TAB_SECTION[k] || k))?.[2] || t[1], TAB_DESC[k]); };
+// Material qatori: fayl ochiladi, audio shu yerda eshitiladi. Ochilgani "ko'rildi" deb belgilanadi, belgini qo'lda ham o'zgartirsa bo'ladi
+const matKind = (m) => { const x = (m.name || '').split('.').pop().toLowerCase(); return !m.hasFile ? ['notebook', 'Matn'] : /^(mp3|m4a|ogg)$/.test(x) ? ['listening', 'Audio'] : x === 'mp4' ? ['practice', 'Video'] : /^(jpg|jpeg|png)$/.test(x) ? ['notebook', 'Rasm'] : ['reading', x.toUpperCase()]; };
+const matBar = (n, all) => `<i><i style="width:${(n / all) * 100}%"></i></i><span><b>${n}/${all}</b> ko'rildi</span>`;
+const matList = (items) => { const n = items.filter((m) => m.done).length, nx = items.find((m) => !m.done);
+  return items.length ? `${items.length > 2 ? `<div class="mt-bar">${matBar(n, items.length)}</div>` : ''}<div class="mts">${items.map((m) => { const [i, k] = matKind(m), media = ['Audio', 'Video', 'Matn'].includes(k);
+    return `<div class="mt${m.done ? ' ok' : ''}${m === nx && items.length > 2 ? ' now' : ''}" data-mt="${m.id}">${ib(i)}<div class="mt-n"><b data-raw>${esc(m.title)}</b><small>${k}</small></div>${media ? '' : `<a class="btn mt-o" href="/api/files/${m.id}" target="_blank" rel="noopener" data-file="${m.id}">${/^(DOCX|ZIP)$/.test(k) ? 'Yuklab olish' : 'Ochish'}</a>`}<button type="button" class="mt-c" aria-pressed="${!!m.done}" aria-label="Ko'rildi">${ic('check', 18)}</button>${media ? `<div class="mt-m">${mediaOf(m)}</div>` : ''}</div>`; }).join('')}</div>` : ''; };
+const matSet = (el, on) => { if (el.classList.contains('ok') === on) return; el.classList.toggle('ok', on); el.querySelector('.mt-c').setAttribute('aria-pressed', on);
+  const box = el.parentElement, all = [...box.children], bar = box.previousElementSibling; all.forEach((x) => x.classList.remove('now')); if (all.length > 2) all.find((x) => !x.classList.contains('ok'))?.classList.add('now');
+  if (bar?.classList.contains('mt-bar')) bar.innerHTML = matBar(all.filter((x) => x.classList.contains('ok')).length, all.length);
+  api(`materials/${el.dataset.mt}/done`, { on }).catch(() => {}); };
+document.addEventListener('click', async (e) => {
+  const c = e.target.closest?.('.mt-c'); if (c) { const el = c.closest('.mt'); return matSet(el, !el.classList.contains('ok')); }
+  const a = e.target.closest?.('a[data-file]'); if (!a) return;
+  if (a.closest('.mt')) matSet(a.closest('.mt'), true);
+  if (!TG?.openLink) return; // oddiy brauzerda havola o'zi ochiladi
+  e.preventDefault(); try { TG.openLink(location.origin + (await api(`files/${a.dataset.file}/link`, {})).url); } catch (x) { toastT(x.message); }
+});
+document.addEventListener('ended', (e) => { const el = e.target.closest?.('.mt'); if (el) matSet(el, true); }, true);
 async function materialsBlock(section) {
-  if (!me) return premiumBanner();
-  if (!me.premium) return premiumBanner();
+  if (!me?.premium) return premiumBanner(window.COUNTS?.[section]);
   const items = (await api('materials')).filter((m) => m.section === section);
-  return items.map((m) => `<div class="panel"><h3 style="margin-top:0">${esc(m.title)}</h3>${mediaOf(m)}</div>`).join('') || empty('reading', "Hozircha material yo'q", "Tayyorlanyapti, tez orada chiqadi.");
+  return matList(items) || empty('reading', "Hozircha material yo'q", "Tayyorlanyapti, tez orada chiqadi.");
 }
 async function sectionPage(k) {
   if (k === 'collocations') return collocPage();
@@ -98,10 +115,10 @@ async function sectionPage(k) {
   const html = await materialsBlock(TAB_SECTION[k] || k);
   if (!$('#mat')) return;
   $('#mat').innerHTML = html;
-  const items = $$('#mat > .panel');
+  const items = $$('#mat .mt');
   if (items.length > 4) {
     $('#mat').insertAdjacentHTML('beforebegin', `<div class="tools"><input id="mfind" placeholder="Material qidirish"><span class="mute">${items.length} ta material</span></div>`);
-    $('#mfind').oninput = (e) => items.forEach((p) => (p.hidden = !p.textContent.toLowerCase().includes(e.target.value.toLowerCase())));
+    $('#mfind').oninput = (e) => items.forEach((p) => (p.hidden = !p.querySelector('b').textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())));
   }
 }
 const META = { listening: ['4 part', '40 savol', '30 daqiqa'], reading: ['3 passage', '40 savol', '60 daqiqa'], writing: ['2 task', '60 daqiqa', 'Taymer'], speaking: ['3 part', 'Savol-javob', 'Mashq savollari'] };

@@ -418,7 +418,7 @@ const mediaOf = (m) => {
   const url = '/api/files/' + m.id;
   if (/\.(mp3|m4a|ogg)$/i.test(m.name)) return `<audio controls preload="none" src="${url}" style="width:100%"></audio>`;
   if (/\.mp4$/i.test(m.name)) return `<video controls preload="none" src="${url}" style="max-width:100%"></video>`;
-  return `<div><a class="btn" href="${url}" target="_blank" rel="noopener">${/\.(docx|zip)$/i.test(m.name) ? 'Yuklab olish' : 'Ochish'}</a></div>`;
+  return `<div><a class="btn" href="${url}" target="_blank" rel="noopener" data-file="${m.id}">${/\.(docx|zip)$/i.test(m.name) ? 'Yuklab olish' : 'Ochish'}</a></div>`;
 };
 
 const SECTION_IC = { 'cd-tests': 'practice', support: 'club', collocations: 'words', books: 'reading', 'writing-questions': 'writing', shadowing: 'speaking', articles: 'free-articles', listening: 'listening', bonus: 'premium' };

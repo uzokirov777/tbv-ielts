@@ -170,12 +170,12 @@ async function adminMaterials() {
   const all = await api('materials');
   app.innerHTML = `${adminTabs('materials')}
   <div class="panel"><label>Bo'lim</label><select id="section">${[...SECTIONS, ['free-articles', '', 'Articles (ochiq)'], ['podcasts', '', 'Podcast (ochiq)'], ['lessons', '', 'Lessons (premium)'], ['idp', '', "IDP / imtihon sanalari (ochiq)"]].map(([k, , n]) => `<option value="${k}">${n}</option>`).join('')}</select>
-    <label>Fayllar (bir nechtasini birga tanlash mumkin: PDF, HTML, MP3, MP4, rasm, DOCX, ZIP)</label><input type="file" id="files" multiple>
+    <label>Fayllar (bir nechtasini birga tanlash mumkin: PDF, HTML, MP3, MP4, rasm, DOCX, ZIP; har biri 95 MB gacha)</label><input type="file" id="files" multiple>
     <button class="primary wide" id="upload">Fayllarni yuklash</button><div class="mute" id="state"></div></div>
   <form class="panel"><label>Yoki matnli post: sarlavha</label><input name="title" required><label>Matn</label><textarea name="body" rows="6" required></textarea>
     <button class="primary wide">Postni qo'shish (yuqorida tanlangan bo'limga)</button></form>
   <div class="err"></div>
-  ${all.map((m) => `<div class="panel row"><span>${esc(m.title)}<br><span class="mute">${esc(SECTIONS.find((s) => s[0] === m.section)?.[2] || m.section)}</span></span><button data-del="${m.id}">O'chirish</button></div>`).join('')}`;
+  ${[...new Set(all.map((m) => m.section))].map((k) => { const l = all.filter((m) => m.section === k); return `<details class="panel"${k === store.get('admin:section') ? ' open' : ''}><summary><b>${esc(SECTIONS.find((s) => s[0] === k)?.[2] || k)}</b> <span class="mute">${l.length} ta</span></summary>${l.map((m) => `<div class="row" style="padding:8px 0"><span>${esc(m.title)}</span><button data-del="${m.id}">O'chirish</button></div>`).join('')}</details>`; }).join('')}`;
   const sel = $('#section');
   sel.value = store.get('admin:section') || SECTIONS[0][0];
   sel.onchange = () => store.set('admin:section', sel.value);
@@ -183,15 +183,16 @@ async function adminMaterials() {
     const files = [...$('#files').files];
     if (!files.length) return;
     e.target.disabled = true;
-    const errors = [];
+    const errors = []; let add = 0, upd = 0;
     for (const [i, f] of files.entries()) {
       $('#state').textContent = `Yuklanmoqda ${i + 1}/${files.length}: ${f.name}`;
       try {
         const r = await fetch(`/api/admin/upload?section=${sel.value}&name=${encodeURIComponent(f.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
-        if (!r.ok) errors.push(f.name + ': ' + (await r.json()).error);
+        const j = await r.json(); if (!r.ok) errors.push(f.name + ': ' + j.error); else if (j.updated) upd++; else add++;
       } catch { errors.push(f.name + ': yuklanmadi'); }
     }
     await adminMaterials();
+    $('#state').textContent = `${add} ta fayl qo'shildi${upd ? `, ${upd} tasi yangilandi` : ''}${errors.length ? `, ${errors.length} tasi yuklanmadi` : ''}.`;
     $('.err').textContent = errors.join('; ');
   };
   $('form').onsubmit = async (e) => {
