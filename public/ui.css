@@ -1163,3 +1163,4 @@ body{overflow-x:clip}#app .mx.tkh,.mx.tkh{max-width:none;width:auto}.tkh .tkh-s+
 @media(min-width:821px){#app .cmodes:has(>.cmode:nth-child(4):last-child){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#app .cmodes:has(>.cmode:nth-child(4):last-child)>.cmode{width:auto;max-width:none}}
 #app .mx.solo{grid-template-columns:minmax(0,1fr)}#app .mx.solo>div:not([aria-hidden]){max-width:760px}
 #app .mx.solo>div:not([aria-hidden])>p{max-width:660px;text-wrap:pretty}
+.site-foot>.sf-t:first-child,body:not(.guest) .site-foot>.sf-t:first-child{display:flex;flex:1 0 100%;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 28px}body:not(.guest) .sf-t>b{display:none}.sf-t .links{gap:6px 18px}.site-foot p{max-width:none}
