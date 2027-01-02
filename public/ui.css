@@ -1161,3 +1161,5 @@ body{overflow-x:clip}#app .mx.tkh,.mx.tkh{max-width:none;width:auto}.tkh .tkh-s+
 @media(max-width:900px){.tkrg-w{grid-template-columns:1fr}}@media(max-width:640px){#app .tkgt{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:18px}.tkgt em{grid-column:1/-1;justify-content:center}.tkgt>i{width:50px;height:50px;border-radius:16px}.tkrg-s{flex-direction:column}.tkrg-s li{align-self:flex-start}}
 #tkclaim .bn-up .ic{transform:scaleY(-1)}
 @media(min-width:821px){#app .cmodes:has(>.cmode:nth-child(4):last-child){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#app .cmodes:has(>.cmode:nth-child(4):last-child)>.cmode{width:auto;max-width:none}}
+#app .mx.solo{grid-template-columns:minmax(0,1fr)}#app .mx.solo>div:not([aria-hidden]){max-width:760px}
+#app .mx.solo>div:not([aria-hidden])>p{max-width:660px;text-wrap:pretty}
