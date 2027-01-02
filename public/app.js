@@ -559,7 +559,7 @@ async function route() {
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    tkt: () => (a === 'mashq' ? (b && !/^m[123]$/.test(b) ? tktDrillRun(decodeURIComponent(b), /^m[123]$/.test(c) ? c : '') : tktDrills(b)) : a === 'terms' ? tktTerms() : tktModule(/^m[123]$/.test(a) ? a : (me && (store.get(tkKey())?.mod || store.get('tktmod'))) || 'm1')), typing: typingPage, words: wordsPage, topic: () => topicPage(a), profile: profilePage, plan: planPage, start: () => startPage(a), 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: () => (a === 'mashq' ? (b && !/^m[123]$/.test(b) ? tktDrillRun(decodeURIComponent(b), /^m[123]$/.test(c) ? c : '') : tktDrills(b)) : a === 'terms' ? tktTerms() : tktModule(/^m[123]$/.test(a) ? a : (me && (tkGoal() || store.get('tktmod'))) || 'm1')), typing: typingPage, words: wordsPage, topic: () => topicPage(a), profile: profilePage, plan: planPage, start: () => startPage(a), 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), fix: () => (me ? fixRun(+a, +b || 0, +c || 0) : signin()), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: () => examPage('idp'), bc: () => examPage('bc'),
     practice: async () => { if (!a) return hubPage();

@@ -40,14 +40,15 @@ module.exports = ({ db, q, str, fail, isCorrect, quizItems, shut, addPts, tday, 
   function submitted(uid, quiz, rows) { revSeed(uid); rows.forEach((r, i) => { if (!r.ok && r.given) revAdd(uid, quiz, i); }); }
   // bu imkoniyat chiqqunga qadar qilingan xatolar: bir marta, kuniga 15 tadan taqsimlanadi
   function revSeed(uid) { if (q('SELECT 1 FROM tkt_rev WHERE user_id=? LIMIT 1').get(uid)) return; mistakes(uid).filter((x) => x.skill === 'tkt' && x.given).slice(0, 150).forEach((x, i) => { revAdd(uid, x.quiz, x.idx); q('UPDATE tkt_rev SET due=? WHERE user_id=? AND quiz_id=? AND idx=?').run(Math.max(day(), day(x.created) + 864e5) + Math.floor(i / 15) * 864e5, uid, x.quiz, x.idx); }); }
-  const dueOf = (user) => q('SELECT r.quiz_id, r.idx, z.id, z.skill, z.premium FROM tkt_rev r JOIN quizzes z ON z.id=r.quiz_id AND z.hidden=0 WHERE r.user_id=? AND r.due<=? ORDER BY r.due, r.stage DESC, r.quiz_id, r.idx').all(user.id, Date.now()).filter((r) => !shut(r, user));
+  const quizM = () => new Map(all().map((x) => [x.quiz, x.m])); // daraja testi modulga bog'lanmagan, uning xatolari hamma modulda chiqadi
+  const dueOf = (user, mod = '', M = mod && quizM()) => q('SELECT r.quiz_id, r.idx, z.id, z.skill, z.premium FROM tkt_rev r JOIN quizzes z ON z.id=r.quiz_id AND z.hidden=0 WHERE r.user_id=? AND r.due<=? ORDER BY r.due, r.stage DESC, r.quiz_id, r.idx').all(user.id, Date.now()).filter((r) => !shut(r, user) && (!mod || (M.get(r.quiz_id) || mod) === mod));
   function pick(user, { type, mod, n, rev }) {
     const s = seenOf(user.id), lock = new Map(), closed = (id) => { if (!lock.has(id)) { const t = q('SELECT id, skill, premium FROM quizzes WHERE id=? AND hidden=0').get(id); lock.set(id, !t || shut(t, user)); } return lock.get(id); };
     const take = (list, k, used) => { // avval umuman ko'rilmagan savollar, keyingi testlardan: oldingi testlar o'quvchi uchun yangi qolsin
       const rank = (x) => { const p = s.prac.get(x.quiz + ':' + x.idx); return p ? (p.ok ? 3e3 : 2e3) + p.created / 1e13 : s.done.has(x.quiz) ? 1e3 : x.no >= 21 ? 0 : 500; };
       const out = []; for (const x of list.filter((y) => !closed(y.quiz)).map((y) => [rank(y) + Math.random() * 100, y]).sort((a, b) => a[0] - b[0])) { if (out.length >= k) break; if (used.has(x[1].q)) continue; used.add(x[1].q); out.push(x[1]); } return out; };
     const used = new Set(), pool = all().filter((x) => !mod || x.m === mod); let res, types;
-    if (rev) { revSeed(user.id); res = dueOf(user).slice(0, 15).map((r) => ({ quiz: r.quiz_id, idx: r.idx })); types = []; }
+    if (rev) { revSeed(user.id); res = dueOf(user, mod).slice(0, 15).map((r) => ({ quiz: r.quiz_id, idx: r.idx })); types = []; }
     else if (type) { types = [type]; res = take(pool.filter((x) => x.type === type), n, used); }
     else { const w = weakOf(user.id, mod); types = w.length ? w.map((x) => x.type) : [...new Set(pool.map((x) => x.type))].sort(() => Math.random() - 0.5).slice(0, 5); res = types.flatMap((t) => take(pool.filter((x) => x.type === t), Math.ceil(n / types.length), used)).slice(0, n); }
     const D = new Map(), load = (id) => { if (!D.has(id)) { const t = q('SELECT title, data FROM quizzes WHERE id=?').get(id), d = JSON.parse(t.data); D.set(id, { title: t.title, rows: d.parts.flatMap((p) => p.items.map((x) => ({ x, p }))) }); } return D.get(id); };
@@ -60,10 +61,10 @@ module.exports = ({ db, q, str, fail, isCorrect, quizItems, shut, addPts, tday, 
     const again = revStep(user.id, quiz, idx, ok); const day0 = Date.parse(tday(now)) - 5 * 36e5, got = q("SELECT COUNT(*) n FROM points WHERE user_id=? AND kind='tktp' AND created>=?").get(user.id, day0).n;
     return { ok, again, answer: x.answers[0], explain: x.explain || null, pts: ok && got < MAX ? addPts(user.id, 'tktp', quiz + ':' + idx, 1, null, now) : 0 };
   }
-  function today(user) {
-    const uid = user.id; revSeed(uid); const due = dueOf(user).length;
+  function today(user, mod = '') {
+    const uid = user.id; revSeed(uid); const due = dueOf(user, mod).length, T = mod ? topics(user, mod) : [];
     const now = Date.now(), t0 = Date.parse(tday(now)) - 5 * 36e5, n = (sql, ...a) => q(sql).get(...a).n;
-    return { due, reviewed: n('SELECT COUNT(*) n FROM tkt_rev WHERE user_id=? AND last>=?', uid, t0), tests: n("SELECT COUNT(*) n FROM attempts WHERE user_id=? AND skill='tkt' AND created>=?", uid, t0), practice: n('SELECT COUNT(*) n FROM tkt_practice WHERE user_id=? AND created>=?', uid, t0), fixed: n('SELECT COUNT(*) n FROM fixed WHERE user_id=? AND created>=?', uid, t0), terms: q('SELECT n FROM colloc_days WHERE user_id=? AND day=?').get(uid, tday(now))?.n || 0, weak: weakOf(uid, '').map((x) => ({ type: x.type, pct: x.pct, m: x.m })) };
+    return { due, reviewed: n('SELECT COUNT(*) n FROM tkt_rev WHERE user_id=? AND last>=?', uid, t0), tests: n("SELECT COUNT(*) n FROM attempts WHERE user_id=? AND skill='tkt' AND created>=?", uid, t0), practice: n('SELECT COUNT(*) n FROM tkt_practice WHERE user_id=? AND created>=?', uid, t0), fixed: n('SELECT COUNT(*) n FROM fixed WHERE user_id=? AND created>=?', uid, t0), terms: q('SELECT n FROM colloc_days WHERE user_id=? AND day=?').get(uid, tday(now))?.n || 0, types: T.length, strong: T.filter((t) => t.seen >= 5 && t.pct >= 70).length, weak: weakOf(uid, mod).map((x) => ({ type: x.type, pct: x.pct, m: x.m })) };
   }
   // mashqda topilmagan savollar ham xatolar daftariga tushadi
   const practiced = (uid) => q('SELECT quiz_id, idx, ok, given, created FROM tkt_practice WHERE user_id=?').all(uid);

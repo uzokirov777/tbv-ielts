@@ -130,7 +130,7 @@ async function fixRun(id, pi, max) { // max: eng ko'p uchraydigan turdan boshlab
 async function mistakesPage(mode) {
   if (!me) return signin();
   const [every, fixed] = await Promise.all([api('mistakes'), api('mistakes/fixed').catch(() => ({ n: 0 }))]);
-  const tk = track === 'tkt', mine = every.filter((x) => (x.skill === 'tkt') === tk), inMod = (x, k) => !k || tkRowMod(x, [x.type]) === k, list = tk ? mine.filter((x) => inMod(x, tkMod)) : mine;
+  const tk = track === 'tkt', mine = every.filter((x) => (x.skill === 'tkt') === tk), inMod = (x, k) => !k || tkRowMod(x, [x.type]) === k; if (tk) tkInit((g) => mine.some((x) => inMod(x, g))); const list = tk ? mine.filter((x) => inMod(x, tkMod)) : mine;
   if (mode === 'practice') return mistakesPractice(list);
   let filter = store.get('mfilter') || '';
   if (filter && !list.some((x) => typeKey(x.type) === filter)) filter = '';
@@ -148,7 +148,7 @@ async function mistakesPage(mode) {
           <details><summary>${x.total && x.html && !filter ? `${x.total} savoldan ` : ''}<b>${g.length} ta xato</b><span class="mk-ns">${g.map((y) => `<i class="${y.given ? '' : 'e'}">${y.n}</i>`).join('')}</span></summary>${g.map(mkItem).join('')}</details></section>`; }).join('')}`
       : tk && mine.length ? empty('check', `Module ${tkMod[1]} da xato yo'q`, "Bu moduldan test ishlasangiz, xatolaringiz shu yerda chiqadi.", `<a class="btn primary" href="#/tkt/${tkMod}">Testlarni ochish</a>`) : empty('check', "Xatolar daftari bo'sh", "Bitta test ishlang, xato qilgan savollaringiz shu yerda chiqadi.", go(track === 'tkt' ? 'tterms' : 'reading'))}`;
     $$('[data-q]').forEach((b) => (b.onclick = () => { mkQuiz = +b.dataset.q; }));
-    $$('[data-km]').forEach((b) => (b.onclick = () => { tkMod = b.dataset.km; store.set('mfilter', ''); mistakesPage(); }));
+    $$('[data-km]').forEach((b) => (b.onclick = () => { tkPin(b.dataset.km); store.set('mfilter', ''); mistakesPage(); }));
     $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; store.set('mfilter', filter); draw(); }));
   };
   draw();

@@ -47,6 +47,7 @@ const OPEN = ['free-articles', 'podcasts', 'idp']; // premiumsiz bo'limlar
 const SECTIONS = [...OPEN, 'lessons', 'cd-tests', 'support', 'collocations', 'books', 'writing-questions', 'shadowing', 'articles', 'listening', 'bonus'];
 const FILE_TYPES = { '.pdf': 'application/pdf', '.html': 'text/html; charset=utf-8', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.zip': 'application/zip' };
 const MAX_FILE = IS_CF ? 95e6 : 200e6; // Cloudflare bir so'rovda 100 MB gacha qabul qiladi
+const tkM = (m) => (/^m[123]$/.test(m || '') ? m : ''); // TKT moduli: m1, m2, m3
 const fileSign = (id, uid, till) => { let key = getSetting('filekey'); if (!key) q('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run('filekey', (key = crypto.randomBytes(32).toString('hex'))); return crypto.createHmac('sha256', key).update(`${id}.${uid}.${till}`).digest('hex'); };
 const isPremium = (u) => !!u && (!!u.is_admin || u.premium_until > Date.now());
 db.exec(`
@@ -1078,10 +1079,10 @@ function eveningNudge(day) {
   for (const u of tk) {
     q('UPDATE users SET nudge_day=? WHERE id=?').run(day, u.id);
     try {
-      const t = TKT.today(u), s = streakOf(u.id); if (t.tests || t.practice >= 10) continue; // bugun ishlagan
-      let left = null; try { const v = q('SELECT v FROM drafts WHERE user_id=? AND k=?').get(u.id, `tktexam:${u.tg_name || u.username}:`)?.v, d = v && JSON.parse(v)?.date; if (d) left = Math.round((Date.parse(d) - Date.parse(day)) / 864e5); } catch {} if (left != null && left <= 0) continue;
-      const head = !s.today && s.streak >= 2 ? `🔥 ${s.streak} kundan beri uzmay kelyapsiz, bugun ham uzilib qolmasin!` : left != null ? `🎓 TKT imtihoniga ${left} kun qoldi.` : '🎓 Bugun TKT uchun hali ishlamadingiz.';
-      sendQueue.push([tgIdOf(u.username), `${head}\n\n${t.weak[0] ? `Eng qiynalayotgan mavzungiz: ${t.weak[0].type}, ${t.weak[0].pct}%.` : "Bitta mavzudan boshlang."} 10 ta savol, 5–7 daqiqa yetadi.${t.due ? `\n\n🔁 ${Math.min(15, t.due)} ta eski xatoni takrorlash vaqti keldi.` : ''}\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn('Mashqni boshlash', '#/tkt/mashq')]);
+      let left = null, mod = ''; try { const v = q('SELECT v FROM drafts WHERE user_id=? AND k=?').get(u.id, `tktexam:${u.tg_name || u.username}:`)?.v, g = v && JSON.parse(v), d = g?.date; mod = tkM(g?.mod); if (d) left = Math.round((Date.parse(d) - Date.parse(day)) / 864e5); } catch {} if (left != null && left <= 0) continue;
+      const t = TKT.today(u, mod), s = streakOf(u.id), mn = mod ? `Module ${mod[1]}` : ''; if (t.tests || t.practice >= 10) continue; // bugun ishlagan
+      const head = !s.today && s.streak >= 2 ? `🔥 ${s.streak} kundan beri uzmay kelyapsiz, bugun ham uzilib qolmasin!` : left != null ? `🎓 TKT${mn ? ' ' + mn : ''} imtihoniga ${left} kun qoldi.` : `🎓 Bugun ${mn || 'TKT'} uchun hali ishlamadingiz.`;
+      sendQueue.push([tgIdOf(u.username), `${head}\n\n${t.weak[0] ? `Eng qiynalayotgan mavzungiz: ${t.weak[0].type}, ${t.weak[0].pct}%.` : "Bitta mavzudan boshlang."} 10 ta savol, 5–7 daqiqa yetadi.${t.due ? `\n\n🔁 ${Math.min(15, t.due)} ta eski xatoni takrorlash vaqti keldi.` : ''}\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn('Mashqni boshlash', '#/tkt/mashq' + (mod ? (t.weak[0] ? '/zaif/' : '/') + mod : ''))]);
     } catch (e) { console.error('TKT eslatma:', e.message); }
   }
   if (rows.length || tk.length) pumpQueue();
@@ -1642,10 +1643,10 @@ async function api(req, res, url) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
       return res.end(page);
     }
-    case 'GET /api/tkt/topics': { const m = url.searchParams.get('mod') || ''; return send(res, 200, { topics: TKT.topics(user, /^m[123]$/.test(m) ? m : ''), weak: user ? TKT.weakOf(user.id, /^m[123]$/.test(m) ? m : '').map((x) => ({ type: x.type, pct: x.pct })) : [] }); }
+    case 'GET /api/tkt/topics': { const m = url.searchParams.get('mod') || ''; return send(res, 200, { topics: TKT.topics(user, /^m[123]$/.test(m) ? m : ''), weak: user ? TKT.weakOf(user.id, tkM(url.searchParams.get('goal')) || tkM(m)).map((x) => ({ type: x.type, pct: x.pct })) : [] }); }
     case 'GET /api/tkt/practice': { need(); await needChannel(user); const m = url.searchParams.get('mod') || ''; return send(res, 200, TKT.pick(user, { type: str(url.searchParams.get('type'), 60), mod: /^m[123]$/.test(m) ? m : '', n: Math.min(20, Math.max(5, Number(url.searchParams.get('n')) || 10)), rev: url.searchParams.get('rev') === '1' })); }
     case 'POST /api/tkt/practice': need(); return send(res, 200, TKT.check(user, await readJson(req)));
-    case 'GET /api/tkt/today': need(); return send(res, 200, TKT.today(user));
+    case 'GET /api/tkt/today': need(); return send(res, 200, TKT.today(user, tkM(url.searchParams.get('mod'))));
     case 'POST /api/tkt/report': need(); return send(res, 200, TKT.report(user, await readJson(req)));
     case 'GET /api/admin/reports': admin(); return send(res, 200, TKT.reports());
     case 'POST /api/admin/reports/:id/done': admin(); await readJson(req); q('UPDATE tkt_reports SET done=1 WHERE id=?').run(id); return send(res, 200, { ok: true });

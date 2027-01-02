@@ -20,8 +20,8 @@
     if (Object.hasOwn(EN, t)) r = EN[t];
     else { const dm = /^(\d{1,2})-([a-z]+)$/.exec(t), mo = dm && (EN[dm[2]] || (dm[2] === 'may' && 'May')); if (mo && /^[A-Z]/.test(mo)) r = `${dm[1]} ${mo}`; }
     const parts = r == null && deep < 2 ? t.split(/(?<=[.!?]) (?=[A-Z])/) : []; // bir nechta gap: har biri alohida
-    const pat = () => { for (const p of P) { const x = p.re.exec(t); if (x) { r = p.to.replace(/\{(\d+)\}/g, (_, n) => { const v = x[1 + p.ids.indexOf(n)] ?? ''; return tr(v, deep + 1); }); return; } } };
-    if (r == null && deep < 3) { if (parts.length > 1) { const q = parts.map((x) => tr(x, deep + 1)); if (q.every((x, i) => x !== parts[i])) r = q.join(' '); } if (r == null) pat(); }
+    const pat = (min = 0) => { for (const p of P) { if (p.n < min) return; const x = p.re.exec(t); if (x) { r = p.to.replace(/\{(\d+)\}/g, (_, n) => { const v = x[1 + p.ids.indexOf(n)] ?? ''; return tr(v, deep + 1); }); return; } } };
+    if (r == null && deep < 3) { if (parts.length > 1) pat(t.length * 0.7); if (r == null && parts.length > 1) { const q = parts.map((x) => tr(x, deep + 1)); if (q.every((x, i) => x !== parts[i])) r = q.join(' '); } if (r == null) pat(); }
     r = r == null ? s : m[1] + r.replace(/\b1 more correct answers/, '1 more correct answer').replace(ONE, (_, a, w) => `${a}1 ${w.slice(0, -1)}`) + m[3];
     if (memo.size > 5000) { memo.clear(); made.clear(); } memo.set(s, r); if (r !== s && !deep) made.add(r.trim()); return r;
   };
