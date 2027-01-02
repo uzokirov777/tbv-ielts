@@ -8,6 +8,8 @@ const hl = (sentence, phrase) => {
   return esc(sentence).replace(re, '<mark>$1</mark>');
 };
 
+const TGROUP = [["Odamlar", ['Family', 'Friends', 'Childhood', 'Generation gap', 'Famous people', 'Feelings and emotions', 'Ambitions', 'Advice', 'Decision making']], ['Hayot', ['Food', 'Cooking', 'Free time', 'Books', 'Comedy', 'Festivals', 'Being busy', 'Adjectives for Speaking']], ['Joylar', ['Neighbourhood and upbringing', 'Cities', 'Countryside', 'Buildings and architecture']], ['Jamiyat', ['Education', 'Nations and culture', 'Art', 'Globalisation', 'Crime', 'Advertisements', 'Computers', 'Artificial intelligence']], ['Tabiat', ['Animals', 'Environment', 'Renewable energy', 'Protecting wild animals']], ['Ish va pul', ['Personal finance', 'Economy', 'Business', 'Business people']]];
+const tGroup = (n) => TGROUP.find((g) => g[1].includes(n))?.[0] || 'Boshqa';
 async function collocPage() {
   const d = await api('colloc');
   const row = (x) => `<details class="citem"><summary><span class="cbox b${x.box}" title="${BOX_NAMES[x.box]}"></span><b lang="en">${esc(x.phrase)}</b><span class="mute">${esc(x.uz || '')}</span></summary>
@@ -17,6 +19,7 @@ async function collocPage() {
     const now = Date.now(), due = items.filter((x) => x.seen && x.due <= now && x.box < 5).length;
     const fresh = items.filter((x) => !x.seen).length, learned = items.filter((x) => x.box >= 3).length;
     const due10 = d.items.filter((x) => !x.seen || (x.due <= now && x.box < 5)), allL = d.items.filter((x) => x.box >= 3).length, show = d.items.filter((x) => x.phrase && x.uz).slice(0, 4);
+    const gs = [...TGROUP.map((g) => g[0]), 'Boshqa'].filter((g) => d.topics.some((t) => tGroup(t.name) === g));
     const by = (t) => d.items.filter((x) => x.topic === t), SKIN = ['#552583', '#17705a', '#b0356f', '#1f5fae', '#a66a00', '#3d1a68'];
     app.innerHTML = `<section class="mx cx">${sceneBg(6)}<div><h1>Collocations</h1><p>IELTS'da ko'p uchraydigan iboralar, o'zbekcha tarjimasi va misoli bilan. Kuniga 10 tadan yodlaysiz, vaqti kelganda yana chiqadi.</p>
         <div class="px-c">${d.total ? `<button type="button" class="btn" id="cxgo">${due10.length ? `Bugungi ${Math.min(10, due10.length)} ta ibora` : 'Takrorlash'}${ic('arrow', 18)}</button>` : `<a class="btn" href="#/words">Mening lug'atim${ic('arrow', 18)}</a>`}</div>
@@ -24,15 +27,17 @@ async function collocPage() {
       <div class="cx-a" aria-hidden="true">${(show.length ? show : [{ phrase: 'raise awareness', uz: "xabardorlikni oshirmoq" }, { phrase: 'take responsibility', uz: "mas'uliyatni o'z zimmasiga olmoq" }, { phrase: 'play a key role', uz: "muhim rol o'ynamoq" }]).map((x, k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${esc(x.phrase)}</b><span data-raw>${esc(x.uz)}</span></div>`).join('')}</div></section>
       <a class="wdl" href="#/words">${ic('notebook', 20)}<span><b>Mening lug'atim</b><small>Test matnidan saqlagan so'zlaringiz</small></span>${ic('arrow', 18)}</a>
       ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Iboralarni tayyorlayapmiz. Kartochka va mashqlar ham shu yerda bo'ladi.", go('typing')) : `
-      ${d.topics.length ? `<h2 class="sec">Mavzular</h2><div class="ct">${d.topics.map((t, k) => { const o = by(t.name), l = o.filter((x) => x.box >= 3).length, shut = !o.length; return `<button type="button" data-t="${esc(t.name)}" class="${shut ? 'lk' : ''}" style="--c:${SKIN[k % 6]}"><b data-raw>${esc(t.name)}</b><span>${t.uz ? `<em data-raw>${esc(t.uz)}</em>` : ''}${t.n} ta ibora</span>${shut ? `<i class="ct-k">${ic('lock', 15)}</i>` : `<i class="ct-b"><i style="width:${Math.max(l ? 4 : 0, (l / o.length) * 100)}%"></i></i><small>${t.boss ? '<u>Yakunlandi</u> ' : ''}${t.stars ? `★ ${t.stars} ` : ''}${l}/${o.length}</small>`}</button>`; }).join('')}</div>` : ''}
-      <h2 class="sec" id="cwork">Hamma iboralar</h2>
+      <div class="cs"><label>${ic('search', 20)}<input id="cfind" type="search" autocomplete="off" placeholder="Mavzu yoki ibora qidiring"></label></div>
+      <div class="clist" id="clist" hidden></div>
+      <div id="cmain">
+      ${d.topics.length ? `<h2 class="sec">Mavzular</h2>${gs.length > 2 ? `<nav class="ts" aria-label="Mavzu guruhlari">${['Hammasi', ...gs].map((g, i) => `<button type="button" data-g="${i ? esc(g) : ''}" aria-pressed="${!i}">${g}</button>`).join('')}</nav>` : ''}<div class="ct">${d.topics.map((t, k) => { const o = by(t.name), l = o.filter((x) => x.box >= 3).length, shut = !o.length; return `<button type="button" data-t="${esc(t.name)}" data-gr="${esc(tGroup(t.name))}" class="${shut ? 'lk' : ''}" style="--c:${SKIN[k % 6]}"><b data-raw>${esc(t.name)}</b><span>${t.uz ? `<em data-raw>${esc(t.uz)}</em>` : ''}${t.n} ta ibora</span>${shut ? `<i class="ct-k">${ic('lock', 15)}</i>` : `<i class="ct-b"><i style="width:${Math.max(l ? 4 : 0, (l / o.length) * 100)}%"></i></i><small>${t.boss ? '<u>Yakunlandi</u> ' : ''}${t.stars ? `★ ${t.stars} ` : ''}${l}/${o.length}</small>`}</button>`; }).join('')}</div>` : ''}
+      <h2 class="sec" id="cwork">Aralash mashq</h2>
       <div class="cmodes">
         <button class="cmode" data-m="cards">${ic('words', 24)}<span><b>Kartochkalar</b><small>${due ? `${due} ta takrorlash kutmoqda` : 'Ibora, tarjimasi va misollari'}</small></span></button>
         <button class="cmode" data-m="quiz">${ic('writing', 24)}<span><b>Bo'sh joyni to'ldirish</b><small>IELTS'dagidek gaplar, 10 ta savol</small></span></button>
         ${d.ai ? `<button class="cmode" data-m="write">${ic('speaking', 24)}<span><b>O'z gapingizni tuzing</b><small>AI tekshiradi va tuzatadi</small></span></button>` : ''}
       </div>
-      <div class="tools"><input id="cfind" placeholder="Ibora yoki tarjima bo'yicha qidirish"><span class="mute">${items.length} ta ibora</span></div>
-      <div class="clist" id="clist">${items.length > 60 ? '' : items.map(row).join('')}</div>
+      </div>
       ${d.locked ? premWall(d.locked, 'ibora', `<div class="clist">${['a', 'b', 'c', 'd', 'e', 'f'].map((k, n) => `<div class="citem"><p><b>${'sample phrase '.repeat(1 + (n % 2))}</b></p></div>`).join('')}</div>`, 'slim') : ''}`}`;
     if ($('#cxgo')) $('#cxgo').onclick = () => { if (!me) return (location.hash = '#/signin'); collocCards(due10.length ? due10 : d.items, 10); };
     $$('#app [data-t]').forEach((b) => (b.onclick = () => { location.hash = '#/topic/' + encodeURIComponent(b.dataset.t); }));
@@ -41,9 +46,14 @@ async function collocPage() {
       if (!items.length) return;
       ({ cards: collocCards, quiz: collocQuiz, write: collocWrite })[b.dataset.m](items, d);
     }));
+    $$('#app [data-g]').forEach((b) => (b.onclick = () => { $$('#app [data-g]').forEach((x) => x.setAttribute('aria-pressed', x === b)); $$('.ct [data-gr]').forEach((x) => (x.hidden = !!b.dataset.g && x.dataset.gr !== b.dataset.g)); }));
+    // qidiruv: mavzu nomi ham, ochiq iboralar ham bir joydan chiqadi
     const f = $('#cfind');
-    // ko'p iborada ro'yxat faqat qidirilganda chiqadi, aks holda sahifa juda uzayib ketadi
-    if (f) f.oninput = () => { const v = f.value.trim().toLowerCase(), hit = v.length > 1 ? items.filter((x) => (x.phrase + ' ' + (x.uz || '')).toLowerCase().includes(v)).slice(0, 40) : items.length > 60 ? [] : items; $('#clist').innerHTML = hit.map(row).join('') || (v.length > 1 ? `<p class="mute">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>` : ''); };
+    if (f) f.oninput = () => {
+      const v = f.value.trim().toLowerCase(), on = v.length > 1, L = $('#clist'); L.hidden = !on; $('#cmain').hidden = on; if (!on) return;
+      const tp = d.topics.filter((t) => (t.name + ' ' + (t.uz || '')).toLowerCase().includes(v)), hit = items.filter((x) => (x.phrase + ' ' + (x.uz || '')).toLowerCase().includes(v)).slice(0, 40);
+      L.innerHTML = tp.map((t) => `<a class="ctl" href="#/topic/${encodeURIComponent(t.name)}"><b data-raw>${esc(t.name)}</b><span class="mute" data-raw>${esc(t.uz || '')}</span>${ic('arrow', 18)}</a>`).join('') + hit.map(row).join('') || `<p class="mute cno">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>`;
+    };
   };
   if (store.get('cgo')) { store.set('cgo', 0); const need = d.items.filter((x) => !x.seen || (x.due <= Date.now() && x.box < 5)); if (me && need.length) { draw(); return collocCards(need, 10); } } // kunlik vazifadan kelgan
   draw();
