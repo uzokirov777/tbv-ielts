@@ -1197,3 +1197,8 @@ body{overflow-x:clip}#app .mx.tkh,.mx.tkh{max-width:none;width:auto}.tkh .tkh-s+
 .tkses{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px}.tkses span{flex:1 1 100%;color:var(--mute);font-size:15px}.tkses button,.tkses button:hover{margin:0;padding:10px 16px;border:2px solid #fdc741;border-radius:14px;background:none;color:var(--text);font-size:15.5px}@media(hover:hover){.tkses button:hover{background:#fdc741;color:#20142f}}
 .fn>div{display:grid;grid-template-columns:230px 1fr 48px;gap:14px;align-items:center;padding:7px 0}.fn>div>i{height:22px;border-radius:8px;background:var(--soft);overflow:hidden}.fn>div>i>i{display:block;height:100%;border-radius:8px;background:#552583}.fn b{text-align:right}.fn p b{text-align:left}.fn p{margin:14px 0 0}.fn-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:14px 0}.fn-g .panel{margin:0}.fn-g h3{margin:0 0 8px}.fn-g p{margin:4px 0}
 @media(max-width:640px){.fn>div{grid-template-columns:1fr 40px;gap:4px 12px}.fn>div>i{grid-column:1/-1;grid-row:2;height:14px}}
+
+/* TKT sovg'asi */
+.bn-tk{margin:22px 0 34px}.tg-k{font-size:17px;font-weight:800;letter-spacing:1px;fill:#fdc741}.tg-n{font-size:78px;font-weight:800;letter-spacing:-4px;fill:#fff}.tg-m{font-size:14px;font-weight:800;fill:#fff}.tg-a{font-size:36px;font-weight:800;text-anchor:middle;fill:#552583}
+.tg-d{transform-box:fill-box;transform-origin:center;transform:scale(0)}.bn.in .tg-d{transform:none;transition:transform .4s calc(1.7s + var(--d)*.22s) cubic-bezier(.3,1.9,.5,1)}
+.bn-tk .bn-h b{white-space:nowrap}.bn-tk .gs-sp path:nth-child(2){display:none}
