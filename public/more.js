@@ -977,7 +977,7 @@ B) variant
 document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afterbegin', ic(e.dataset.ic)));
 
 // ---------- TKT'ga ro'yxatdan o'tish ----------
-const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKTCopy', tg: 'https://t.me/tktregbot?start=pr=Reg_TKTCopy' };
+const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKT', tg: 'https://t.me/tktregbot?start=pr=Reg_TKT' };
 async function tktRegPage() {
   const D = await tktData(), all = D.tests.length > 1 ? D.tests.length - 1 : 93, open = !!me?.tkt && !asStudent(), shut = D.shut || D.tests.filter((t) => t.gate).length;
   app.innerHTML = `<section class="mx tk tkrg">${sceneBg(6)}<div><h1>${open ? 'Hamma TKT testi sizga ochiq' : "TKT'ga biz orqali yoziling, hamma test ochiladi"}</h1>
