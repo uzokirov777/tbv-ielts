@@ -5,7 +5,7 @@ const sayEn = (t) => { if (!canSay()) return; speechSynthesis.cancel(); const u 
 async function topicPage(raw) {
   const name = decodeURIComponent(raw || ''), d = await api('topic?name=' + encodeURIComponent(name)), its = d.items, of = (id) => its.find((x) => x.id === +id);
   const tk = name.startsWith('TKT: '), label = tk ? name.slice(5) : d.name; if (tk !== (track === 'tkt')) setTrack(tk ? 'tkt' : 'ielts');
-  const top = (inner) => `<a class="link" href="${tk ? '#/tkt/' + tkModOf(name) : '#/practice/collocations'}">← Mavzular</a><section class="mx tp">${sceneBg(6)}<div><h1 data-raw>${esc(label)}</h1>${d.uz ? `<p class="tp-u" data-raw>${esc(d.uz)}</p>` : ''}${inner}</div></section>`;
+  const top = (inner) => `<a class="link" href="${tk ? '#/tkt/' + tkBack(name) : '#/practice/collocations'}">← Mavzular</a><section class="mx tp">${sceneBg(6)}<div><h1 data-raw>${esc(label)}</h1>${d.uz ? `<p class="tp-u" data-raw>${esc(d.uz)}</p>` : ''}${inner}</div></section>`;
   if (d.locked) { app.innerHTML = `${top(`<p>${d.n} ta ibora, o'zbekcha tarjimasi, misollari va o'yinlari bilan.</p>`)}${premWall(d.n, 'ibora', `<div class="tw">${Array.from({ length: 6 }, (_, i) => `<article><b>${'sample phrase '.repeat(1 + (i % 2))}</b><p>namuna tarjima matni</p></article>`).join('')}</div>`, 'slim')}`; return; }
   const L = d.levels, S = d.stars, got = L.reduce((n, _, i) => n + (S[i] || 0), 0), next = L.findIndex((_, i) => !S[i]), boss = next < 0, done = S[-1] || 0, tabs = [['play', "O'yin"], ['words', `So'zlar (${its.length})`], ...(d.story ? [['story', 'Hikoya']] : [])];
   let tab = topicPage.tab && topicPage.name === name ? topicPage.tab : 'play'; topicPage.name = name;
