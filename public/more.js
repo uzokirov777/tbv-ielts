@@ -64,7 +64,7 @@ const few = (list) => (list.length < 6 ? ' few' : ''); // test kam bo'lsa, filtr
 // Tariflar serverdan keladi (/api/me → plans): [{d: kun (0 = doimiy), p: so'm}]
 window.PLANS = [{ d: 0, p: 49000 }];
 const som = (n) => Number(n || 0).toLocaleString('ru-RU').replace(/\s/g, ' ');
-const planName = (d) => !d ? 'Doimiy' : d === 365 ? '12 oy' : d % 30 === 0 ? `${d / 30} oy` : `${d} kun`;
+const planName = (d) => d === -1 ? 'TKT testlari' : !d ? 'Doimiy' : d === 365 ? '12 oy' : d % 30 === 0 ? `${d / 30} oy` : `${d} kun`;
 const priceShort = () => PLANS.length === 1 ? `${som(PLANS[0].p)} so'm` : `${som(Math.min(...PLANS.map((x) => x.p)))} so'mdan`;
 const priceLine = () => PLANS.length === 1 ? `${planName(PLANS[0].d)} — ${som(PLANS[0].p)} so'm` : `${som(Math.min(...PLANS.map((x) => x.p)))} so'mdan`;
 const planSub = () => PLANS.every((x) => !x.d) ? "Bir marta to'lov, doimiy foydalanish" : `${PLANS.map((x) => planName(x.d)).join(' / ')} obuna, barcha materiallar`;
@@ -326,7 +326,7 @@ const FAQ = [
   ['Writing mashqi qanday ishlaydi?', "Savolni tanlab, vaqtga yozasiz. Sayt so'zlarni sanaydi va yozganingizni saqlab qo'yadi. Writing'ga band qo'yilmaydi."],
   ['Telefonda ishlaydimi?', "Ha, bemalol. Telegram'ning o'zida ham ochiladi: @tb_vbot ga kirib, tugmani bosing."],
   ['Qanday ro\'yxatdan o\'taman?', "Telegram yoki Google orqali bitta tugma bilan kirasiz. Natijalaringiz saqlanib boradi."],
-  ['TKT testlari ham bormi?', "Ha, TKT uchun alohida bo'lim bor. Menyudan TKT'ni bossangiz, modullar va atamalar lug'ati chiqadi. Hozircha bepul."],
+  ['TKT testlari ham bormi?', "Ha, TKT uchun alohida bo'lim bor. Menyudan TKT'ni bossangiz, modullar, testlar va atamalar lug'ati chiqadi. Har moduldan bir nechta test hammaga ochiq, qolgani TKT'ga biz orqali yozilganlarga bepul."],
 ];
 const plus = (n) => (n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
 // Kirish sahifasidagi jonli namuna: matn va savollar o'zimizniki
@@ -978,17 +978,36 @@ document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afte
 
 // ---------- TKT'ga ro'yxatdan o'tish ----------
 const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKTCopy', tg: 'https://t.me/tktregbot?start=pr=Reg_TKTCopy' };
-function tktRegPage() {
-  app.innerHTML = `<a class="link" href="#/">← TKT</a>${pHero('tkt', "TKT'ga ro'yxatdan o'tish", 'Saytdan yoki Telegram botdan, qaysi biri qulay bo\'lsa')}
-    <div class="reg">
-      <div class="panel regcard"><h3>Sayt orqali</h3><p class="mute">Imtihon sanasi va markazni o'zingiz tanlaysiz.</p>
-        <a class="btn primary" href="${TKT_REG.web}" target="_blank" rel="noopener">Saytga o'tish</a></div>
-      <div class="panel regcard"><h3>Telegram bot orqali</h3><p class="mute">Botning bir nechta savoliga javob berasiz, xolos.</p>
-        <a class="btn primary" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">Botni ochish</a></div>
-    </div>
-    <p class="mute">Qiynalsangiz, <a href="https://t.me/murojaat_u" target="_blank" rel="noopener">@murojaat_u</a> ga yozing.</p>`;
+async function tktRegPage() {
+  const D = await tktData(), all = D.tests.length - 1 || 93, open = !!me?.tkt && !asStudent(), shut = D.shut || D.tests.filter((t) => t.gate).length;
+  app.innerHTML = `<section class="mx tk tkrg">${sceneBg(6)}<div><h1>${open ? 'Hamma TKT testi sizga ochiq' : "TKT'ga biz orqali yoziling, hamma test ochiladi"}</h1>
+      <p>${open ? "TKT'ga yozilish uchun sayt yoki botdan foydalaning." : `Har modulda ${D.free} ta test hozir ham ochiq. Qolgan ${shut} tasi TKT'ga biz yoki bizning havolamiz orqali yozilganlarga bepul.`}</p>
+      ${open ? `<div class="px-c"><a class="btn" href="#/tkt">Testlarga o'tish${ic('arrow', 18)}</a></div>` : `<ol class="tkrg-s"><li>TKT'ga yoziling</li><li>Tasdiqni skrinshot qilib yuboring</li><li>${all} ta testni ochib beramiz</li></ol>`}</div></section>
+    <h2 class="sec">${open ? '' : '1. '}TKT'ga yoziling</h2><div class="reg tkrg-w">
+      <a class="cmode" href="${TKT_REG.web}" target="_blank" rel="noopener">${ic('practice', 24)}<span><b>Sayt orqali</b><small>Imtihon sanasi va markazni o'zingiz tanlaysiz</small></span>${ic('arrow', 18)}</a>
+      <a class="cmode" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">${ic('send', 24)}<span><b>Telegram bot orqali</b><small>Botning bir nechta savoliga javob berasiz</small></span>${ic('arrow', 18)}</a>
+      <a class="cmode" id="tktadm" href="${CONTACT}" target="_blank" rel="noopener">${ic('user', 24)}<span><b>Admin yordamida</b><small>@murojaat_u ga yozing, o'zimiz yozib qo'yamiz</small></span>${ic('arrow', 18)}</a>
+    </div>${open ? '' : '<section id="tkclaim"></section>'}`;
   const tg = window.Telegram?.WebApp;
-  if (tg?.openTelegramLink) $('#tktbot').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(TKT_REG.tg); };
+  if (tg?.openTelegramLink) { $('#tktbot').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(TKT_REG.tg); }; $('#tktadm').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(CONTACT); }; }
+  if (!open) tktClaim();
+}
+async function tktClaim() {
+  const box = $('#tkclaim'), b = await api('tkt/claim').catch(() => null); if (!b || !box?.isConnected) return;
+  const st = b.mine?.status; let body;
+  if (!me) body = `<p>Avval saytga kiring, testlar sizning hisobingizda ochiladi.</p><a class="btn primary" href="#/signin">Kirish</a>`;
+  else if (st === 'pending') body = `<p class="bn-ok">${ic('clock', 20)}<span>Tekshiryapmiz. Javobi shu yerda chiqadi, Telegram orqali kirgan bo'lsangiz, botdan ham xabar keladi.</span></p>`;
+  else body = `${st === 'rejected' ? `<p class="bn-no">Oldingi rasm to'g'ri kelmadi${b.mine.note ? ': ' + esc(b.mine.note) : ''}. Tasdiqni qaytadan yuboring.</p>` : ''}<p>Yozilganingizdan keyin kelgan tasdiq xati yoki xabarini skrinshot qilib yuklang. Imtihon sanasi va ismingiz ko'rinib tursin.</p>
+    <label class="bn-up"><input type="file" id="tkf" accept="image/png,image/jpeg,image/webp,application/pdf">${ic('download', 24)}<span id="tkn">Skrinshotni tanlang</span></label><button type="button" class="btn primary" id="tks">Yuborish</button><div class="err" role="alert"></div>`;
+  box.innerHTML = `<h2 class="sec">2. Tasdiqni yuboring</h2><div class="panel">${body}</div>`;
+  const f = $('#tkf'); if (!f) return; const err = (t) => (box.querySelector('.err').textContent = t), go = $('#tks');
+  f.onchange = () => { err(''); $('#tkn').textContent = f.files[0]?.name || 'Skrinshotni tanlang'; f.parentElement.classList.toggle('has', !!f.files[0]); };
+  go.onclick = async () => {
+    const x = f.files[0]; if (!x) return err('Avval skrinshotni tanlang'); if (x.size > 8e6) return err('Fayl 8 MB dan katta. Kichikroq skrinshot yuboring.'); go.disabled = true; err('');
+    const r = await fetch('/api/payments?plan=tkt&ext=' + encodeURIComponent(x.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: x }).catch(() => null);
+    if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, yana bir urinib ko'ring."); go.disabled = false; return; }
+    tktClaim();
+  };
 }
 
 // ---------- IELTS'ga ro'yxatdan o'tish va imtihon sanalari ----------
@@ -1095,7 +1114,7 @@ async function quickSearch() {
   inp.oninput = draw; draw(); inp.focus();
   if (!qsData) { // testlar va mocklar bir marta yuklanadi
     const [t, mk] = await Promise.all([api('quizzes').catch(() => []), api('mocks').catch(() => ({ sets: [] }))]);
-    qsData = [...t.filter((x) => x.skill !== 'reading' || x.parts.length < FULL.reading).map((x) => ({ i: x.skill, t: x.title, s: `${SKILL_UZ[x.skill] || 'TKT'}, ${x.count} savol`, h: x.locked ? '#/practice/premium' : !me ? '#/signin' : '#/quiz/' + x.id, lk: x.locked || (asStudent() && !!x.premium) })), ...mk.sets.map((x) => ({ i: 'target', t: x.title, s: 'Listening + Reading', h: '#/mock' }))];
+    qsData = [...t.filter((x) => x.skill !== 'reading' || x.parts.length < FULL.reading).map((x) => ({ i: x.skill, t: x.title, s: `${SKILL_UZ[x.skill] || 'TKT'}, ${x.count} savol`, h: x.locked ? (x.skill === 'tkt' ? '#/tkt-reg' : '#/practice/premium') : !me ? '#/signin' : '#/quiz/' + x.id, lk: x.locked || (asStudent() && !!x.premium) })), ...mk.sets.map((x) => ({ i: 'target', t: x.title, s: 'Listening + Reading', h: '#/mock' }))];
     if (d.isConnected && inp.value.trim()) draw();
   }
 }

@@ -22,9 +22,9 @@ async function adminPayments() {
     <h2>Cheklar</h2>
     ${list.map((p) => `<div class="panel pay">
       <a href="/api/admin/receipt/${p.id}" target="_blank" rel="noopener" class="thumb">${/\.pdf$/.test(p.file) ? 'PDF' : `<img src="/api/admin/receipt/${p.id}" alt="Chek #${p.id}" loading="lazy">`}</a>
-      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id}, ${new Date(p.created).toLocaleString('uz-UZ')}, <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ', ' + som(p.amount) + " so'm" : p.amount === 0 ? ', 🎁 IELTS bonusi (hamkor kabinetida tekshiring)' : ''}${p.note ? ', ' + esc(p.note) : ''}</div>
-        ${p.status === 'pending' && p.premium_until > Date.now() ? `<div class="mute small">Hozir Premium: ${untilText(p.premium_until)} — yangi muddat ustiga qo'shiladi</div>` : ''}
-        ${p.status === 'pending' ? `<div class="paybtns"><button class="primary" data-ok="${p.id}">Tasdiqlash (${planName(p.plan_days ?? 0)} Premium)</button><button data-no="${p.id}">Rad etish</button></div>` : ''}</div></div>`).join('') || empty('premium', "Hozircha chek yo'q", "O'quvchilar chek yuborganda shu yerda va botda ko'rinadi.")}`;
+      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id}, ${new Date(p.created).toLocaleString('uz-UZ')}, <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ', ' + som(p.amount) + " so'm" : p.plan_days === -1 ? ', 🎓 TKT\'ga yozilgan (hamkor kabinetida tekshiring)' : p.amount === 0 ? ', 🎁 IELTS bonusi (hamkor kabinetida tekshiring)' : ''}${p.note ? ', ' + esc(p.note) : ''}</div>
+        ${p.status === 'pending' && p.plan_days !== -1 && p.premium_until > Date.now() ? `<div class="mute small">Hozir Premium: ${untilText(p.premium_until)} — yangi muddat ustiga qo'shiladi</div>` : ''}
+        ${p.status === 'pending' ? `<div class="paybtns"><button class="primary" data-ok="${p.id}">${p.plan_days === -1 ? 'Tasdiqlash (TKT testlarini ochish)' : `Tasdiqlash (${planName(p.plan_days ?? 0)} Premium)`}</button><button data-no="${p.id}" ${p.plan_days === -1 ? 'data-nt="1"' : ''}>Rad etish</button></div>` : ''}</div></div>`).join('') || empty('premium', "Hozircha chek yo'q", "O'quvchilar chek yuborganda shu yerda va botda ko'rinadi.")}`;
   $('#cardform').onsubmit = async (e) => { e.preventDefault(); await api('admin/settings', Object.fromEntries(new FormData(e.target))); $('#saved').textContent = ' Saqlandi'; };
   $('#planform').onsubmit = async (e) => {
     e.preventDefault(); $('#perr').textContent = ''; $('#psaved').textContent = '';
@@ -33,7 +33,7 @@ async function adminPayments() {
   };
   $$('[data-ok]').forEach((b) => (b.onclick = async () => { b.disabled = true; await api(`admin/payments/${b.dataset.ok}`, { action: 'approve' }); await adminPayments(); adminStats(); }));
   $$('[data-no]').forEach((b) => (b.onclick = async () => {
-    const note = prompt('Sababi (foydalanuvchiga yuboriladi):', "Summa yoki chek mos kelmadi");
+    const note = prompt('Sababi (foydalanuvchiga yuboriladi):', b.dataset.nt ? "Bizning havola orqali yozilganingiz topilmadi" : "Summa yoki chek mos kelmadi");
     if (note === null) return;
     await api(`admin/payments/${b.dataset.no}`, { action: 'reject', note }); await adminPayments(); adminStats();
   }));
@@ -237,7 +237,8 @@ async function adminUsers() {
         <p class="mute small">Hozir: ${d.premium_until > now ? untilText(d.premium_until) : 'Premium yo\'q'}${d.premium_until > now && d.premium_until < 4e12 ? ` (${daysLeft(d.premium_until)} kun)` : ''}</p>
         <div class="ubtns">${[[30, '+1 oy'], [90, '+3 oy'], [180, '+6 oy'], [365, '+1 yil'], [-1, 'Doimiy']].map(([v, n]) => `<button data-days="${v}">${n}</button>`).join('')}<button data-days="0" class="dangerb">Bekor qilish</button></div>
         <div class="udate"><input type="date" value="${d.premium_until > now && d.premium_until < 4e12 ? new Date(d.premium_until + 5 * 36e5).toISOString().slice(0, 10) : ''}"><button data-setdate>Sanani belgilash</button></div>
-        <label class="small"><input type="checkbox" data-notify checked> O'quvchiga botda xabar yuborilsin</label></div>
+        <label class="small"><input type="checkbox" data-notify checked> O'quvchiga botda xabar yuborilsin</label>
+        <h4>TKT testlari</h4><p class="mute small">${d.tkt_open ? `Hammasi ochilgan, ${new Date(d.tkt_open).toLocaleDateString('uz-UZ')}` : "Faqat boshidagi testlar ochiq. TKT'ga siz orqali yozilgan bo'lsa, oching."}</p><button data-tkt="${d.tkt_open ? 0 : 1}" class="${d.tkt_open ? 'dangerb' : ''}">${d.tkt_open ? 'Yopish' : 'Hamma TKT testini ochish'}</button></div>
       <div><h4>To'lovlar</h4>${d.payments.map((p) => `<div class="small">#${p.id}, ${new Date(p.created).toLocaleDateString('uz-UZ')}, ${planName(p.plan_days ?? 0)}${p.amount ? ', ' + som(p.amount) + " so'm" : ''}, <b>${ps[p.status] || p.status}</b></div>`).join('') || '<p class="mute small">To\'lov yo\'q</p>'}
         <h4>Faollik</h4><div class="small">Bugun ${fmtT(d.time.today)}, bu hafta ${fmtT(d.time.week)}, jami ${fmtT(d.time.total)}${d.goal ? `, Maqsad: band ${d.goal}` : ''}${d.exam_date ? `, Imtihon: ${d.exam_date}` : ''}</div>
         ${d.attempts.map((a) => `<div class="small mute">${esc(a.title || 'Test')}, ${a.band != null ? 'band ' + a.band : a.status}, ${new Date(a.created).toLocaleDateString('uz-UZ')}</div>`).join('')}</div></div>`;
@@ -248,6 +249,7 @@ async function adminUsers() {
       const r = document.querySelector(`.urow[data-u="${keep}"]`); if (r) openUser(r);
     };
     body.querySelectorAll('[data-days]').forEach((b) => (b.onclick = () => go({ days: +b.dataset.days }, b.dataset.days === '0' ? 'Premium bekor qilinsinmi? Materiallar darhol yopiladi.' : null)));
+    body.querySelector('[data-tkt]').onclick = async (e) => { const on = e.target.dataset.tkt === '1'; if (!on && !(await ask('TKT testlari yopilsinmi?'))) return; await api(`admin/users/${row.dataset.u}/tkt`, { on }); body.hidden = true; openUser(row); };
     body.querySelector('[data-setdate]').onclick = () => { const v = body.querySelector('[type=date]').value; if (v) go({ until: v }); };
   }
   $('#find').oninput = draw;
@@ -257,8 +259,8 @@ async function adminUsers() {
 async function adminQuizzes() {
   const list = await api('quizzes');
   const fr = (await api('pay-info')).free, cnt = (f) => list.filter(f).length;
-  app.innerHTML = `${adminTabs('quizzes')}<form class="panel" id="freeForm"><h3 style="margin-top:0">Bepul testlar soni</h3><p class="mute">Boshidagi shuncha test bepul, qolgani qulflanib, Premium bilan ochiladi. Hozir bepul: ${cnt((t) => t.skill === 'reading' && t.parts.length < 3 && !t.premium)} passage, ${cnt((t) => t.skill === 'listening' && !t.premium)} Listening.</p>
-      <div class="planset">${[['reading', 'Reading passage'], ['listening', 'Listening test'], ['mock', 'Mock exam']].map(([k, n]) => `<label><span>${n}</span><input name="${k}" type="number" min="0" max="1000" required value="${fr[k]}"></label>`).join('')}</div><button class="primary wide">Saqlash</button><div class="err"></div></form><div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
+  app.innerHTML = `${adminTabs('quizzes')}<form class="panel" id="freeForm"><h3 style="margin-top:0">Bepul testlar soni</h3><p class="mute">Boshidagi shuncha test bepul, qolgani qulflanib, Premium bilan ochiladi. TKT testlari Premium bilan emas, TKT'ga biz orqali yozilganlarga ochiladi. Hozir bepul: ${cnt((t) => t.skill === 'reading' && t.parts.length < 3 && !t.premium)} passage, ${cnt((t) => t.skill === 'listening' && !t.premium)} Listening.</p>
+      <div class="planset">${[['reading', 'Reading passage'], ['listening', 'Listening test'], ['mock', 'Mock exam'], ['tkt', 'TKT, har modulda']].map(([k, n]) => `<label><span>${n}</span><input name="${k}" type="number" min="0" max="1000" required value="${fr[k]}"></label>`).join('')}</div><button class="primary wide">Saqlash</button><div class="err"></div></form><div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
     <div class="panel"><b>Tayyor TKT testlari fayli</b><p class="mute small">topexams-tkt.json faylini tanlang. Qayta yuklansa, testlar yangilanadi, o'quvchilarning natijasi saqlanadi.</p><input type="file" id="tkfile" accept=".json,application/json"><p class="mute" id="tkres" role="status"></p></div>
     <form class="panel" id="quizForm"><label>Tur</label><select name="skill"><option value="reading">Reading</option><option value="listening">Listening</option><option value="speaking">Speaking</option><option value="tkt">TKT exam</option></select>
       <label>Nomi</label><input name="title" required>

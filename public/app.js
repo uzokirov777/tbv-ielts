@@ -525,7 +525,7 @@ let ufilter = 'all';
 const fail = (e) => { failView(e); if (e.net) waitNet(); };
 // aloqa qaytishi bilan sahifa o'zi ochiladi
 function waitNet() { const box = $('.netfail'), T = setInterval(async () => { if (!box?.isConnected) return clearInterval(T); try { if ((await fetch('/api/me', { cache: 'no-store' })).ok) { clearInterval(T); if (box.isConnected) location.reload(); } } catch {} }, 4000); }
-const failView = (e) => (app.innerHTML = e.net ? `<div class="empty netfail"><b>${esc(e.message)}</b><span>Aloqa qaytishi bilan sahifa o'zi ochiladi.</span><div class="cta"><button type="button" class="primary" onclick="location.reload()">Qayta yuklash</button></div></div>` : e.channel
+const failView = (e) => (app.innerHTML = /^Bu test TKT/.test(e.message) ? empty('lock', 'Bu test hozircha yopiq', "TKT'ga biz yoki bizning havolamiz orqali yozilganlarga hamma test bepul ochiladi.", '<a class="btn primary" href="#/tkt-reg">Testlarni ochish</a><a class="btn" href="#/tkt">Ochiq testlar</a>') : e.net ? `<div class="empty netfail"><b>${esc(e.message)}</b><span>Aloqa qaytishi bilan sahifa o'zi ochiladi.</span><div class="cta"><button type="button" class="primary" onclick="location.reload()">Qayta yuklash</button></div></div>` : e.channel
   ? `<div class="auth"><div class="auth-card"><h2>Kanalga a'zo bo'ling</h2>
       <p class="mute">Bepul testlar <b>${esc(e.channel)}</b> kanali a'zolari uchun. Kanalda har kuni foydali narsalar chiqadi.</p>
       <a class="btn primary lg wide" href="https://t.me/${esc(e.channel.replace(/^@/, ''))}" target="_blank" rel="noopener">Kanalga o'tish</a>
