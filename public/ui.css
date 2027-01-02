@@ -1160,4 +1160,4 @@ body{overflow-x:clip}#app .mx.tkh,.mx.tkh{max-width:none;width:auto}.tkh .tkh-s+
 .tkrg-w{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#app .tkrg-w .cmode{display:flex;align-items:center;gap:14px}.tkrg-w .cmode span{flex:1}#tkclaim .panel{max-width:640px;border-radius:26px}#tkclaim .bn-up input{display:none}
 @media(max-width:900px){.tkrg-w{grid-template-columns:1fr}}@media(max-width:640px){#app .tkgt{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:18px}.tkgt em{grid-column:1/-1;justify-content:center}.tkgt>i{width:50px;height:50px;border-radius:16px}.tkrg-s{flex-direction:column}.tkrg-s li{align-self:flex-start}}
 #tkclaim .bn-up .ic{transform:scaleY(-1)}
-@media(min-width:1000px){.cmodes:has(>.cmode:nth-child(4):last-child){max-width:none;grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:821px){#app .cmodes:has(>.cmode:nth-child(4):last-child){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#app .cmodes:has(>.cmode:nth-child(4):last-child)>.cmode{width:auto;max-width:none}}
