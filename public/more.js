@@ -349,7 +349,7 @@ const FAQ = [
   ['Writing mashqi qanday ishlaydi?', "Savolni tanlab, vaqtga yozasiz. Sayt so'zlarni sanaydi va yozganingizni saqlab qo'yadi. Writing'ga band qo'yilmaydi."],
   ['Telefonda ishlaydimi?', "Ha, bemalol. Telegram'ning o'zida ham ochiladi: @tb_vbot ga kirib, tugmani bosing."],
   ['Qanday ro\'yxatdan o\'taman?', "Telegram yoki Google orqali bitta tugma bilan kirasiz. Natijalaringiz saqlanib boradi."],
-  ['TKT testlari ham bormi?', "Ha, TKT uchun alohida bo'lim bor. Menyudan TKT'ni bossangiz, modullar, testlar va atamalar lug'ati chiqadi. Har moduldan bir nechta test hammaga ochiq, qolgani TKT'ga biz orqali yozilganlarga bepul."],
+  ['TKT testlari ham bormi?', "Ha, TKT uchun alohida bo'lim bor. Menyudan TKT'ni bossangiz, modullar, testlar va atamalar lug'ati chiqadi. Har moduldan bir nechta test hammaga ochiq, qolgani TKT'ga biz orqali ro'yxatdan o'tganlarga bepul."],
 ];
 const plus = (n) => (n >= 20 ? `${Math.floor(n / 10) * 10}+` : String(n));
 // Kirish sahifasidagi jonli namuna: matn va savollar o'zimizniki
@@ -1001,17 +1001,26 @@ document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afte
 
 // ---------- TKT'ga ro'yxatdan o'tish ----------
 const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKT', tg: 'https://t.me/tktregbot?start=pr=Reg_TKT' };
+// ro'yxatdan o'tish yo'llari uchun rasmlar: taqvim, Telegram, suhbat
+const RG_ART = {
+  wait: `<svg class="yqx-i" viewBox="0 0 96 96" aria-hidden="true"><rect x="14" y="10" width="52" height="74" rx="10" fill="#fff" stroke="#d9cdea" stroke-width="2"/><rect x="23" y="20" width="22" height="9" rx="4.500" fill="#fdc741"/><path d="M24 41H56M24 52H44M24 63H40" stroke="#d9cdea" stroke-width="5" stroke-linecap="round"/><circle cx="66" cy="66" r="21" fill="#552583"/><circle cx="66" cy="66" r="15" fill="#fff"/><path d="M66 66V57" stroke="#552583" stroke-width="4" stroke-linecap="round"/><path class="yqx-t" d="M66 66H74" stroke="#f2ac17" stroke-width="4" stroke-linecap="round"/></svg>`,
+  web: `<svg class="yqx-i" viewBox="0 0 96 96" aria-hidden="true"><rect x="12" y="18" width="66" height="64" rx="13" fill="#20142f" opacity=".16" transform="translate(4 5)"/><rect x="12" y="18" width="66" height="64" rx="13" fill="#fff"/><path d="M12 31a13 13 0 0 1 13-13H65a13 13 0 0 1 13 13V37H12Z" fill="#552583"/><path d="M29 11V25M61 11V25" stroke="#20142f" stroke-width="6" stroke-linecap="round"/><g fill="#d9cdea"><rect x="22" y="46" width="11" height="10" rx="3"/><rect x="39" y="46" width="11" height="10" rx="3"/><rect x="56" y="46" width="11" height="10" rx="3"/><rect x="22" y="62" width="11" height="10" rx="3"/><rect x="39" y="62" width="11" height="10" rx="3"/></g><g class="yqx-p"><circle cx="70" cy="70" r="17" fill="#17805f"/><path d="M62 70l6 6 11-12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`,
+  bot: `<svg class="yqx-i" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="38" fill="#2a9fd8"/><path d="M14 64A38 38 0 0 0 84 62L60 40Z" fill="#1c84b8" opacity=".5"/><g class="yqx-f"><path d="M72 27 22 46c-3 1-3 4 0 5l12 4 5 15c1 3 4 3 6 1l7-7 13 9c2 2 5 1 6 2L77 31c1-3-2-5-5-4Z" fill="#fff"/><path d="M34 55 64 36 42 59 39 70Z" fill="#bfe3f5"/></g></svg>`,
+  adm: `<svg class="yqx-i" viewBox="0 0 96 96" aria-hidden="true"><path d="M20 14H62A12 12 0 0 1 74 26V46A12 12 0 0 1 62 58H36L22 70V58H20A12 12 0 0 1 8 46V26A12 12 0 0 1 20 14Z" fill="#552583"/><path d="M22 29H59M22 41H46" stroke="#fff" stroke-width="5.500" stroke-linecap="round"/><g class="yqx-p"><path d="M48 46H78A10 10 0 0 1 88 56V70A10 10 0 0 1 78 80H77V90L65 80H48A10 10 0 0 1 38 70V56A10 10 0 0 1 48 46Z" fill="#fdc741"/><g class="yqx-d" fill="#20142f"><circle cx="52" cy="63" r="3.800"/><circle cx="63" cy="63" r="3.800"/><circle cx="74" cy="63" r="3.800"/></g></g></svg>`,
+  doc: `<svg class="yqx-i" viewBox="0 0 96 96" aria-hidden="true"><rect x="18" y="10" width="52" height="74" rx="10" fill="#20142f" opacity=".14" transform="translate(4 4)"/><rect x="18" y="10" width="52" height="74" rx="10" fill="#fff" stroke="#d9cdea" stroke-width="2"/><rect x="27" y="20" width="22" height="9" rx="4.500" fill="#fdc741"/><path d="M28 41H60M28 52H60M28 63H46" stroke="#d9cdea" stroke-width="5" stroke-linecap="round"/><g class="yqx-p"><circle cx="68" cy="70" r="18" fill="#552583"/><path d="M68 79V62M60.500 69 68 61.500 75.500 69" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`,
+};
 async function tktRegPage() {
   tkEv('reg');
   const D = await tktData(), all = D.tests.length > 1 ? D.tests.length - 1 : 93, open = !!me?.tkt && !asStudent(), shut = D.shut || D.tests.filter((t) => t.gate).length;
-  app.innerHTML = `<section class="mx tk tkrg">${sceneBg(6)}<div><h1>${open ? 'Hamma TKT testi sizga ochiq' : "TKT'ga biz orqali yoziling, hamma test ochiladi"}</h1>
-      <p>${open ? "TKT'ga yozilish uchun sayt yoki botdan foydalaning." : `Har modulda ${D.free} ta test hozir ham ochiq. Qolgan ${shut} tasi TKT'ga biz yoki bizning havolamiz orqali yozilganlarga bepul.`}</p>
-      ${open ? `<div class="px-c"><a class="btn" href="#/tkt">Testlarga o'tish${ic('arrow', 18)}</a></div>` : `<ol class="tkrg-s"><li>TKT'ga yoziling</li><li>Tasdiqni skrinshot qilib yuboring</li><li>${all} ta testni ochib beramiz</li></ol>`}</div></section>
-    <div id="tkdt"></div><h2 class="sec">${open ? '' : '1. '}TKT'ga yoziling</h2><div class="reg tkrg-w">
-      <a class="cmode" href="${TKT_REG.web}" target="_blank" rel="noopener">${ic('practice', 24)}<span><b>Sayt orqali</b><small>Imtihon sanasi va markazni o'zingiz tanlaysiz</small></span>${ic('arrow', 18)}</a>
-      <a class="cmode" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">${ic('send', 24)}<span><b>Telegram bot orqali</b><small>Botning bir nechta savoliga javob berasiz</small></span>${ic('arrow', 18)}</a>
-      <a class="cmode" id="tktadm" href="${CONTACT}" target="_blank" rel="noopener">${ic('user', 24)}<span><b>Admin yordamida</b><small>@murojaat_u ga yozing, o'zimiz yozib qo'yamiz</small></span>${ic('arrow', 18)}</a>
-    </div>${open ? '' : '<section id="tkclaim"></section>'}`;
+  app.innerHTML = `<section class="mx tk tkrg">${sceneBg(6)}<div><h1>${open ? 'Hamma TKT testi sizga ochiq' : "TKT'ga biz orqali ro'yxatdan o'ting, hamma test ochiladi"}</h1>
+      <p>${open ? "TKT'ga ro'yxatdan o'tish uchun sayt yoki botdan foydalaning." : `Har modulda ${D.free} ta test hozir ham ochiq. Qolgan ${shut} tasi TKT'ga biz yoki bizning havolamiz orqali ro'yxatdan o'tganlarga bepul.`}</p>
+      ${open ? `<div class="px-c"><a class="btn" href="#/tkt">Testlarga o'tish${ic('arrow', 18)}</a></div>` : `<ol class="tkrg-s"><li>TKT'ga ro'yxatdan o'ting</li><li>Tasdiqni skrinshot qilib yuboring</li><li>${all} ta testni ochib beramiz</li></ol>`}</div></section>
+    <div id="tkdt"></div><section class="yqx${open ? ' one' : ''}"><div class="yqx-s"><i>1</i><h2>TKT'ga ro'yxatdan o'ting</h2><p>O'zingizga qulay yo'lni tanlang, uchalasi ham hisobga olinadi.</p>
+      <div class="yqx-w">
+        <a class="yqx-c m" href="${TKT_REG.web}" target="_blank" rel="noopener">${RG_ART.web}<span><b>Sayt orqali</b><small>Imtihon sanasi va markazni o'zingiz tanlaysiz</small></span><em>Saytni ochish${ic('arrow', 18)}</em></a>
+        <a class="yqx-c b" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">${RG_ART.bot}<span><b>Telegram bot orqali</b><small>Botning bir nechta savoliga javob berasiz</small></span><em>${ic('arrow', 18)}</em></a>
+        <a class="yqx-c a" id="tktadm" href="${CONTACT}" target="_blank" rel="noopener">${RG_ART.adm}<span><b>Admin yordamida</b><small>@murojaat_u ga yozing, o'zimiz ro'yxatdan o'tkazib qo'yamiz</small></span><em>${ic('arrow', 18)}</em></a>
+      </div></div>${open ? '' : `<div class="yqx-s" id="tkclaim"></div><div class="yqx-s end"><i>${ic('check', 20)}</i><h2>Hamma test ochiladi</h2><p>Tasdiqni tekshirib, ${all} ta testni hisobingizda ochamiz.</p></div>`}</section>`;
   const tg = window.Telegram?.WebApp;
   if (tg?.openTelegramLink) { $('#tktbot').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(TKT_REG.tg); }; $('#tktadm').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(CONTACT); }; }
   tkDates($('#tkdt'), 1); if (!open) tktClaim();
@@ -1019,18 +1028,22 @@ async function tktRegPage() {
 async function tktClaim() {
   const box = $('#tkclaim'), b = await api('tkt/claim').catch(() => null); if (!b || !box?.isConnected) return;
   const st = b.mine?.status; let body;
-  if (!me) body = `<p>Avval saytga kiring, testlar sizning hisobingizda ochiladi.</p><a class="btn primary" href="#/signin">Kirish</a>`;
-  else if (st === 'pending') body = `<p class="bn-ok">${ic('clock', 20)}<span>Tekshiryapmiz. Javobi shu yerda chiqadi, Telegram orqali kirgan bo'lsangiz, botdan ham xabar keladi.</span></p>`;
-  else body = `${st === 'rejected' ? `<p class="bn-no">Oldingi rasm to'g'ri kelmadi${b.mine.note ? ': ' + esc(b.mine.note) : ''}. Tasdiqni qaytadan yuboring.</p>` : ''}<p>Yozilganingizdan keyin kelgan tasdiq xati yoki xabarini skrinshot qilib yuklang. Imtihon sanasi va ismingiz ko'rinib tursin.</p>
-    <label class="bn-up"><input type="file" id="tkf" accept="image/png,image/jpeg,image/webp,application/pdf">${ic('download', 24)}<span id="tkn">Skrinshotni tanlang</span></label><button type="button" class="btn primary" id="tks">Yuborish</button><div class="err" role="alert"></div>`;
-  box.innerHTML = `<h2 class="sec">2. Tasdiqni yuboring</h2><div class="panel">${body}</div>`;
+  if (!me) body = `<div class="yqx-l">${RG_ART.doc}<div><b>Tasdiq xati yoki xabarini skrinshot qilasiz</b><small>Yuklash uchun avval saytga kiring. Testlar shu hisobingizda ochiladi.</small></div></div><a class="btn yqx-b" href="#/signin">Saytga kirish${ic('arrow', 18)}</a>`;
+  else if (st === 'pending') body = `<div class="yqx-l">${RG_ART.wait}<div><b>Skrinshotingiz keldi, tekshiryapmiz</b><small>Javobi shu yerda chiqadi, Telegram orqali kirgan bo'lsangiz, botdan ham xabar keladi.</small></div></div>`;
+  else body = `${st === 'rejected' ? `<p class="yqx-no">${ic('x', 20)}<span>Oldingi rasm to'g'ri kelmadi${b.mine.note ? ': ' + esc(b.mine.note) : ''}. Tasdiqni qaytadan yuboring.</span></p>` : ''}
+    <label class="yqx-u"><input type="file" id="tkf" accept="image/png,image/jpeg,image/webp,application/pdf"><span class="yqx-e">${RG_ART.doc}<b>Skrinshotni tanlang</b><small>Ro'yxatdan o'tganingizdan keyin kelgan tasdiq xati yoki xabari</small></span><span class="yqx-h" hidden><span id="tkpv"></span><span><b id="tkn"></b><small id="tkz"></small><em>Almashtirish</em></span></span></label>
+    <ul class="yqx-k"><li>${ic('check', 16)}Ismingiz ko'rinsin</li><li>${ic('check', 16)}Imtihon sanasi ko'rinsin</li><li>${ic('check', 16)}PNG, JPG yoki PDF</li></ul>
+    <button type="button" class="btn yqx-b" id="tks" disabled>Yuborish${ic('send', 18)}</button><div class="err" role="alert"></div>`;
+  box.innerHTML = `<i>2</i><h2>Tasdiqni yuboring</h2><div class="panel">${body}</div>`;
   const f = $('#tkf'); if (!f) return; const err = (t) => (box.querySelector('.err').textContent = t), go = $('#tks');
-  f.onchange = () => { err(''); $('#tkn').textContent = f.files[0]?.name || 'Skrinshotni tanlang'; f.parentElement.classList.toggle('has', !!f.files[0]); };
+  f.onchange = () => { err(''); const x = f.files[0], lb = f.parentElement; lb.classList.toggle('has', !!x); lb.querySelector('.yqx-e').hidden = !!x; lb.querySelector('.yqx-h').hidden = !x; go.disabled = !x; if (!x) return;
+    $('#tkn').textContent = x.name; $('#tkz').textContent = x.size > 1e6 ? (x.size / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(x.size / 1e3)) + ' KB'; const pv = $('#tkpv'); pv.innerHTML = '';
+    if (x.type.startsWith('image/')) { const im = new Image(), r = new FileReader(); im.alt = ''; r.onload = () => { im.src = r.result; }; r.readAsDataURL(x); im.onerror = () => { pv.innerHTML = RG_ART.doc; }; pv.append(im); } else pv.innerHTML = RG_ART.doc; };
   go.onclick = async () => {
-    const x = f.files[0]; if (!x) return err('Avval skrinshotni tanlang'); if (x.size > 8e6) return err('Fayl 8 MB dan katta. Kichikroq skrinshot yuboring.'); go.disabled = true; err('');
+    const x = f.files[0]; if (!x) return err('Avval skrinshotni tanlang'); if (x.size > 8e6) return err('Fayl 8 MB dan katta. Kichikroq skrinshot yuboring.'); go.disabled = true; go.textContent = 'Yuborilmoqda…'; err('');
     const r = await fetch('/api/payments?plan=tkt&ext=' + encodeURIComponent(x.name.split('.').pop()), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: x }).catch(() => null);
-    if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, yana bir urinib ko'ring."); go.disabled = false; return; }
-    tktClaim();
+    if (!r?.ok) { err((await r?.json().catch(() => ({})))?.error || "Yuborilmadi. Internetni tekshirib, yana bir urinib ko'ring."); go.disabled = false; go.innerHTML = `Yuborish${ic('send', 18)}`; return; }
+    await tktClaim(); confetti($('#tkclaim .panel'), 50, 60);
   };
 }
 

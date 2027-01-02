@@ -145,14 +145,14 @@ function submitPayment(user, plan, file, ext, full) {
   const pid = Number(q('INSERT INTO payments(user_id,file,created,plan_days,amount) VALUES(?,?,?,?,?)').run(user.id, file, Date.now(), plan.d, plan.p).lastInsertRowid);
   const who = user.tg_name || user.username;
   for (const a of q("SELECT username FROM users WHERE is_admin=1").all())
-    botSend(tgIdOf(a.username), `${plan.p ? `💳 Yangi to'lov cheki #${pid}` : plan.d === -1 ? `🎓 TKT testlarini ochish so'ralyapti #${pid}` : `🎁 IELTS bonusi so'ralyapti #${pid}`}\nFoydalanuvchi: ${who}\nTarif: ${planName(plan.d)}\n${plan.p ? `Summa: ${plan.p.toLocaleString('ru-RU')} so'm` : "Hamkor kabinetida shu odam bizning havola orqali yozilganini tekshiring."}${user.premium_until > Date.now() ? `\n(Uzaytirish: hozirgi Premium ${fmtDate(user.premium_until)} gacha)` : ''}`, ext === '.pdf' ? null : full,
+    botSend(tgIdOf(a.username), `${plan.p ? `💳 Yangi to'lov cheki #${pid}` : plan.d === -1 ? `🎓 TKT testlarini ochish so'ralyapti #${pid}` : `🎁 IELTS bonusi so'ralyapti #${pid}`}\nFoydalanuvchi: ${who}\nTarif: ${planName(plan.d)}\n${plan.p ? `Summa: ${plan.p.toLocaleString('ru-RU')} so'm` : "Hamkor kabinetida shu odam bizning havola orqali ro'yxatdan o'tganini tekshiring."}${user.premium_until > Date.now() ? `\n(Uzaytirish: hozirgi Premium ${fmtDate(user.premium_until)} gacha)` : ''}`, ext === '.pdf' ? null : full,
       { inline_keyboard: [[{ text: '✅ Tasdiqlash', callback_data: 'pay:ok:' + pid }, { text: '❌ Rad etish', callback_data: 'pay:no:' + pid }]] });
   return pid;
 }
 const tgIdOf = (username) => /^tg_(\d+)$/.exec(username || '')?.[1];
 function openTkt(uid, username) {
   q('UPDATE users SET tkt_open=? WHERE id=?').run(Date.now(), uid);
-  botSend(tgIdOf(username), "🎓 TKT'ga yozilganingiz tasdiqlandi! Hamma TKT testi siz uchun ochildi. Imtihonda omad!", null, openBtn('Testlarni ochish', '#/tkt'));
+  botSend(tgIdOf(username), "🎓 TKT'ga ro'yxatdan o'tganingiz tasdiqlandi! Hamma TKT testi siz uchun ochildi. Imtihonda omad!", null, openBtn('Testlarni ochish', '#/tkt'));
 }
 function decidePayment(id, approve, note) {
   const p = q('SELECT p.*, u.username FROM payments p JOIN users u ON u.id=p.user_id WHERE p.id=?').get(id);
@@ -166,7 +166,7 @@ function decidePayment(id, approve, note) {
   } else {
     note = note || (p.amount === 0 ? "Ro'yxatdan o'tganingiz topilmadi" : "Chek tasdiqlanmadi");
     q("UPDATE payments SET status='rejected', note=?, decided=? WHERE id=?").run(note, Date.now(), id);
-    botSend(tgIdOf(p.username), `❌ ${p.plan_days === -1 ? "TKT'ga yozilganingiz" : p.amount === 0 ? 'Bonus' : "To'lov"} tasdiqlanmadi: ${note}\nSavollar bo'lsa: @murojaat_u`);
+    botSend(tgIdOf(p.username), `❌ ${p.plan_days === -1 ? "TKT'ga ro'yxatdan o'tganingiz" : p.amount === 0 ? 'Bonus' : "To'lov"} tasdiqlanmadi: ${note}\nSavollar bo'lsa: @murojaat_u`);
   }
   return null;
 }
@@ -772,7 +772,7 @@ function tktDeadline(day) {
   const rows = q("SELECT id, username FROM users WHERE is_admin=0 AND username LIKE 'tg_%' AND COALESCE(nudge,1)=1 AND tkt_open IS NULL AND COALESCE(track,'ielts')='tkt' AND id NOT IN (SELECT user_id FROM payments WHERE plan_days=-1 AND status<>'rejected')").all();
   for (const u of rows) { const p = plans.get(u.id), d = p?.date && soon.find((x) => x.day === p.date); if (!d) continue; const kind = d.left > 3 ? 7 : 2;
     if (!q('INSERT OR IGNORE INTO tkt_notes VALUES(?,?,?,?)').run(u.id, d.day, kind, Date.now()).changes) continue;
-    sendQueue.push([tgIdOf(u.username), `🎓 ${say(d.day)} kungi TKT imtihoniga yozilish ${d.left === 1 ? 'ertaga' : `${d.left} kundan keyin`} yopiladi: ${say(d.till)}, soat ${d.till.slice(11, 16)} gacha.\n\nHali yozilmagan bo'lsangiz, biz orqali yoziling, saytdagi hamma TKT testi bepul ochiladi.\nBiz orqali yozilib bo'lgan bo'lsangiz, tasdiq skrinshotini shu sahifaga yuklang.\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn("TKT'ga yozilish", '#/tkt-reg')]); }
+    sendQueue.push([tgIdOf(u.username), `🎓 ${say(d.day)} kungi TKT imtihoniga ro'yxatdan o'tish ${d.left === 1 ? 'ertaga' : `${d.left} kundan keyin`} yopiladi: ${say(d.till)}, soat ${d.till.slice(11, 16)} gacha.\n\nHali ro'yxatdan o'tmagan bo'lsangiz, biz orqali ro'yxatdan o'ting, saytdagi hamma TKT testi bepul ochiladi.\nBiz orqali ro'yxatdan o'tib bo'lgan bo'lsangiz, tasdiq skrinshotini shu sahifaga yuklang.\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn("TKT'ga ro'yxatdan o'tish", '#/tkt-reg')]); }
   pumpQueue();
 }
 // yozilish yo'li: har qadamda nechta odam. Adminlar sanalmaydi
@@ -793,7 +793,7 @@ function tktFunnel(days) {
 const tktDates = () => { try { return JSON.parse(getSetting('tkt_dates') || 'null') || TKT_DATES; } catch { return TKT_DATES; } };
 const tktGate = (t) => { const m = /^Module \d: Test (\d+)$/.exec(t.title ?? q('SELECT title FROM quizzes WHERE id=?').get(t.id)?.title); return m ? +m[1] > freeN().tkt : !!t.premium; };
 const tktAll = (user) => !!user && (!!user.tkt_open || !!user.is_admin); // IELTS Premium TKT'ni ochmaydi: ikkalasi alohida imtihon
-const shutMsg = (t) => (t.skill === 'tkt' ? "Bu test TKT'ga biz orqali yozilganlarga ochiladi" : 'Bu test Premium bilan ochiladi');
+const shutMsg = (t) => (t.skill === 'tkt' ? "Bu test TKT'ga biz orqali ro'yxatdan o'tganlarga ochiladi" : 'Bu test Premium bilan ochiladi');
 const quizShut = (t, user) => t.skill === 'tkt' ? !tktAll(user) && tktGate(t) && !(user && q("SELECT 1 FROM attempts WHERE user_id=? AND test_id=? AND skill='tkt' LIMIT 1").get(user.id, t.id)) : !!t.premium && !isPremium(user) && !(user && (q("SELECT 1 FROM attempts WHERE user_id=? AND test_id=? AND skill=? LIMIT 1").get(user.id, t.id, t.skill) || q('SELECT 1 FROM mock_runs r JOIN mocks m ON m.id=r.mock_id WHERE r.user_id=? AND (m.listening_id=? OR m.reading_id=?) LIMIT 1').get(user.id, t.id, t.id)));
 // "Full Test" raqamlari uzilishsiz ketadi (natijalardagi nom ham birga yangilanadi)
 function renumber() {
@@ -1862,7 +1862,7 @@ async function api(req, res, url) {
       return send(res, 200, { ok: true });
     }
     case 'GET /api/tkt/dates': return send(res, 200, { dates: tktDates().filter((d) => Date.parse(`${d.till}:00+05:00`) > Date.now()) });
-    case 'POST /api/tkt/ev': { // yozilish yo'lidagi qadam; mehmon tasodifiy belgi bilan, shaxsiy ma'lumotsiz
+    case 'POST /api/tkt/ev': { // ro'yxatdan o'tish yo'lidagi qadam; mehmon tasodifiy belgi bilan, shaxsiy ma'lumotsiz
       const b = await readJson(req), k = TKT_EV.includes(b.k) ? b.k : fail(400, "Noto'g'ri so'rov"), who = user ? 'u' + user.id : /^g_[a-z0-9]{10,16}$/.test(b.g || '') ? b.g : null;
       if (!who || user?.is_admin || (!user && q("SELECT COUNT(*) n FROM tkt_ev WHERE who LIKE 'g%' AND first>?").get(Date.now() - 864e5).n > 5000)) return send(res, 200, { ok: true });
       q('INSERT INTO tkt_ev VALUES(?,?,?,?) ON CONFLICT(who, kind) DO UPDATE SET last=excluded.last').run(who, k, Date.now(), Date.now()); return send(res, 200, { ok: true });
@@ -1874,7 +1874,7 @@ async function api(req, res, url) {
       for (const line of str((await readJson(req)).source, 20000).split('\n')) {
         if (!line.trim()) continue; const m = /^\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?\s*\|\s*(.+)$/.exec(line), c = m?.[4].split(',').map((x) => x.trim().slice(0, 30)).filter(Boolean);
         if (!m || isNaN(Date.parse(m[1])) || isNaN(Date.parse(`${m[2]}T${m[3] || '16:00'}:00+05:00`)) || !c.length) fail(400, 'Tushunarsiz qator: ' + line.slice(0, 50));
-        if (m[2] > m[1]) fail(400, "Yozilish muddati imtihondan keyin bo'lib qolgan: " + line.slice(0, 30));
+        if (m[2] > m[1]) fail(400, "Ro'yxatdan o'tish muddati imtihondan keyin bo'lib qolgan: " + line.slice(0, 30));
         out.push({ day: m[1], till: `${m[2]}T${m[3] || '16:00'}`, cities: c });
       }
       q('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run('tkt_dates', JSON.stringify(out.sort((a, b) => (a.day < b.day ? -1 : 1)))); return send(res, 200, { ok: true, n: out.length });

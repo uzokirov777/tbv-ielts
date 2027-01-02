@@ -55,7 +55,7 @@ module.exports = ({ db, q, str, fail, isCorrect, quizItems, shut, addPts, tday, 
     return { types, items: res.map(({ quiz, idx }) => { const t = load(quiz), { x, p } = t.rows[idx] || {}; return x && { quiz, idx, n: idx + 1, title: t.title, type: x.type, instr: p.instr, text: p.text || undefined, q: x.q, options: x.options }; }).filter(Boolean) };
   }
   function check(user, b) {
-    const quiz = Number(b.quiz), idx = Number(b.idx), t = q("SELECT * FROM quizzes WHERE id=? AND hidden=0 AND skill='tkt'").get(quiz) || fail(404, 'Savol topilmadi'); if (shut(t, user)) fail(403, "Bu test TKT'ga biz orqali yozilganlarga ochiladi");
+    const quiz = Number(b.quiz), idx = Number(b.idx), t = q("SELECT * FROM quizzes WHERE id=? AND hidden=0 AND skill='tkt'").get(quiz) || fail(404, 'Savol topilmadi'); if (shut(t, user)) fail(403, "Bu test TKT'ga biz orqali ro'yxatdan o'tganlarga ochiladi");
     const x = (Number.isInteger(idx) && quizItems(JSON.parse(t.data))[idx]) || fail(404, 'Savol topilmadi'), given = str(b.answer, 400), ok = isCorrect(x, given), now = Date.now();
     q('INSERT OR REPLACE INTO tkt_practice VALUES(?,?,?,?,?,?,?)').run(user.id, quiz, idx, x.type, ok ? 1 : 0, given, now);
     const again = revStep(user.id, quiz, idx, ok); const day0 = Date.parse(tday(now)) - 5 * 36e5, got = q("SELECT COUNT(*) n FROM points WHERE user_id=? AND kind='tktp' AND created>=?").get(user.id, day0).n;

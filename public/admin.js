@@ -1,20 +1,20 @@
 // Admin sahifalari: faqat admin ochganda yuklanadi
-const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['funnel', 'TKT yozilish'], ['reports', 'Xato savollar'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"], ['results', 'Natijalar'], ['backup', 'Zaxira']]
+const adminTabs = (on) => `<div class="stats" id="astats"></div><div class="tabs">${[['tests', 'Writing'], ['quizzes', 'Reading/Listening/Speaking'], ['materials', 'Premium materiallar'], ['colloc', 'Collocations'], ['funnel', "TKT ro'yxati"], ['reports', 'Xato savollar'], ['payments', "To'lovlar"], ['broadcast', 'Xabar yuborish'], ['dates', 'Imtihon sanalari'], ['users', "A'zolar"], ['results', 'Natijalar'], ['backup', 'Zaxira']]
   .map(([k, n]) => `<a class="btn${on === k ? ' primary' : ''}" href="#/admin/${k}">${n}</a>`).join('')}</div>`;
 let fnDays = 30;
 async function adminFunnel() {
-  const F = await api('admin/tkt-funnel?days=' + fnDays), N = ["TKT bo'limiga kirdi", 'Modul tanladi', 'Test yoki mashq ishladi', 'Yozilish sahifasini ochdi', 'Yozilish havolasini bosdi', 'Tasdiq yubordi', 'Testlari ochildi'], top = Math.max(1, ...F.steps), dt = (s) => s.slice(8, 10) + '.' + s.slice(5, 7);
+  const F = await api('admin/tkt-funnel?days=' + fnDays), N = ["TKT bo'limiga kirdi", 'Modul tanladi', 'Test yoki mashq ishladi', "Ro'yxatdan o'tish sahifasini ochdi", "Ro'yxatdan o'tish havolasini bosdi", 'Tasdiq yubordi', 'Testlari ochildi'], top = Math.max(1, ...F.steps), dt = (s) => s.slice(8, 10) + '.' + s.slice(5, 7);
   // eng ko'p odam ketib qolgan joy: kamida 5 kishi bo'lsa
   const key = [0, 2, 3, 4, 5], drop = key.slice(1).map((i, j) => ({ a: key[j], b: i, n: F.steps[key[j]] - F.steps[i], p: F.steps[key[j]] ? 1 - F.steps[i] / F.steps[key[j]] : 0 })).filter((x) => F.steps[x.a] >= 5 && x.n > 0).sort((x, y) => y.p - x.p)[0];
-  app.innerHTML = `${adminTabs('funnel')}<h2>TKT: kirishdan yozilishgacha</h2><div class="tabs">${[[7, '7 kun'], [30, '30 kun'], [0, 'Hammasi']].map(([d, n]) => `<button type="button" class="btn${d === fnDays ? ' primary' : ''}" data-fd="${d}">${n}</button>`).join('')}</div>
+  app.innerHTML = `${adminTabs('funnel')}<h2>TKT: kirishdan ro'yxatdan o'tishgacha</h2><div class="tabs">${[[7, '7 kun'], [30, '30 kun'], [0, 'Hammasi']].map(([d, n]) => `<button type="button" class="btn${d === fnDays ? ' primary' : ''}" data-fd="${d}">${n}</button>`).join('')}</div>
     <section class="panel fn">${F.steps.map((n, i) => `<div><span>${N[i]}</span><i><i style="width:${n ? Math.max(2, (n / top) * 100) : 0}%"></i></i><b>${n}</b></div>`).join('')}
       ${drop ? `<p><b>Eng ko'p odam shu yerda qolyapti:</b> "${N[drop.a]}" va "${N[drop.b]}" orasida. ${F.steps[drop.a]} kishidan ${F.steps[drop.b]} tasi o'tgan.</p>` : '<p class="mute">Xulosa chiqarish uchun hali odam kam.</p>'}</section>
     <div class="fn-g"><section class="panel"><h3>Qaysi yo'l bilan</h3><p>Sayt orqali: <b>${F.ways.web}</b></p><p>Bot orqali: <b>${F.ways.bot}</b></p><p>Admin orqali: <b>${F.ways.adm}</b></p></section>
-      <section class="panel"><h3>Kirmagan mehmonlar</h3><p>TKT'ni ko'rdi: <b>${F.guests.open}</b></p><p>Yozilish sahifasi: <b>${F.guests.reg}</b></p><p>Havolani bosdi: <b>${F.guests.go}</b></p></section>
+      <section class="panel"><h3>Kirmagan mehmonlar</h3><p>TKT'ni ko'rdi: <b>${F.guests.open}</b></p><p>Ro'yxatdan o'tish sahifasi: <b>${F.guests.reg}</b></p><p>Havolani bosdi: <b>${F.guests.go}</b></p></section>
       <section class="panel"><h3>Maqsad modul</h3>${F.mods.map((n, i) => `<p>Module ${i + 1}: <b>${n}</b></p>`).join('')}</section>
-      <section class="panel"><h3>Mo'ljallagan sanasi</h3>${F.dates.map((d) => `<p>${dt(d.day)}: <b>${d.n}</b> <span class="mute small">yozilish ${dt(d.till)} gacha</span></p>`).join('') || '<p class="mute">Sana kiritilmagan</p>'}<p class="mute small">Bot eslatmasi ketgan: ${F.told}</p></section></div>
+      <section class="panel"><h3>Mo'ljallagan sanasi</h3>${F.dates.map((d) => `<p>${dt(d.day)}: <b>${d.n}</b> <span class="mute small">ro'yxatdan o'tish ${dt(d.till)} gacha</span></p>`).join('') || '<p class="mute">Sana kiritilmagan</p>'}<p class="mute small">Bot eslatmasi ketgan: ${F.told}</p></section></div>
     <h2>Qiziqqan, lekin tasdiq yubormagan (${F.near.length})</h2>${F.near.map((u) => `<div class="panel row"><span><b>${esc(u.name)}</b> ${u.go ? '<span class="badge gold">havolani bosgan</span>' : ''}<br><span class="mute small">${[u.mod && 'Module ' + u.mod[1], u.date && 'imtihon ' + dt(u.date), u.seen && 'oxirgi kirgani ' + new Date(u.seen).toLocaleDateString('uz')].filter(Boolean).join(', ')}</span></span>${u.tg ? `<a class="btn" href="tg://user?id=${u.tg}">Telegramda yozish</a>` : ''}</div>`).join('') || '<p class="mute">Hozircha hech kim yo\'q.</p>'}
-    <p class="mute small">Sahifa ochish va havola bosish ${F.since ? new Date(F.since).toLocaleDateString('uz') + ' dan' : 'bugundan'} sanaladi, undan oldingisi yozilmagan. Havolani bosgan odam hamkor saytda yozilganini bu yerdan bilib bo'lmaydi, faqat tasdiq yuborsa ko'rinadi.</p>`;
+    <p class="mute small">Sahifa ochish va havola bosish ${F.since ? new Date(F.since).toLocaleDateString('uz') + ' dan' : 'bugundan'} sanaladi, undan oldingisi yozilmagan. Havolani bosgan odam hamkor saytda ro'yxatdan o'tganini bu yerdan bilib bo'lmaydi, faqat tasdiq yuborsa ko'rinadi.</p>`;
   $$('[data-fd]').forEach((b) => (b.onclick = async () => { fnDays = +b.dataset.fd; await adminFunnel(); adminStats(); }));
 }
 async function adminReports() {
@@ -38,7 +38,7 @@ async function adminPayments() {
     <h2>Cheklar</h2>
     ${list.map((p) => `<div class="panel pay">
       <a href="/api/admin/receipt/${p.id}" target="_blank" rel="noopener" class="thumb">${/\.pdf$/.test(p.file) ? 'PDF' : `<img src="/api/admin/receipt/${p.id}" alt="Chek #${p.id}" loading="lazy">`}</a>
-      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id}, ${new Date(p.created).toLocaleString('uz-UZ')}, <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ', ' + som(p.amount) + " so'm" : p.plan_days === -1 ? ', 🎓 TKT\'ga yozilgan (hamkor kabinetida tekshiring)' : p.amount === 0 ? ', 🎁 IELTS bonusi (hamkor kabinetida tekshiring)' : ''}${p.note ? ', ' + esc(p.note) : ''}</div>
+      <div><b>${esc(p.who)}</b> ${label[p.status] || ''}<div class="mute">#${p.id}, ${new Date(p.created).toLocaleString('uz-UZ')}, <b>${planName(p.plan_days ?? 0)}</b>${p.amount ? ', ' + som(p.amount) + " so'm" : p.plan_days === -1 ? ', 🎓 TKT\'ga ro\'yxatdan o\'tgan (hamkor kabinetida tekshiring)' : p.amount === 0 ? ', 🎁 IELTS bonusi (hamkor kabinetida tekshiring)' : ''}${p.note ? ', ' + esc(p.note) : ''}</div>
         ${p.status === 'pending' && p.plan_days !== -1 && p.premium_until > Date.now() ? `<div class="mute small">Hozir Premium: ${untilText(p.premium_until)} — yangi muddat ustiga qo'shiladi</div>` : ''}
         ${p.status === 'pending' ? `<div class="paybtns"><button class="primary" data-ok="${p.id}">${p.plan_days === -1 ? 'Tasdiqlash (TKT testlarini ochish)' : `Tasdiqlash (${planName(p.plan_days ?? 0)} Premium)`}</button><button data-no="${p.id}" ${p.plan_days === -1 ? 'data-nt="1"' : ''}>Rad etish</button></div>` : ''}</div></div>`).join('') || empty('premium', "Hozircha chek yo'q", "O'quvchilar chek yuborganda shu yerda va botda ko'rinadi.")}`;
   $('#cardform').onsubmit = async (e) => { e.preventDefault(); await api('admin/settings', Object.fromEntries(new FormData(e.target))); $('#saved').textContent = ' Saqlandi'; };
@@ -49,7 +49,7 @@ async function adminPayments() {
   };
   $$('[data-ok]').forEach((b) => (b.onclick = async () => { b.disabled = true; await api(`admin/payments/${b.dataset.ok}`, { action: 'approve' }); await adminPayments(); adminStats(); }));
   $$('[data-no]').forEach((b) => (b.onclick = async () => {
-    const note = prompt('Sababi (foydalanuvchiga yuboriladi):', b.dataset.nt ? "Bizning havola orqali yozilganingiz topilmadi" : "Summa yoki chek mos kelmadi");
+    const note = prompt('Sababi (foydalanuvchiga yuboriladi):', b.dataset.nt ? "Bizning havola orqali ro'yxatdan o'tganingiz topilmadi" : "Summa yoki chek mos kelmadi");
     if (note === null) return;
     await api(`admin/payments/${b.dataset.no}`, { action: 'reject', note }); await adminPayments(); adminStats();
   }));
@@ -255,7 +255,7 @@ async function adminUsers() {
         <div class="ubtns">${[[30, '+1 oy'], [90, '+3 oy'], [180, '+6 oy'], [365, '+1 yil'], [-1, 'Doimiy']].map(([v, n]) => `<button data-days="${v}">${n}</button>`).join('')}<button data-days="0" class="dangerb">Bekor qilish</button></div>
         <div class="udate"><input type="date" value="${d.premium_until > now && d.premium_until < 4e12 ? new Date(d.premium_until + 5 * 36e5).toISOString().slice(0, 10) : ''}"><button data-setdate>Sanani belgilash</button></div>
         <label class="small"><input type="checkbox" data-notify checked> O'quvchiga botda xabar yuborilsin</label>
-        <h4>TKT testlari</h4><p class="mute small">${d.tkt_open ? `Hammasi ochilgan, ${new Date(d.tkt_open).toLocaleDateString('uz-UZ')}` : "Faqat boshidagi testlar ochiq. TKT'ga siz orqali yozilgan bo'lsa, oching."}</p><button data-tkt="${d.tkt_open ? 0 : 1}" class="${d.tkt_open ? 'dangerb' : ''}">${d.tkt_open ? 'Yopish' : 'Hamma TKT testini ochish'}</button></div>
+        <h4>TKT testlari</h4><p class="mute small">${d.tkt_open ? `Hammasi ochilgan, ${new Date(d.tkt_open).toLocaleDateString('uz-UZ')}` : "Faqat boshidagi testlar ochiq. TKT'ga siz orqali ro'yxatdan o'tgan bo'lsa, oching."}</p><button data-tkt="${d.tkt_open ? 0 : 1}" class="${d.tkt_open ? 'dangerb' : ''}">${d.tkt_open ? 'Yopish' : 'Hamma TKT testini ochish'}</button></div>
       <div><h4>To'lovlar</h4>${d.payments.map((p) => `<div class="small">#${p.id}, ${new Date(p.created).toLocaleDateString('uz-UZ')}, ${planName(p.plan_days ?? 0)}${p.amount ? ', ' + som(p.amount) + " so'm" : ''}, <b>${ps[p.status] || p.status}</b></div>`).join('') || '<p class="mute small">To\'lov yo\'q</p>'}
         <h4>Faollik</h4><div class="small">Bugun ${fmtT(d.time.today)}, bu hafta ${fmtT(d.time.week)}, jami ${fmtT(d.time.total)}${d.goal ? `, Maqsad: band ${d.goal}` : ''}${d.exam_date ? `, Imtihon: ${d.exam_date}` : ''}</div>
         ${d.attempts.map((a) => `<div class="small mute">${esc(a.title || 'Test')}, ${a.band != null ? 'band ' + a.band : a.status}, ${new Date(a.created).toLocaleDateString('uz-UZ')}</div>`).join('')}</div></div>`;
@@ -276,7 +276,7 @@ async function adminUsers() {
 async function adminQuizzes() {
   const list = await api('quizzes');
   const fr = (await api('pay-info')).free, cnt = (f) => list.filter(f).length;
-  app.innerHTML = `${adminTabs('quizzes')}<form class="panel" id="freeForm"><h3 style="margin-top:0">Bepul testlar soni</h3><p class="mute">Boshidagi shuncha test bepul, qolgani qulflanib, Premium bilan ochiladi. TKT testlari Premium bilan emas, TKT'ga biz orqali yozilganlarga ochiladi. Hozir bepul: ${cnt((t) => t.skill === 'reading' && t.parts.length < 3 && !t.premium)} passage, ${cnt((t) => t.skill === 'listening' && !t.premium)} Listening.</p>
+  app.innerHTML = `${adminTabs('quizzes')}<form class="panel" id="freeForm"><h3 style="margin-top:0">Bepul testlar soni</h3><p class="mute">Boshidagi shuncha test bepul, qolgani qulflanib, Premium bilan ochiladi. TKT testlari Premium bilan emas, TKT'ga biz orqali ro'yxatdan o'tganlarga ochiladi. Hozir bepul: ${cnt((t) => t.skill === 'reading' && t.parts.length < 3 && !t.premium)} passage, ${cnt((t) => t.skill === 'listening' && !t.premium)} Listening.</p>
       <div class="planset">${[['reading', 'Reading passage'], ['listening', 'Listening test'], ['mock', 'Mock exam'], ['tkt', 'TKT, har modulda']].map(([k, n]) => `<label><span>${n}</span><input name="${k}" type="number" min="0" max="1000" required value="${fr[k]}"></label>`).join('')}</div><button class="primary wide">Saqlash</button><div class="err"></div></form><div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
     <div class="panel"><b>Tayyor TKT testlari fayli</b><p class="mute small">topexams-tkt.json faylini tanlang. Qayta yuklansa, testlar yangilanadi, o'quvchilarning natijasi saqlanadi.</p><input type="file" id="tkfile" accept=".json,application/json"><p class="mute" id="tkres" role="status"></p></div>
     <form class="panel" id="quizForm"><label>Tur</label><select name="skill"><option value="reading">Reading</option><option value="listening">Listening</option><option value="speaking">Speaking</option><option value="tkt">TKT exam</option></select>
@@ -312,8 +312,8 @@ async function adminQuizzes() {
 }
 async function adminDates() {
   const [{ dates }, tk] = await Promise.all([api('dates'), api('admin/tkt-dates')]);
-  app.innerHTML = `${adminTabs('dates')}<h2>TKT sanalari</h2><form class="panel" id="tkdf"><label>Har qatorda: imtihon sanasi | yozilishning oxirgi kuni | shaharlar</label>
-      <textarea name="source" rows="6" placeholder="2027-03-07 | 2027-02-07 16:00 | Toshkent, Samarqand, Qarshi">${esc(tk.source)}</textarea><p class="mute small">TKT bosh sahifasi va yozilish sahifasida chiqadi. Muddati o'tgani o'zi yo'qoladi.</p><button class="primary wide">Saqlash</button><span class="mute" id="tkds"></span><div class="err"></div></form>
+  app.innerHTML = `${adminTabs('dates')}<h2>TKT sanalari</h2><form class="panel" id="tkdf"><label>Har qatorda: imtihon sanasi | ro'yxatdan o'tishning oxirgi kuni | shaharlar</label>
+      <textarea name="source" rows="6" placeholder="2027-03-07 | 2027-02-07 16:00 | Toshkent, Samarqand, Qarshi">${esc(tk.source)}</textarea><p class="mute small">TKT bosh sahifasi va ro'yxatdan o'tish sahifasida chiqadi. Muddati o'tgani o'zi yo'qoladi.</p><button class="primary wide">Saqlash</button><span class="mute" id="tkds"></span><div class="err"></div></form>
     <h2>IELTS sanalarini kiritish</h2>
     <form class="panel" id="ieldf"><label>Tashkilot</label><select name="provider"><option value="idp">IDP IELTS</option><option value="bc">British Council</option></select>
       <label>Shahar</label><select name="city">${CITIES.map((c) => `<option>${c}</option>`).join('')}</select>
