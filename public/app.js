@@ -398,10 +398,10 @@ async function progress() {
   const tk = track === 'tkt', full = list.length; list.splice(0, full, ...list.filter((a) => (a.skill === 'tkt') === tk));
   list.sort((p, q) => q.created - p.created);
   const label = { pending: 'tekshirilmoqda', error: 'xatolik', limit: 'limit', nokey: 'tekshirilmagan' };
-  app.innerHTML = `${meTabs('progress')}${tk ? tktStats(list) : bandHero(list)}<div class="g2">${streakCard(true)}${timeCard()}</div><div id="tanalysis"></div>${list.length ? `<h2 class="sec">Ishlagan testlarim</h2><div class="al-l">${list.map((a) => { const ok = a.status === 'done', v = !ok ? '…' : a.skill === 'tkt' && a.rows ? Math.round((a.rows.filter((x) => x[1]).length / a.rows.length) * 100) + '%' : Number(a.band).toFixed(1);
-    return `<a href="#/result/${a.id}"><span class="ib tb${ok ? '' : ' off'}">${v}</span><span><b>${esc(a.title)}</b><small>${SKILL_NAMES[a.skill] || 'TKT'}, ${new Date(a.created).toLocaleDateString('uz-UZ')}${ok ? '' : ', ' + (label[a.status] || '')}</small></span>${ic('arrow', 17)}</a>`; }).join('')}</div>` : tk ? empty('reading', 'Hali test ishlamagansiz', "Bitta test ishlang, har modul bo'yicha foizingiz shu yerda chiqadi.", go('tterms')) : ''}`;
+  app.innerHTML = `${meTabs('progress')}${tk ? '<div id="tkst"></div>' : bandHero(list)}<div class="g2">${streakCard(true)}${timeCard()}</div><div id="tanalysis"></div>${list.length ? `<h2 class="sec" id="allh">Ishlagan testlarim</h2><div class="al-l">${list.map((a) => { const ok = a.status === 'done', v = !ok ? '…' : a.skill === 'tkt' && a.rows ? Math.round((a.rows.filter((x) => x[1]).length / a.rows.length) * 100) + '%' : Number(a.band).toFixed(1);
+    return `<a href="#/result/${a.id}"${tk ? ` data-m="${tktMod(a.title)}"` : ''}><span class="ib tb${ok ? '' : ' off'}">${v}</span><span><b>${esc(a.title)}</b><small>${SKILL_NAMES[a.skill] || 'TKT'}, ${new Date(a.created).toLocaleDateString('uz-UZ')}${ok ? '' : ', ' + (label[a.status] || '')}</small></span>${ic('arrow', 17)}</a>`; }).join('')}</div>` : tk ? empty('reading', 'Hali test ishlamagansiz', "Bitta test ishlang, har modul bo'yicha foizingiz shu yerda chiqadi.", go('tterms')) : ''}`;
   $$('[data-goal]').forEach((g) => (g.onclick = () => store.set('editgoal', 1)));
-  if (!tk) typeAnalysis($('#tanalysis'), list); else { const b = $('.tks .mkc'); if (b) b.scrollLeft = b.scrollWidth; }
+  if (!tk) typeAnalysis($('#tanalysis'), list); else tktProgress($('#tkst'), list);
 }
 
 // ---------- Admin ----------

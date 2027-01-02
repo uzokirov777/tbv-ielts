@@ -82,7 +82,7 @@ function mkStats(list, types, filter, fixed) {
   const pct = (n) => Math.round((n / list.length) * 100);
   return `<section class="panel mks"><div class="mks-n" hidden><div><b>${list.length}</b><span>tuzatilmagan xato</span></div>${sk.length > 1 ? sk.map(([k, n]) => `<div><b>${n}</b><span>${SKILL_UZ[k]}'da</span></div>`).join('') : ''}<div><b class="good">${fixed}</b><span>tuzatilgan</span></div></div>
     <div class="mks-g"><div><h3>Xatolar qaysi savollarda</h3><div class="mkc${filter ? ' has' : ''}">${T.map((t) => `<button class="mkt${t.k === filter ? ' on' : ''}" data-f="${esc(t.k === filter ? '' : t.k)}" aria-pressed="${t.k === filter}" title="${esc(t.n)}: ${t.c} ta xato"><span class="mkb"><b>${pct(t.c) || '<1'}%</b><i style="height:${Math.max(3, (t.c / top) * 100)}%"></i></span><span class="mkl">${esc((track === 'tkt' && TK_SHORT[t.n]) || t.n).replace(/\//g, '/<wbr>')}</span><small>${t.c} ta</small></button>`).join('')}</div></div>
-    <div><h3>Nima sababdan</h3>${R.map(([k, n]) => `<div class="mkr"><span>${REASONS[k][0]}</span><b>${pct(n) || '<1'}%</b><i><i style="width:${Math.max(2, pct(n))}%"></i></i></div>`).join('')}<p class="mk-adv">${esc(track === 'tkt' && R[0][0] === 'wrong' ? "Izohini o'qing, keyin shu mavzu atamalarini takrorlang." : REASONS[R[0][0]][1])}</p>${track === 'tkt' ? `<h3 class="mk-h3">Qaysi modulda</h3>${TKT_INFO.map(([k, n]) => [n, list.filter((x) => tkRowMod(x, [x.type]) === k).length]).filter((z) => z[1]).map(([n, c]) => `<div class="mkr"><span>${n}</span><b>${c} ta</b><i><i style="width:${Math.max(2, pct(c))}%"></i></i></div>`).join('')}` : ''}</div></div></section>`;
+    <div><h3>Nima sababdan</h3>${R.map(([k, n]) => `<div class="mkr"><span>${REASONS[k][0]}</span><b>${pct(n) || '<1'}%</b><i><i style="width:${Math.max(2, pct(n))}%"></i></i></div>`).join('')}<p class="mk-adv">${esc(track === 'tkt' && R[0][0] === 'wrong' ? "Izohini o'qing, keyin shu mavzu atamalarini takrorlang." : REASONS[R[0][0]][1])}</p>${track === 'tkt' && !tkMod ? `<h3 class="mk-h3">Qaysi modulda</h3>${TKT_INFO.map(([k, n]) => [n, list.filter((x) => tkRowMod(x, [x.type]) === k).length]).filter((z) => z[1]).map(([n, c]) => `<div class="mkr"><span>${n}</span><b>${c} ta</b><i><i style="width:${Math.max(2, pct(c))}%"></i></i></div>`).join('')}` : ''}</div></div></section>`;
 }
 // daftar tepasi: bitta aniq ish. Eng ko'p uchraydigan savol turidan 3 ta xato tanlanadi
 function mkHero(list, fixed) {
@@ -130,7 +130,7 @@ async function fixRun(id, pi, max) { // max: eng ko'p uchraydigan turdan boshlab
 async function mistakesPage(mode) {
   if (!me) return signin();
   const [every, fixed] = await Promise.all([api('mistakes'), api('mistakes/fixed').catch(() => ({ n: 0 }))]);
-  const list = every.filter((x) => (x.skill === 'tkt') === (track === 'tkt'));
+  const tk = track === 'tkt', mine = every.filter((x) => (x.skill === 'tkt') === tk), inMod = (x, k) => !k || tkRowMod(x, [x.type]) === k, list = tk ? mine.filter((x) => inMod(x, tkMod)) : mine;
   if (mode === 'practice') return mistakesPractice(list);
   let filter = store.get('mfilter') || '';
   if (filter && !list.some((x) => typeKey(x.type) === filter)) filter = '';
@@ -138,7 +138,7 @@ async function mistakesPage(mode) {
   const draw = () => {
     const items = list.filter((x) => !filter || typeKey(x.type) === filter);
     const groups = [...items.reduce((m, x) => { const k = x.quiz + ':' + (x.html ? x.pi : 0); (m.get(k) || m.set(k, []).get(k)).push(x); return m; }, new Map()).values()];
-    app.innerHTML = `${meTabs('mistakes')}
+    app.innerHTML = `${meTabs('mistakes')}${tk && mine.length ? tkModBar((k) => `${mine.filter((x) => inMod(x, k)).length} ta xato`) : ''}
       ${list.length ? `${mkHero(list, fixed.n)}${mkStats(list, types, filter, fixed.n)}
       ${filter ? `<div class="tip mk-tip">${ic('target', 18)}<div>${esc(tipFor(types.find((t) => t[0] === filter)?.[1]))}</div></div>` : ''}
       <h2 class="sec mk-sec">${filter ? esc(types.find((t) => t[0] === filter)[1]) + ', testlar bo\'yicha' : "Testlar bo'yicha"} <small class="mute">${groups.length} ta</small></h2>${items.some((x) => !x.given) ? '<p class="mute small mk-leg"><span class="mk-ns"><i>5</i></span> xato javob <span class="mk-ns"><i class="e">5</i></span> bo\'sh qoldirilgan</p>' : ''}
@@ -146,8 +146,9 @@ async function mistakesPage(mode) {
         return `<section class="panel mkg"><div class="mkg-h">${ib(x.skill === 'tkt' ? 'tkt' : x.skill)}<div><b>${esc(name[0])}</b><small class="mute">${esc(name[1])}</small></div>
           <a class="btn primary" ${x.html ? `href="#/fix/${x.quiz}/${x.pi}"` : `href="#/mistakes/practice" data-q="${x.quiz}"`}>Qayta ishlash</a></div>
           <details><summary>${x.total && x.html && !filter ? `${x.total} savoldan ` : ''}<b>${g.length} ta xato</b><span class="mk-ns">${g.map((y) => `<i class="${y.given ? '' : 'e'}">${y.n}</i>`).join('')}</span></summary>${g.map(mkItem).join('')}</details></section>`; }).join('')}`
-      : empty('check', "Xatolar daftari bo'sh", "Bitta test ishlang, xato qilgan savollaringiz shu yerda chiqadi.", go(track === 'tkt' ? 'tterms' : 'reading'))}`;
+      : tk && mine.length ? empty('check', `Module ${tkMod[1]} da xato yo'q`, "Bu moduldan test ishlasangiz, xatolaringiz shu yerda chiqadi.", `<a class="btn primary" href="#/tkt/${tkMod}">Testlarni ochish</a>`) : empty('check', "Xatolar daftari bo'sh", "Bitta test ishlang, xato qilgan savollaringiz shu yerda chiqadi.", go(track === 'tkt' ? 'tterms' : 'reading'))}`;
     $$('[data-q]').forEach((b) => (b.onclick = () => { mkQuiz = +b.dataset.q; }));
+    $$('[data-km]').forEach((b) => (b.onclick = () => { tkMod = b.dataset.km; store.set('mfilter', ''); mistakesPage(); }));
     $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; store.set('mfilter', filter); draw(); }));
   };
   draw();
