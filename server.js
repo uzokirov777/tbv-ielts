@@ -379,12 +379,14 @@ async function enrichColloc() {
   enriching = false;
 }
 const checkUse = new Map(); // kunlik AI tekshiruv soni
-function collocRows(user) {
-  const prem = isPremium(user);
-  const all = q('SELECT * FROM colloc ORDER BY id').all();
+// TKT atamalari ham shu jadvalda turadi, mavzu nomi "TKT: " bilan boshlanadi; IELTS iboralariga aralashmaydi
+const isTkt = (t) => String(t || '').startsWith('TKT: '), NOT_TKT = "COALESCE(topic,'') NOT LIKE 'TKT: %'";
+function collocRows(user, kind = 'ielts') {
+  const prem = isPremium(user), ours = (t) => kind === 'any' || isTkt(t) === (kind === 'tkt');
+  const all = q('SELECT * FROM colloc ORDER BY id').all().filter((r) => ours(r.topic));
   const prog = user ? new Map(q('SELECT cid, box, due FROM colloc_prog WHERE user_id=?').all(user.id).map((p) => [p.cid, p])) : new Map();
   const meta = topicMeta();
-  return { prem, all, prog, meta, open: prem ? all : meta.size ? all.filter((r) => meta.get(r.topic)?.free) : all.slice(0, COLLOC_FREE) };
+  return { prem, all, prog, meta, open: prem ? all : [...meta.keys()].some(ours) ? all.filter((r) => meta.get(r.topic)?.free) : all.slice(0, COLLOC_FREE) };
 }
 
 function bandOf(j, keys) {
@@ -802,6 +804,7 @@ async function postWeeklyWinners(current) {
   return { ok: !!ok, count: top.length };
 }
 // --- xatolar daftari
+const quizMeta = new Map();
 const quizItems = (data) => data.parts.flatMap((p, pi) => p.items.filter((i) => !i.note).map((i) => ({ ...i, pi })));
 function mistakesOf(uid) {
   const latest = new Map();
@@ -941,7 +944,7 @@ function adviceOf(user) {
   const load = (soon != null && soon <= 30) || (gap != null && gap >= 1.5) ? 3 : 2;
   const writing = q('SELECT COUNT(*) n FROM tests WHERE hidden=0' + (prem ? '' : ' AND premium=0')).get().n > 0;
   const mocks = q('SELECT * FROM mocks').all().some((m) => !mockLocked(m, user));
-  const colloc = q('SELECT COUNT(*) n FROM colloc').get().n > 0, mist = mistakesOf(user.id).length;
+  const colloc = q('SELECT COUNT(*) n FROM colloc WHERE ' + NOT_TKT).get().n > 0, mist = mistakesOf(user.id).length;
   const did = (sk) => att.some((a) => a.skill === sk && a.created >= t0);
   const doneToday = {
     reading: did('reading'), listening: did('listening'), writing: did('writing'),
@@ -1030,7 +1033,7 @@ function linkMock(user, runId, skill, testId, aid) {
 }
 // kunlik ibora: Collocations bo'limidagi matnli postlardan "ibora — tarjima" qatorlari
 function dailyPhrase() {
-  const cs = q('SELECT phrase, uz FROM colloc ORDER BY id').all();
+  const cs = q(`SELECT phrase, uz FROM colloc WHERE ${NOT_TKT} ORDER BY id`).all();
   if (cs.length) { const c = cs[Math.floor(Date.now() / 864e5) % cs.length]; return `${c.phrase} — ${c.uz}`; }
   const lines = q("SELECT body FROM materials WHERE section='collocations' AND body IS NOT NULL").all()
     .flatMap((m) => m.body.split('\n')).map((l) => l.trim()).filter((l) => /\s[—–-]\s/.test(l) && l.length < 200);
@@ -1151,6 +1154,25 @@ function enter(res, url) {
 const backup = require('./backup')({ db, DATA, CF, today, fail });
 every(600000, () => bg(backup.job((m) => { for (const a of q('SELECT username FROM users WHERE is_admin=1').all()) botSend(tgIdOf(a.username), `⚠️ Bugungi zaxira nusxa olinmadi: ${m}\nAdmin panel → Zaxira bo'limini oching.`); })));
 
+function importTopics(topics) {
+  let added = 0, updated = 0, ord = 0;
+  for (const t of topics.slice(0, 200)) {
+    const name = str(t.name, 80); if (!name || !Array.isArray(t.items)) continue;
+    q('INSERT OR REPLACE INTO colloc_topics VALUES(?,?,?,?,?)').run(name, str(t.uz, 80), q('SELECT free FROM colloc_topics WHERE name=?').get(name)?.free ?? (t.free ? 1 : 0), t.story ? JSON.stringify(t.story) : null, ord++);
+    const have = new Map(q('SELECT id, lower(phrase) p FROM colloc WHERE topic=?').all(name).map((r) => [r.p, r.id]));
+    for (const x of t.items.slice(0, 400)) {
+      const p = str(x.p, 120), ex = (Array.isArray(x.ex) ? x.ex : []).slice(0, 4); if (!p) continue;
+      const v = [str(x.uz, 300), str(x.ipa, 60) || null, str(x.sec, 80) || null, JSON.stringify(ex.map((e) => str(e[0], 300))), JSON.stringify(ex.map((e) => str(e[1], 400))), str(x.ans, 120) || null, str(x.gap, 300) || null, str(ex[0]?.[1], 400) || null], id = have.get(p.toLowerCase());
+      if (id) { q('UPDATE colloc SET uz=?,ipa=?,sec=?,examples=?,exu=?,ans=?,gap=?,gapuz=? WHERE id=?').run(...v, id); updated++; }
+      else { have.set(p.toLowerCase(), Number(q('INSERT INTO colloc(topic,phrase,uz,ipa,sec,examples,exu,ans,gap,gapuz,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(name, p, ...v, Date.now()).lastInsertRowid)); added++; }
+    }
+  }
+  return { ord, added, updated };
+}
+// TKT atamalari: tktdata.js o'zgarganda bir marta yangilanadi, o'quvchilarning natijasi joyida qoladi
+{ const T = require('./tktdata'), v = crypto.createHash('sha256').update(JSON.stringify(T)).digest('hex').slice(0, 16);
+  if (getSetting('tkt_terms') !== v) { importTopics(T); q('INSERT OR REPLACE INTO settings VALUES(?,?)').run('tkt_terms', v); } }
+
 async function api(req, res, url) {
   const user = currentUser(req);
   if (url.pathname === '/api/qr-login' && req.method === 'POST') {
@@ -1203,7 +1225,7 @@ async function api(req, res, url) {
     }
     case 'GET /api/me':
       return send(res, 200, { google: GOOGLE_ID || null, bot: BOT_TOKEN && BOT_USERNAME ? BOT_USERNAME : null, ai: !!API_KEY, plans: plans(),
-        counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...(q('SELECT COUNT(*) n FROM colloc').get().n ? { collocations: q('SELECT COUNT(*) n FROM colloc').get().n } : {}) },
+        counts: { ...Object.fromEntries(q('SELECT section, COUNT(*) n FROM materials GROUP BY section').all().map((r) => [r.section, r.n])), ...((n) => (n ? { collocations: n } : {}))(q('SELECT COUNT(*) n FROM colloc WHERE ' + NOT_TKT).get().n) },
         user: user ? { username: user.tg_name || user.username, admin: !!user.is_admin, premium: isPremium(user), until: user.premium_until, left: Math.max(DAILY_LIMIT - used(user.id), 0), goal: user.goal ?? null, exam: user.exam_date ?? null, focus: user.focus ?? null, track: user.track ?? null,
           ask: user.focus == null && user.goal == null && !user.is_admin && !q('SELECT 1 FROM attempts WHERE user_id=? LIMIT 1').get(user.id), ...streakOf(user.id), time: timeOf(user.id) } : null });
     case 'POST /api/register': {
@@ -1525,11 +1547,10 @@ async function api(req, res, url) {
     }
     case 'GET /api/quizzes': {
       const prem = isPremium(user), mineQ = user ? doneIds(user.id) : new Set();
-      return send(res, 200, q('SELECT * FROM quizzes WHERE hidden=0 ORDER BY id').all().map((t) => {
-        const d = JSON.parse(t.data);
-        return { id: t.id, skill: t.skill, title: t.title, premium: t.premium, real_exam: t.real_exam, locked: !!t.premium && !prem && !mineQ.has(t.id),
-          parts: d.parts.map((p) => p.title), count: d.parts.reduce((n, p) => n + p.items.filter((i) => !i.note).length, 0),
-          types: [...new Set(d.parts.flatMap((p) => p.items.filter((i) => !i.note && i.type).map((i) => i.type)))] };
+      // savollar matni faqat birinchi marta o'qiladi: ro'yxat uchun soni va turlari xotirada turadi
+      return send(res, 200, q('SELECT id, skill, title, premium, real_exam, length(data) len FROM quizzes WHERE hidden=0 ORDER BY id').all().map((t) => {
+        let c = quizMeta.get(t.id); if (c?.len !== t.len) { const d = JSON.parse(q('SELECT data FROM quizzes WHERE id=?').get(t.id).data); quizMeta.set(t.id, c = { len: t.len, kind: d.tkt, parts: d.parts.map((p) => p.title), count: d.parts.reduce((n, p) => n + p.items.filter((i) => !i.note).length, 0), types: [...new Set(d.parts.flatMap((p) => p.items.filter((i) => !i.note && i.type).map((i) => i.type)))] }); }
+        return { id: t.id, skill: t.skill, title: t.title, premium: t.premium, real_exam: t.real_exam, locked: !!t.premium && !prem && !mineQ.has(t.id), kind: c.kind, parts: c.parts, count: c.count, types: c.types };
       }));
     }
     case 'GET /api/quizzes/:id': {
@@ -1584,6 +1605,19 @@ async function api(req, res, url) {
       q('INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES(?,?,?,?,?,?)').run(b.skill, str(b.title, 120), JSON.stringify(data), b.premium ? 1 : 0, b.real_exam ? 1 : 0, Date.now());
       if (['reading', 'listening'].includes(b.skill)) applyFree();
       return send(res, 200, { ok: true });
+    }
+    case 'POST /api/admin/tkt/import': { // tayyor TKT testlari fayli, bo'lib-bo'lib yuboriladi; qayta yuklansa yangilanadi, natijalar saqlanadi
+      admin(); const b = await readJson(req); if (b.topexams !== 'tkt' || !Array.isArray(b.quizzes)) fail(400, 'Bu TKT testlari fayli emas');
+      let added = 0, updated = 0; const S = (v, n) => (v ? str(v, n) : undefined);
+      for (const x of b.quizzes.slice(0, 60)) {
+        const slug = str(x.slug, 60), title = str(x.title, 120), d = x.data || {}; if (!/^[\w-]+$/.test(slug) || !title || !Array.isArray(d.parts)) continue;
+        const parts = d.parts.slice(0, 60).map((p) => ({ title: str(p.title, 140) || 'Part', text: str(p.text, 6000), instr: S(p.instr, 800), box: S(p.box, 120), opts: p.opts ? Object.fromEntries(Object.entries(p.opts).slice(0, 12).map(([k, v]) => [str(k, 2), str(v, 400)])) : undefined,
+          items: (Array.isArray(p.items) ? p.items : []).slice(0, 80).map((i) => ({ n: Number(i.n) || 0, q: str(i.q, 1500), type: str(i.type, 60) || 'Other', options: (i.options || []).slice(0, 12).map((o) => str(o, 400)), answers: (i.answers || []).slice(0, 4).map((o) => str(o, 400)), explain: S(i.explain, 1200) })).filter((i) => i.q && i.answers.length) })).filter((p) => p.items.length);
+        if (!parts.length) continue;
+        const data = JSON.stringify({ tkt: ['mock', 'level'].includes(d.tkt) ? d.tkt : 'test', slug, start: 1, parts }), old = q("SELECT id FROM quizzes WHERE skill='tkt' AND json_extract(data,'$.slug')=?").get(slug);
+        if (old) { q('UPDATE quizzes SET title=?, data=?, hidden=0 WHERE id=?').run(title, data, old.id); quizMeta.delete(old.id); updated++; } else { q("INSERT INTO quizzes(skill,title,data,premium,real_exam,created) VALUES('tkt',?,?,0,0,?)").run(title, data, Date.now()); added++; }
+      }
+      statsCache = null; return send(res, 200, { added, updated });
     }
     case 'POST /api/admin/quizzes/:id/delete':
       admin(); await readJson(req);
@@ -1766,20 +1800,20 @@ async function api(req, res, url) {
       return send(res, 200, { today, mistakes: mistakesOf(user.id).length, recent });
     }
     case 'GET /api/colloc': {
-      const { prem, all, prog, open, meta } = collocRows(user), cnt = new Map(); for (const r of all) { const t = r.topic || 'Umumiy'; cnt.set(t, (cnt.get(t) || 0) + 1); }
-      const won = new Map(user ? q('SELECT topic, SUM(CASE WHEN lv>=0 THEN stars END) s, MAX(lv=-1) b FROM topic_stars WHERE user_id=? GROUP BY topic').all(user.id).map((r) => [r.topic, r]) : []), topics = [...cnt].map(([name, n]) => ({ name, n, stars: won.get(name)?.s || 0, boss: !!won.get(name)?.b, uz: meta.get(name)?.uz || undefined, free: !!meta.get(name)?.free })).sort((a, b) => b.free - a.free || (meta.get(a.name)?.ord ?? 1e9) - (meta.get(b.name)?.ord ?? 1e9));
-      return send(res, 200, { total: all.length, locked: all.length - open.length, premium: prem, ai: !!API_KEY, topics,
+      const tk = url.searchParams.get('track') === 'tkt', { prem, all, prog, open, meta } = collocRows(user, tk ? 'tkt' : 'ielts'), cnt = new Map(); for (const r of all) { const t = r.topic || 'Umumiy'; cnt.set(t, (cnt.get(t) || 0) + 1); }
+      const won = new Map(user ? q('SELECT topic, SUM(CASE WHEN lv>=0 THEN stars END) s, MAX(lv=-1) b FROM topic_stars WHERE user_id=? GROUP BY topic').all(user.id).map((r) => [r.topic, r]) : []), topics = [...cnt].map(([name, n]) => ({ name, n, stars: won.get(name)?.s || 0, boss: !!won.get(name)?.b, uz: meta.get(name)?.uz || undefined, free: !!meta.get(name)?.free, ...(tk ? { lv: topicLevels(all.filter((r) => r.topic === name)).length } : {}) })).sort((a, b) => b.free - a.free || (meta.get(a.name)?.ord ?? 1e9) - (meta.get(b.name)?.ord ?? 1e9));
+      return send(res, 200, { total: all.length, locked: all.length - open.length, premium: prem, ai: !!API_KEY, topics, today: tk && user ? q('SELECT n FROM colloc_days WHERE user_id=? AND day=?').get(user.id, tday(Date.now()))?.n || 0 : undefined,
         items: url.searchParams.get('lite') ? [] : open.map((r) => collocOut(r, prog)) });
     }
     case 'GET /api/topic': { // bitta mavzu: so'zlar, hikoya
-      const { all, prog, open, meta } = collocRows(user), name = url.searchParams.get('name') || '', rows = all.filter((r) => (r.topic || 'Umumiy') === name), m = meta.get(name);
+      const { all, prog, open, meta } = collocRows(user, 'any'), name = url.searchParams.get('name') || '', rows = all.filter((r) => (r.topic || 'Umumiy') === name), m = meta.get(name);
       if (!rows.length) fail(404, 'Mavzu topilmadi');
       const ok = open.some((r) => (r.topic || 'Umumiy') === name), o = new Set(open.map((r) => r.id));
       return send(res, 200, { name, uz: m?.uz || null, n: rows.length, locked: !ok, secs: [...new Set(rows.map((r) => r.sec).filter(Boolean))], items: rows.filter((r) => o.has(r.id)).map((r) => collocOut(r, prog)), story: ok && m?.story ? JSON.parse(m.story) : null,
         levels: ok ? topicLevels(rows) : [], stars: user ? Object.fromEntries(q('SELECT lv, stars FROM topic_stars WHERE user_id=? AND topic=?').all(user.id, name).map((r) => [r.lv, r.stars])) : {} });
     }
     case 'POST /api/topic/done': { // bosqich, yakuniy sinov yoki tezkor raund tugadi
-      need(); const b = await readJson(req), name = str(b.name, 80), lv = Number(b.lv), { open, prog } = collocRows(user), rows = open.filter((r) => (r.topic || 'Umumiy') === name), L = topicLevels(rows); if (!rows.length) fail(403, 'Bu mavzu Premium olganlar uchun');
+      need(); const b = await readJson(req), name = str(b.name, 80), lv = Number(b.lv), { open, prog } = collocRows(user, 'any'), rows = open.filter((r) => (r.topic || 'Umumiy') === name), L = topicLevels(rows); if (!rows.length) fail(403, 'Bu mavzu Premium olganlar uchun');
       const was = new Map(q('SELECT lv, stars FROM topic_stars WHERE user_id=? AND topic=?').all(user.id, name).map((r) => [r.lv, r.stars])), now = Date.now();
       if (!Number.isInteger(lv) || lv < -2 || lv >= L.length) fail(400, 'Bosqich topilmadi');
       const need1 = lv === -1 ? L.map((_, i) => i) : lv > 0 ? [lv - 1] : []; if (need1.some((i) => !was.get(i))) fail(409, 'Avval oldingi bosqichni tugating');
@@ -1791,24 +1825,13 @@ async function api(req, res, url) {
     }
     case 'POST /api/admin/colloc/import': { // tayyor lug'at fayli: qayta yuklansa, o'quvchilarning natijasi saqlanib, matnlar yangilanadi
       admin(); const b = await readJson(req); if (b.topexams !== 'lugat' || !Array.isArray(b.topics)) fail(400, "Bu lug'at fayli emas");
-      let added = 0, updated = 0, ord = 0;
-      for (const t of b.topics.slice(0, 200)) {
-        const name = str(t.name, 80); if (!name || !Array.isArray(t.items)) continue;
-        q('INSERT OR REPLACE INTO colloc_topics VALUES(?,?,?,?,?)').run(name, str(t.uz, 80), q('SELECT free FROM colloc_topics WHERE name=?').get(name)?.free ?? (t.free ? 1 : 0), t.story ? JSON.stringify(t.story) : null, ord++);
-        const have = new Map(q('SELECT id, lower(phrase) p FROM colloc WHERE topic=?').all(name).map((r) => [r.p, r.id]));
-        for (const x of t.items.slice(0, 400)) {
-          const p = str(x.p, 120), ex = (Array.isArray(x.ex) ? x.ex : []).slice(0, 4); if (!p) continue;
-          const v = [str(x.uz, 300), str(x.ipa, 60) || null, str(x.sec, 80) || null, JSON.stringify(ex.map((e) => str(e[0], 300))), JSON.stringify(ex.map((e) => str(e[1], 400))), str(x.ans, 120) || null, str(x.gap, 300) || null, str(ex[0]?.[1], 400) || null], id = have.get(p.toLowerCase());
-          if (id) { q('UPDATE colloc SET uz=?,ipa=?,sec=?,examples=?,exu=?,ans=?,gap=?,gapuz=? WHERE id=?').run(...v, id); updated++; }
-          else { have.set(p.toLowerCase(), Number(q('INSERT INTO colloc(topic,phrase,uz,ipa,sec,examples,exu,ans,gap,gapuz,created) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(name, p, ...v, Date.now()).lastInsertRowid)); added++; }
-        }
-      }
+      const { ord, added, updated } = importTopics(b.topics);
       return send(res, 200, { topics: ord, added, updated });
     }
     case 'POST /api/colloc/:id/grade': {
       need();
       const b = await readJson(req);
-      const { open } = collocRows(user);
+      const { open } = collocRows(user, 'any');
       if (!open.some((r) => r.id === id)) fail(403, "Bu ibora Premium olganlar uchun");
       const cur = q('SELECT box FROM colloc_prog WHERE user_id=? AND cid=?').get(user.id, id)?.box || 0;
       const box = b.ok ? Math.min(cur + 1, 5) : 0, days = [0, 1, 3, 7, 14, 30][box];
@@ -1822,7 +1845,7 @@ async function api(req, res, url) {
       need();
       if (!API_KEY) fail(503, "AI tekshiruv hozircha yoqilmagan");
       const b = await readJson(req);
-      const { prem, open } = collocRows(user);
+      const { prem, open } = collocRows(user, 'any');
       const r = open.find((x) => x.id === id) || fail(403, "Bu ibora Premium olganlar uchun");
       const sentence = str(b.sentence, 400);
       if (sentence.split(/\s+/).length < 4) fail(400, "Kamida 4 so'zdan iborat gap yozing");
@@ -2064,7 +2087,7 @@ async function api(req, res, url) {
         const by = Object.fromEntries(q('SELECT skill, COUNT(*) n FROM quizzes WHERE hidden=0 AND json_extract(data,\'$.of\') IS NULL GROUP BY skill').all().map((r) => [r.skill, r.n]));
         statsCache = { at: Date.now(), data: { ...by, passages: q("SELECT COUNT(*) n FROM quizzes WHERE hidden=0 AND skill='reading' AND json_array_length(data,'$.parts')<3").get().n, writing: q('SELECT COUNT(*) n FROM tests WHERE hidden=0').get().n,
           users: q('SELECT COUNT(*) n FROM users WHERE is_admin=0').get().n, attempts: q('SELECT COUNT(*) n FROM attempts').get().n,
-          mocks: q('SELECT COUNT(*) n FROM mocks').get().n, materials: q('SELECT COUNT(*) n FROM materials').get().n, hours: Math.round(q('SELECT COALESCE(SUM(sec),0) s FROM study').get().s / 3600), collocations: q('SELECT COUNT(*) n FROM colloc').get().n } };
+          mocks: q('SELECT COUNT(*) n FROM mocks').get().n, materials: q('SELECT COUNT(*) n FROM materials').get().n, hours: Math.round(q('SELECT COALESCE(SUM(sec),0) s FROM study').get().s / 3600), collocations: q('SELECT COUNT(*) n FROM colloc WHERE ' + NOT_TKT).get().n } };
       }
       return send(res, 200, statsCache.data);
     }

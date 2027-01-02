@@ -65,6 +65,6 @@ function nextBand(correct, total, skill) {
   return null;
 }
 // javoblarsiz nusxa (foydalanuvchiga)
-const publicData = (d) => ({ audio: d.audio, start: d.start || 1, parts: d.parts.map((p) => ({ title: p.title, text: p.text, items: p.items.map(({ answers, explain, ...rest }) => rest) })) });
+const publicData = (d) => ({ audio: d.audio, start: d.start || 1, tkt: d.tkt, parts: d.parts.map((p) => ({ title: p.title, text: p.text, instr: p.instr, box: p.box, opts: p.opts, items: p.items.map(({ answers, explain, ...rest }) => rest) })) });
 
 module.exports = { BANDS, parseQuiz, score, scoreHtml, nextBand, publicData, isCorrect };

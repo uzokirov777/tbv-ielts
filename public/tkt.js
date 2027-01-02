@@ -24,105 +24,86 @@ const trackCards = () => `<div class="pick"><a href="#/practice" data-pick="ielt
 const bindPick = () => $$('[data-pick]').forEach((a) => (a.onclick = (e) => { setTrack(a.dataset.pick); if (a.dataset.pick === 'tkt') { e.preventDefault(); if (location.hash.length < 3) route(); else location.hash = '#/'; } }));
 
 const tktMod = (title) => (TKT_MODS.find(([, , re]) => re.test(title)) || [''])[0];
+const TKT_TOPICS = { m1: ['Grammar', 'Lexis', 'Phonology', 'Functions and discourse', 'Language skills', 'How people learn', 'Teaching methods'], m2: ['Lesson aims and plans', 'Lesson stages and activities', 'Assessment', 'Resources and materials'], m3: ['Classroom language', 'Classroom management', 'Mistakes and feedback'] };
+const TKT_SKIN = { m1: '#1f5fae', m2: '#17705a', m3: '#b0356f' };
+const tkName = (n) => n.replace(/^TKT: /, ''), tkModOf = (n) => Object.keys(TKT_TOPICS).find((m) => TKT_TOPICS[m].includes(tkName(n))) || 'm1';
+const TK_TYPE = { m1: ['Grammatika', 'Leksika', 'Nutq funksiyalari', 'Fonetika', "Til ko'nikmalari", 'Xato turlari', "Til o'rganish jarayoni", "O'qitish usullari va mashqlar", 'Baholash turlari'], m2: ['Dars maqsadlari', 'Dars rejasi va bosqichlari', 'Baholash topshiriqlari', "Lug'at va ma'lumotnomalar", 'Darslik bilan ishlash', "Qo'shimcha material va vositalar"], m3: ["O'qituvchi nutqi", "O'quvchi nutqi funksiyalari", "O'quvchi xatolari", 'Sinfni boshqarish', "O'qituvchi rollari", 'Guruhlash', 'Tuzatish va fikr bildirish'] };
+const tkRowMod = (a, r) => tktMod(a.title) || Object.keys(TK_TYPE).find((m) => TK_TYPE[m].includes(r[0])) || '';
+const tkPct = (l) => { const r = l.flatMap((a) => a.rows || []); return r.length ? Math.round((r.filter((x) => x[1]).length / r.length) * 100) : null; };
+// hamma TKT sahifalari uchun bitta joydan: testlar, natijalar, atama mavzulari
+async function tktData() {
+  const [all, mine, tm] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : [], api('colloc?track=tkt&lite=1').catch(() => ({ topics: [] }))]);
+  const tests = all.filter((t) => t.skill === 'tkt'), done = mine.filter((a) => a.skill === 'tkt' && a.rows).sort((x, y) => y.created - x.created), did = new Set(done.map((a) => a.title));
+  const mods = TKT_INFO.map(([k, n, h, d]) => { const tp = tm.topics.filter((t) => tkModOf(t.name) === k), ts = tests.filter((t) => tktMod(t.title) === k), dn = ts.filter((t) => did.has(t.title)).length;
+    const lv = tp.reduce((x, t) => x + t.lv * 3, 0), st = tp.reduce((x, t) => x + t.stars, 0);
+    return { k, n, h, d, topics: tp, tests: ts, done: dn, pct: tkPct(done.filter((a) => tktMod(a.title) === k)), terms: tp.reduce((x, t) => x + t.n, 0), stars: st, max: lv, prog: Math.round(((lv ? st / lv : 0) + (ts.length ? dn / ts.length : 0)) / (ts.length ? 2 : 1) * 100) }; });
+  return { tests, done, did, mods, topics: tm.topics, today: tm.today || 0 };
+}
+const tkTopicCard = (t) => { const k = tkModOf(t.name), max = t.lv * 3; return `<button type="button" data-t="${esc(t.name)}" style="--c:${TKT_SKIN[k]}"><b data-raw>${esc(tkName(t.name))}</b><span>${t.uz ? `<em data-raw>${esc(t.uz)}</em>` : ''}${t.n} ta atama</span><i class="ct-b"><i style="width:${max ? Math.max(t.stars ? 4 : 0, (t.stars / max) * 100) : 0}%"></i></i><small>★ ${t.stars}/${max}</small></button>`; };
+const bindTopics = () => $$('#app [data-t]').forEach((b) => (b.onclick = () => { location.hash = '#/topic/' + encodeURIComponent(b.dataset.t); }));
+const tkSwitch = `<div class="hr-trk" role="group" aria-label="Imtihonni tanlang"><button type="button" id="tkielts" aria-pressed="false">IELTS</button><button type="button" class="on" aria-pressed="true">TKT</button></div>`;
+const tkModCards = (mods) => `<div class="tkm">${mods.map((m) => `<a href="#/tkt/${m.k}" style="--c:${TKT_SKIN[m.k]}"><span class="tkm-n" aria-hidden="true">${m.k[1]}</span><div><small>${m.n}</small><b>${m.h}</b><p>${m.d}</p></div><div class="tkm-f"><i class="ct-b"><i style="width:${m.prog}%"></i></i><span>${m.terms} ta atama${m.tests.length ? `, ${m.tests.length} ta test` : ''}</span><strong>${m.prog}%</strong></div></a>`).join('')}</div>`;
+// imtihon sanasi: hisobga bog'lab saqlanadi, boshqa qurilmada ham chiqadi
+const tkKey = () => `tktexam:${me?.username}:`, tkDays = (d) => Math.round((Date.parse(d) - Date.parse(new Date().toLocaleDateString('sv'))) / 864e5);
 async function tktHome() {
-  const [all, mine] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : []]);
-  const tests = all.filter((t) => t.skill === 'tkt'), done = mine.filter((a) => a.skill === 'tkt' && a.rows).sort((a, b) => b.created - a.created);
-  const pct = (l) => { const r = l.flatMap((a) => a.rows); return r.length ? Math.round((r.filter((x) => x[1]).length / r.length) * 100) : null; };
-  const pref = store.get('tktmod'), next = tests.find((t) => (!pref || tktMod(t.title) === pref) && !done.some((a) => a.title === t.title)) || tests.find((t) => !done.some((a) => a.title === t.title));
-  const cards = TKT_INFO.map(([k, n, h, d]) => { const c = tests.filter((t) => tktMod(t.title) === k).length, p = pct(done.filter((a) => tktMod(a.title) === k));
-    return `<a href="#/tkt" data-tm="${k}"${c ? '' : ' class="soon"'}>${`<span class="ib ib-tkt mno">${k[1]}</span>`}<b>${n}</b><span class="pr-d"><strong>${h}</strong>${d}</span><span class="pr-f">${p != null ? `<span class="pill">${p}% to'g'ri</span>` : `<span class="pill">${ic('clock', 14)} 80 daqiqa, 80 savol</span>`}<span class="pr-go">${c ? `${c} ta test${ic('arrow', 15)}` : 'Tez orada'}</span></span></a>`; }).join('');
-  app.innerHTML = `${me ? `<div class="greet"><h1>Salom, ${esc(me.username)}!</h1></div>` : `<section class="land-hero tk-hero"><div class="lh-text"><h1>TKT'ga <em>modullar bo'yicha</em> tayyorlaning</h1>
-      <p>Teaching Knowledge Test: Cambridge'ning ingliz tili o'qituvchilari uchun imtihoni. Atamalarni o'rganib, har modulni alohida ishlaysiz.</p>
-      <div class="cta"><a class="btn primary lg" href="#/signin">Bepul boshlash</a><a class="btn lg ghost" href="#/tkt/terms">Atamalarni ko'rish</a></div></div></section>`}
-    ${me && next ? `<section class="reco"><div><span class="mute">Navbatdagi test</span><b class="reco-t">${esc(next.title)}</b><span class="mute">${next.count} ta savol</span></div><div class="reco-b"><a class="btn primary" href="#/quiz/${next.id}">Testni boshlash</a></div></section>` : ''}
+  const D = await tktData(), { tests, done, did, mods, topics } = D;
+  const flash = [['elicit', "javobni o'quvchidan chiqarib olish"], ['realia', 'sinfga olib kelingan haqiqiy buyumlar'], ['scanning', "matndan aniq ma'lumotni qidirish"], ['rapport', "o'qituvchi va o'quvchi orasidagi iliq munosabat"]];
+  const deck = `<div class="cx-a" aria-hidden="true">${flash.map(([t, u], k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${t}</b><span data-raw>${u}</span></div>`).join('')}</div>`;
+  const pref = me ? store.get('tktmod') : null, first = (l) => l.find((m) => m.k === pref) || l[0], ord = pref ? [first(mods), ...mods.filter((m) => m.k !== pref)] : mods;
+  const nt = ord.flatMap((m) => m.topics).find((t) => !t.boss) || topics[0], lvl = tests.find((t) => t.kind === 'level' && !did.size), nx = lvl || ord.flatMap((m) => [...m.tests].sort((a, b) => (a.kind === 'mock') - (b.kind === 'mock') || tkNo(a) - tkNo(b))).find((t) => !did.has(t.title) && !t.locked), day0 = new Date().setHours(0, 0, 0, 0), tested = done.some((a) => a.created >= day0), wrong = done.some((a) => a.rows.some((x) => !x[1]));
+  const ex = me ? store.get(tkKey()) : null, left = ex?.date ? tkDays(ex.date) : null, rest = tests.filter((t) => !did.has(t.title)).length, perDay = left > 0 && rest ? Math.max(1, Math.ceil(rest / left)) : 0;
+  const tasks = me ? [nt && { ok: D.today >= 10, i: 'words', t: `10 ta atama o'rganing`, s: `${tkName(nt.name)}: ${Math.min(10, D.today)}/10 bajarildi`, h: '#/topic/' + encodeURIComponent(nt.name) }, nx && { ok: tested, i: 'tkt', t: lvl ? 'Darajangizni aniqlang' : perDay > 1 ? `${perDay} ta test ishlang` : 'Bitta test ishlang', s: esc(nx.title), h: '#/quiz/' + nx.id }, wrong && { i: 'notebook', t: 'Eski xatolaringizni qaytaring', s: 'Xatolar daftaridan', h: '#/mistakes' }].filter(Boolean) : [];
+  app.innerHTML = `<section class="mx cx tk">${sceneBg(6)}<div>${tkSwitch}<h1>${me ? `Salom, ${esc(me.username)}!` : "TKT'ga modullar bo'yicha tayyorlaning"}</h1>
+      <p>${me ? (left > 0 ? `Imtihonga ${left} kun qoldi.` : left === 0 ? 'Imtihon bugun, omad!' : "Atamalarni o'yin bilan yodlang, keyin modul testlarini ishlang.") : "Teaching Knowledge Test ingliz tili o'qituvchilari uchun. Atamalarni o'yin bilan yodlaysiz, har modulni alohida ishlaysiz."}</p>
+      <div class="px-c">${me ? (nt ? `<a class="btn" href="#/topic/${encodeURIComponent(nt.name)}">${nt.stars ? 'Davom ettirish' : "Atamalardan boshlash"}${ic('arrow', 18)}</a>` : '') : `<a class="btn" href="#/signin">Bepul boshlash${ic('arrow', 18)}</a>`}</div>
+      <dl><div><dt>atama</dt><dd>${topics.reduce((n, t) => n + t.n, 0)}</dd></div><div><dt>test</dt><dd>${me && tests.length ? `${did.size}<small>/${tests.length}</small>` : tests.length || '…'}</dd></div><div><dt>modul</dt><dd>3</dd></div></dl></div>${deck}</section>
+    ${tasks.length ? `<section class="tkd"><header><h2 class="sec">Bugungi reja</h2><label>${ic('clock', 17)}<span>${ex?.date ? 'Imtihon' : 'Imtihon sanasi'}</span><input type="date" id="tkdate" value="${esc(ex?.date || '')}" min="${new Date().toLocaleDateString('sv')}"></label></header><ol>${tasks.map((x, k) => `<li class="${x.ok ? 'ok' : ''}"><a href="${x.h}"><i>${x.ok ? ic('check', 20) : k + 1}</i><span><b>${x.t}</b><small>${x.s}</small></span>${ic('arrow', 18)}</a></li>`).join('')}</ol></section>` : ''}
     <div id="resume"></div>
-    <h2 class="sec">Modullar</h2><div class="prog">${cards}</div>
-    <h2 class="sec">Tayyorgarlik uchun</h2>${secCards([['words', "Atamalar lug'ati", "TKT'da so'raladigan atamalar, o'zbekcha izohi va misoli bilan", '', `${TKT_TERMS.length} ta atama`, '#/tkt/terms'],
-      ['notebook', 'Xatolar daftari', "Xato qilgan savollaringizni qayta ishlaysiz", '', '', '#/mistakes'], ['progress', 'Natijalarim', "Har bir modul bo'yicha foizingiz", '', '', '#/progress']])}
+    <h2 class="sec">Modullar</h2>${tkModCards(mods)}
+    <h2 class="sec">Foydali bo'limlar</h2><div class="cmodes">${[['words', "Atamalar lug'ati", "Mavzular bo'yicha, o'yin bilan", '#/tkt/terms'], ['notebook', 'Xatolar daftari', "Xato savollarni qayta ishlaysiz", '#/mistakes'], ['progress', 'Natijalarim', "Har modul bo'yicha foizingiz", '#/progress']].map(([i, t, d, h]) => `<a class="cmode" href="${h}">${ic(i, 24)}<span><b>${t}</b><small>${d}</small></span></a>`).join('')}</div>
     <section class="regs one"><h2 class="sec">Imtihonga ro'yxatdan o'tish</h2><a class="banner" href="#/tkt-reg"><span class="logos rg-tkt">TKT</span><span class="rg-t"><b>TKT'ga ro'yxatdan o'tish</b><small>Saytdan yoki botdan ro'yxatdan o'tasiz. Modullarni bittalab topshirsa ham bo'ladi</small></span><span class="rg-go">Ro'yxatdan o'tish</span></a></section>`;
-  $$('[data-tm]').forEach((a) => (a.onclick = () => { tkf.mod = a.dataset.tm; }));
+  $('#tkielts').onclick = () => document.querySelector('.trk [data-trk=ielts]').click();
+  if ($('#tkdate')) $('#tkdate').onchange = (e) => { e.target.value ? store.set(tkKey(), { date: e.target.value }) : store.del(tkKey()); tktHome(); };
   if (me) resumeBlock();
 }
+// Bitta modul: mavzular va testlar
+async function tktModule(k) {
+  const D = await tktData(), m = D.mods.find((x) => x.k === k), nt = m.topics.find((t) => !t.boss) || m.topics[0];
+  if (me) store.set('tktmod', k);
+  app.innerHTML = `<a class="link" href="#/">← TKT</a><section class="mx tp tkh" style="--c:${TKT_SKIN[k]}">${sceneBg(6)}<div><h1>${m.n}</h1><p class="tp-u">${m.h}</p><p>${m.d}</p>
+      <div class="tp-s"><div><b>${m.stars}<small>/${m.max}</small></b><span>yulduz</span></div>${m.tests.length ? `<div><b>${m.done}<small>/${m.tests.length}</small></b><span>test</span></div>` : ''}<div><b>${m.pct == null ? '—' : m.pct + '%'}</b><span>to'g'ri javob</span></div></div>
+      <div class="px-c">${nt ? `<a class="btn" href="#/topic/${encodeURIComponent(nt.name)}">Atamalarni o'rganish${ic('arrow', 18)}</a>` : ''}</div></div></section>
+    <h2 class="sec">1. Avval atamalarni o'rganing</h2><div class="ct">${m.topics.map(tkTopicCard).join('')}</div>
+    <h2 class="sec">2. Keyin testlarni ishlang</h2><div class="tlist" id="grid">${tktRows(m.tests, D.done) || empty('cap', 'Testlar tez orada', "Testlarni joylayapmiz. Hozircha atamalarni o'rganib turing.")}</div>`;
+  bindTopics(); $('#grid').onclick = (e) => { if (e.target.closest('a[href^="#/quiz/"]')) window.QSKILL = 'tkt'; };
+}
+const tkNo = (t) => +(/(\d+)$/.exec(t.title)?.[1] || 0), tkOrder = (a, b) => (a.kind === 'level' ? -1 : b.kind === 'level' ? 1 : 0) || tktMod(a.title).localeCompare(tktMod(b.title)) || (b.kind === 'mock') - (a.kind === 'mock') || tkNo(a) - tkNo(b) || a.id - b.id;
+const tktRow = (t, r) => { return testRow({ icon: t.kind === 'mock' ? 'target' : t.kind === 'level' ? 'progress' : 'tkt', cls: `sk-tkt${r ? ' isdone' : ''}${t.kind === 'mock' ? ' tk-mock' : ''}`, title: t.title, sub: t.kind === 'level' ? 'Uch moduldan' : t.kind === 'mock' ? "To'liq sinov" : '', cols: [`${t.count} savol`, `${t.count} daqiqa`], res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock: !me || t.locked, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Yana ishlash' : 'Boshlash' }); };
+const tktRows = (list, done) => { const best = new Map(); done.forEach((a) => { const r = { correct: a.rows.filter((x) => x[1]).length, total: a.rows.length }; if (!best.has(a.title) || best.get(a.title).correct < r.correct) best.set(a.title, r); });
+  return [...list].sort(tkOrder).map((t) => tktRow(t, best.get(t.title))).join(''); };
 // Natijalar: har modul bo'yicha foiz
 function tktStats(list) {
-  const by = TKT_INFO.map(([k, n, h]) => { const r = list.filter((a) => tktMod(a.title) === k && a.rows).flatMap((a) => a.rows); return [n, h, r.filter((x) => x[1]).length, r.length]; });
-  if (!by.some((x) => x[3])) return '';
-  return `<div class="panel ta"><h3>Modullar bo'yicha</h3>${by.map(([n, h, ok, t]) => `<div class="tk-row"><span><b>${n}</b><small>${h}</small></span><span class="lw-bar"><i style="width:${t ? Math.round((ok / t) * 100) : 0}%"></i></span><b>${t ? Math.round((ok / t) * 100) + '%' : '—'}</b><small>${t ? `${ok}/${t}` : 'ishlanmagan'}</small></div>`).join('')}</div>`;
+  const rows = (f) => list.filter((a) => a.rows && f(a)).flatMap((a) => a.rows), all = rows(() => true); if (!all.length) return '';
+  const ring = (p, c) => `<div class="mh-r sm"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" pathLength="100"/><circle class="v" cx="60" cy="60" r="52" pathLength="100" style="--f:${p || 0};stroke:${c}"/></svg><div><b>${p == null ? '—' : p + '%'}</b></div></div>`;
+  const by = TKT_INFO.map(([k, n, h]) => { const r = list.flatMap((a) => (a.rows || []).filter((x) => tkRowMod(a, x) === k)); return { k, n, h, t: r.length, p: r.length ? Math.round((r.filter((x) => x[1]).length / r.length) * 100) : null }; }), low = by.filter((x) => x.p != null).sort((x, y) => x.p - y.p)[0];
+  const ty = new Map(); all.forEach(([t, ok]) => { if (!t || t === 'Other') return; const x = ty.get(t) || [0, 0]; x[0] += ok ? 1 : 0; x[1]++; ty.set(t, x); }); const top = [...ty].filter(([, x]) => x[1] > 2).map(([t, x]) => [t, Math.round((x[0] / x[1]) * 100), x]).sort((a, b) => a[1] - b[1]).slice(0, 8);
+  return `<section class="mx tk tkr">${sceneBg(5)}<div><h2>Modullar bo'yicha natijangiz</h2><p>${low && low.p < 70 ? `${low.n} ustida ko'proq ishlang: to'g'ri javoblar ${low.p}%.` : 'Yaxshi ketyapsiz, shu tarzda davom eting.'}</p>${low ? `<div class="px-c"><a class="btn" href="#/tkt/${low.k}">${low.n}${ic('arrow', 18)}</a></div>` : ''}</div>
+    <div class="tkr-r">${by.map((x) => `<a href="#/tkt/${x.k}">${ring(x.p, { m1: '#8fc0ff', m2: '#6fe0b4', m3: '#ff9fc6' }[x.k])}<b>${x.n}</b><small>${x.t ? `${x.t} ta savol` : 'ishlanmagan'}</small></a>`).join('')}</div></section>
+    ${top.length > 1 ? `<div class="panel ta"><h3>Savol turlari</h3>${top.map(([t, p, x]) => `<div class="tk-row"><span><b>${esc(t)}</b></span><span class="lw-bar"><i style="width:${p}%"></i></span><b>${p}%</b><small>${x[0]}/${x[1]}</small></div>`).join('')}</div>` : ''}`;
 }
 
-// Atama | izoh | misol. Izohlar o'zimizniki
-const TKT_TERMS = Object.entries({
-  m1: `collocation|Doim birga ishlatiladigan so'zlar|make a mistake (do a mistake emas)
-affix|So'z boshi yoki oxiriga qo'shiladigan qism|un-happy, teach-er
-false friend|Ona tilidagi so'zga o'xshaydigan, lekin ma'nosi boshqa so'z|accurate: "akkurat" emas, "aniq"
-lexical set|Bitta mavzuga oid so'zlar guruhi|kitchen: pan, oven, sink
-homophone|Aytilishi bir xil, yozilishi va ma'nosi boshqa so'zlar|sea va see
-register|Vaziyatga qarab rasmiy yoki norasmiy gapirish|Dear Sir va Hi mate
-function|Gapning nima maqsadda aytilgani|Shall we go? — taklif qilish
-phoneme|So'z ma'nosini o'zgartira oladigan eng kichik tovush|ship va sheep
-word stress|So'zda qaysi bo'g'in kuchliroq aytilishi|phoTOgraphy
-connected speech|Tez gapirganda so'zlarning bir-biriga qo'shilib ketishi|an apple: "anapple"
-skimming|Matnning umumiy mazmunini bilish uchun tez ko'z yugurtirish|Maqola nima haqidaligini aniqlash
-scanning|Matndan aniq bir ma'lumotni qidirib topish|Jadvaldan poyezd vaqtini topish
-inferring|To'g'ridan to'g'ri aytilmagan ma'noni anglash|Qahramonning kayfiyatini gapidan bilish
-fluency|To'xtalmay, ravon gapirish|Mayda xatolar bo'lsa ham fikrni yetkazish
-accuracy|Til shakllarini xatosiz ishlatish|Zamonlarni to'g'ri qo'llash
-interlanguage|O'quvchining o'rganish davomidagi "oraliq" tili|I goed: qoida bor, lekin hali to'liq emas
-silent period|O'quvchi gapirmay, faqat tinglab yuradigan davr|Yangi boshlagan bolalarda ko'p uchraydi
-learning style|O'quvchiga qulay o'rganish usuli|ko'rib, eshitib yoki harakat qilib o'rganish
-Total Physical Response|Buyruqni harakat bilan bajarib o'rganish|Stand up! Touch your nose!
-Task-based Learning|Dars til qoidasidan emas, vazifadan boshlanadi|Guruh sayohat rejasini tuzadi, keyin til tahlil qilinadi`,
-  m2: `main aim|Dars oxirida o'quvchi nimani qila olishi kerakligi|Ovqat buyurtma qila oladi
-subsidiary aim|Asosiy maqsadga yordam beradigan qo'shimcha maqsad|Ovqat nomlarini takrorlash
-personal aim|O'qituvchining o'z ustida ishlash maqsadi|Kamroq gapirish
-anticipated problems|Darsda chiqishi mumkin bo'lgan qiyinchiliklar|O'quvchilar will va going to'ni adashtiradi
-assumptions|O'quvchilar oldindan biladi deb hisoblangan narsalar|Past simple'ni o'tishgan
-stage|Darsning alohida bosqichi|lead-in, practice
-lead-in|Darsni boshlab, mavzuga qiziqtirish|Rasm ko'rsatib, savol berish
-warmer|Dars boshidagi qisqa jonlantiruvchi mashq|5 daqiqalik so'z o'yini
-scheme of work|Bir nechta darsning umumiy rejasi|Bir oylik mavzular jadvali
-controlled practice|O'quvchi faqat kerakli shaklni ishlatadigan mashq|Bo'sh joyni to'ldirish
-freer practice|O'quvchi tilni o'z fikri uchun ishlatadigan mashq|Rolli o'yin
-formative assessment|O'qish davomida o'quvchiga yordam berish uchun baholash|Haftalik kichik test va izoh
-summative assessment|Kurs oxirida natijani baholash|Yakuniy imtihon
-diagnostic test|O'quvchi nimani bilmasligini aniqlaydigan test|Kurs boshida grammatika testi
-placement test|O'quvchini mos guruhga joylash testi|Yangi kelganlarni darajaga ajratish
-realia|Sinfga olib kelingan haqiqiy buyumlar|chipta, meva, menyu
-authentic material|O'quvchilar uchun emas, hayot uchun yozilgan matn|gazeta, e'lon, qo'shiq
-graded reader|Darajaga moslab soddalashtirilgan kitob|A2 uchun hikoya`,
-  m3: `elicit|Javobni aytib bermay, o'quvchidan chiqarib olish|What's this called? deb so'rash
-concept question|Yangi ma'no tushunilganini tekshiradigan savol|Is it finished? Do we know when?
-prompt|Eslatib yuborish yoki turtki berish|Yesterday I ...?
-model|To'g'ri namunani aytib yoki ko'rsatib berish|O'qituvchi gapni o'zi aytadi
-drill|Bir shaklni qayta-qayta takrorlatish|Hamma birga takrorlaydi
-teacher talking time|O'qituvchi darsda gapiradigan vaqt|Kamaysa, o'quvchi ko'proq gapiradi
-open pairs|Bir juftlik gapiradi, qolganlar tinglaydi|Mashqni namuna qilib ko'rsatish
-closed pairs|Hamma juftliklar bir vaqtda gapiradi|Ko'proq amaliyot uchun
-mingling|O'quvchilar sinfda yurib, har xil odam bilan gaplashadi|Find someone who...
-monitoring|O'quvchilar ishlayotganda kuzatib yurish|Xatolarni daftarga yozib borish
-slip|Bilib turib, shoshganda qilingan xato|O'quvchi o'zi tuzata oladi
-error|Hali o'rganmagani uchun qilingan xato|O'quvchi o'zi tuzata olmaydi
-overgeneralisation|Qoidani kerak bo'lmagan joyda ham qo'llash|childs, goed
-interference|Ona tili ta'sirida qilingan xato|O'zbekcha gap tartibi bilan gapirish
-echo correcting|O'quvchi xatosini savol ohangida qaytarish|She go? deb so'rash
-reformulating|Xatoli gapni to'g'rilab qayta aytish|I go yesterday. — Oh, you went yesterday.
-delayed correction|Xatolarni mashq tugagach muhokama qilish|Ravonlik mashqini bo'lmaslik uchun
-mixed ability|Bitta sinfda har xil darajadagi o'quvchilar|Kuchliroqlarga qo'shimcha vazifa berish`,
-}).flatMap(([m, s]) => s.split('\n').map((l) => { const [t, d, e] = l.split('|'); const en = window.EN_TERMS?.[t]; return { m, t, d: en ? en[0] : d, e: en ? en[1] : e }; }));
-const tt = { mod: 'all', find: '' };
-function tktTerms() {
-  app.innerHTML = `${tktTabs('terms')}${pHero('words', "Atamalar lug'ati", "Avval izohini o'zingiz eslab ko'ring, keyin bosib tekshiring", `${TKT_TERMS.length} ta atama`)}
-    <div class="pfilters"><label class="psearch" style="display:flex">${ic('search', 16)}<input id="find" placeholder="Atama qidirish" value="${esc(tt.find)}"></label>
-      <div class="seg">${[['all', 'Hammasi'], ...TKT_INFO].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>
-      <label class="tk-show"><input type="checkbox" id="showall"> Izohlarni ochib qo'yish</label></div><div class="terms" id="grid"></div>`;
-  const draw = () => {
-    $$('[data-mod]').forEach((b) => b.classList.toggle('on', b.dataset.mod === tt.mod));
-    const f = tt.find.trim().toLowerCase(), l = TKT_TERMS.filter((x) => (tt.mod === 'all' || x.m === tt.mod) && (!f || (x.t + ' ' + x.d).toLowerCase().includes(f)));
-    $('#grid').innerHTML = l.map((x) => `<details${$('#showall').checked || f ? ' open' : ''}><summary><b lang="en">${esc(x.t)}</b><span class="pill">Module ${x.m[1]}</span></summary><p>${esc(x.d)}</p><p class="mute">Misol: ${esc(x.e)}</p></details>`).join('') || empty('search', 'Atama topilmadi', "Boshqa so'z yozib ko'ring.");
-  };
-  $('#find').oninput = (e) => { tt.find = e.target.value; draw(); };
-  $('#showall').onchange = draw;
-  $$('[data-mod]').forEach((b) => (b.onclick = () => { tt.mod = b.dataset.mod; draw(); }));
-  draw();
+// Atamalar: mavzular va hammasi bo'ylab qidiruv
+async function tktTerms() {
+  const d = await api('colloc?track=tkt'), mod = store.get('tkgr') || '';
+  const row = (x) => `<details class="citem"><summary><span class="cbox b${x.box}"></span><b lang="en" data-raw>${esc(x.phrase)}</b><span class="mute" data-raw>${esc(x.uz || '')}</span></summary><ul>${exHtml(x)}</ul></details>`, known = d.items.filter((x) => x.box >= 3).length, due = d.items.filter((x) => x.seen && x.due <= Date.now() && x.box < 5), pool = due.length ? due : d.items.filter((x) => !x.seen);
+  app.innerHTML = `${tktTabs('terms')}<section class="mx cx tk">${sceneBg(6)}<div><h1>Atamalar lug'ati</h1><p>TKT'da so'raladigan atamalar: o'zbekcha izohi, misoli va o'yini bilan.</p><div class="px-c"><button type="button" class="btn" id="tkgo">${due.length ? `${Math.min(10, due.length)} ta atamani takrorlash` : 'Bugungi 10 ta atama'}${ic('arrow', 18)}</button></div>
+      <dl><div><dt>yodlandi</dt><dd>${known}<small>/${d.total}</small></dd></div><div><dt>mavzu</dt><dd>${d.topics.length}</dd></div></dl></div>
+      <div class="cx-a" aria-hidden="true">${d.items.filter((_, i) => i % 41 === 3).slice(0, 4).map((x, k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${esc(x.phrase)}</b><span data-raw>${esc(x.uz)}</span></div>`).join('')}</div></section>
+    <div class="cs"><label>${ic('search', 20)}<input id="cfind" type="search" autocomplete="off" placeholder="Atama yoki izohini qidiring"></label></div><div class="clist" id="clist" hidden></div>
+    <div id="cmain"><nav class="ts" aria-label="Modullar">${[['', 'Hammasi'], ...TKT_INFO].map(([k, n]) => `<button type="button" data-g="${k}" aria-pressed="${k === mod}">${n}</button>`).join('')}</nav>
+      ${TKT_INFO.map(([k, n, h]) => `<section data-gr="${k}"><h2 class="sec">${n}: ${h}</h2><div class="ct">${d.topics.filter((t) => tkModOf(t.name) === k).map(tkTopicCard).join('')}</div></section>`).join('')}</div>`;
+  bindTopics(); const show = (g) => { store.set('tkgr', g); $$('#app [data-g]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.g === g)); $$('#app [data-gr]').forEach((x) => (x.hidden = !!g && x.dataset.gr !== g)); }; show(mod); $$('#app [data-g]').forEach((b) => (b.onclick = () => show(b.dataset.g)));
+  $('#tkgo').onclick = () => { if (!me) return (location.hash = '#/signin'); collocCards(pool.length ? pool : d.items, 10); };
+  const f = $('#cfind'); f.oninput = () => { const v = f.value.trim().toLowerCase(), on = v.length > 1; $('#clist').hidden = !on; $('#cmain').hidden = on; if (on) $('#clist').innerHTML = d.items.filter((x) => (x.phrase + ' ' + x.uz).toLowerCase().includes(v)).slice(0, 40).map(row).join('') || `<p class="mute cno">Hech narsa topilmadi. Boshqa so'z yozib ko'ring.</p>`; };
 }
 const tktTabs = (on) => `<nav class="ptabs" aria-label="TKT bo'limlari">${[['tests', 'Testlar', '#/tkt'], ['terms', 'Atamalar', '#/tkt/terms'], ['reg', "Ro'yxatdan o'tish", '#/tkt-reg']].map(([k, n, h]) => `<a href="${h}" class="${k === on ? 'on' : ''}">${n}</a>`).join('')}</nav>`;

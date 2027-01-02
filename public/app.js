@@ -13,6 +13,8 @@ const filters = { q: '', part: 0, type: '', real: false, sort: 'old' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, el = app) => el.querySelector(s);
 const $$ = (s, el = app) => [...el.querySelectorAll(s)];
+// savol matnidagi qalin, qiya va tagiga chizilgan joylar; boshqa hamma belgi oddiy matn bo'lib chiqadi
+const rich = (s) => esc(s).replace(/&lt;(\/?(?:i|b|u|em))&gt;/g, '<$1>').replace(/&lt;br&gt;/g, '<br>').replace(/&lt;span class=&quot;ipa&quot;&gt;(.*?)&lt;\/span&gt;/g, '<span class="ipa">$1</span>');
 const words = (s) => (s.trim().match(/[A-Za-z0-9’'\-.,%]*[A-Za-z0-9][A-Za-z0-9’'\-.,%]*/g) || []).length;
 // Chala testlar serverga ham yoziladi (har 6 soniyada to'planib), boshqa qurilmada kirsa ham joyida turadi
 const drafts = {
@@ -298,8 +300,8 @@ function quizResult(a, quiz, all) {
     <section class="psec"><h2>Savol turlari</h2><div>${Object.entries(types).sort((x, y) => x[1][0] / x[1][1] - y[1][0] / y[1][1]).map(([t, [ok, n]]) => `<div class="trow"><span lang="en">${esc(t)}</span><span class="bar"><i style="width:${Math.round((ok / n) * 100)}%"></i></span><b>${ok}/${n}</b></div>`).join('')}</div></section>
     <div id="next"></div>
     <section class="rs-ans"><header><h2>Javoblar</h2>${wrong && R.correct ? `<div class="seg"><button data-only="1">Xatolar</button><button data-only="">Hammasi</button></div>` : ''}</header>
-      <div class="alist">${rows.map((r, i) => `<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${esc(text(i))}</p>` : ''}
-        <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(full(i, r.answer))}</b>`}</span>${r.explain ? `<small>${esc(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
+      <div class="alist">${rows.map((r, i) => `<div class="al ${st(r)}" id="al${i}"><b>${r.n}</b><div>${text(i) ? `<p lang="en">${rich(text(i))}</p>` : ''}
+        <span class="al-g">${r.ok ? `<b lang="en">${esc(r.given)}</b>` : `${r.given ? `<s lang="en">${esc(r.given)}</s><i></i>` : 'Javob berilmagan. '}To'g'ri javob: <b lang="en">${esc(full(i, r.answer))}</b>`}</span>${r.explain ? `<small>${rich(r.explain)}</small>` : ''}</div></div>`).join('')}</div></section>`;
   // band sanalib chiqadi; o'tgan safargidan yaxshi yoki maqsadga yetgan bo'lsa, tabriklaymiz
   $('#shr').onclick = () => shareResult(a, pct, tkt, diff);
   const bz = $('#rzb'), win = diff > 0 || (!tkt && me.goal && a.band >= me.goal) || (tkt && pct >= 80);
@@ -543,14 +545,14 @@ async function route() {
   if (TRACK_PAGES[page] && TRACK_PAGES[page] !== track) setTrack(TRACK_PAGES[page]);
   document.body.classList.toggle('at-home', !page || page === 'about' || (['practice', 'tkt'].includes(page) && !a));
   const nav = page === 'tkt' && a === 'terms' ? 'terms' : page === 'practice' ? ({ collocations: 'collocations', premium: 'premium' }[a] ?? 'practice')
-    : { '': 'home', words: 'collocations', topic: 'collocations', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home', fix: 'mistakes' }[page || ''] ?? page;
+    : { '': 'home', words: 'collocations', topic: /^TKT/.test(decodeURIComponent(a || '')) ? 'terms' : 'collocations', test: c ? 'mock' : 'practice', quiz: b ? 'mock' : window.QSKILL === 'tkt' ? 'tkt' : 'practice', result: 'progress', materials: 'practice', typing: 'practice', profile: 'profile', plan: 'home', start: 'home', fix: 'mistakes' }[page || ''] ?? page;
   const meNav = ['progress', 'mistakes', 'leaderboard'].includes(nav);
   const tab = meNav ? 'me' : nav;
   document.querySelectorAll('[data-nav]').forEach((x) => x.classList.toggle('on', x.dataset.nav === nav || (meNav && x.dataset.nav === 'progress')));
   document.getElementById('premLink')?.toggleAttribute('hidden', !!me?.premium);
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   const pages = {
-    tkt: () => (a === 'terms' ? tktTerms() : tktPage()), typing: typingPage, words: wordsPage, topic: () => topicPage(a), profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
+    tkt: () => (a === 'terms' ? tktTerms() : /^m[123]$/.test(a) ? tktModule(a) : tktPage()), typing: typingPage, words: wordsPage, topic: () => topicPage(a), profile: profilePage, plan: planPage, start: startPage, 'tkt-reg': tktRegPage, about: aboutPage, '': () => (track === 'tkt' ? tktHome() : home()), signin, progress, materials: () => location.replace('#/practice/articles'), leaderboard: leaderboardPage,
     mistakes: () => mistakesPage(a), fix: () => (me ? fixRun(+a, +b || 0, +c || 0) : signin()), mock: () => (a === 'run' ? mockRun(+b) : mockPage()),
     idp: () => examPage('idp'), bc: () => examPage('bc'),
     practice: async () => { if (!a) return hubPage();

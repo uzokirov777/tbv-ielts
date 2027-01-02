@@ -254,6 +254,7 @@ async function adminQuizzes() {
   const fr = (await api('pay-info')).free, cnt = (f) => list.filter(f).length;
   app.innerHTML = `${adminTabs('quizzes')}<form class="panel" id="freeForm"><h3 style="margin-top:0">Bepul testlar soni</h3><p class="mute">Boshidagi shuncha test bepul, qolgani qulflanib, Premium bilan ochiladi. Hozir bepul: ${cnt((t) => t.skill === 'reading' && t.parts.length < 3 && !t.premium)} passage, ${cnt((t) => t.skill === 'listening' && !t.premium)} Listening.</p>
       <div class="planset">${[['reading', 'Reading passage'], ['listening', 'Listening test'], ['mock', 'Mock exam']].map(([k, n]) => `<label><span>${n}</span><input name="${k}" type="number" min="0" max="1000" required value="${fr[k]}"></label>`).join('')}</div><button class="primary wide">Saqlash</button><div class="err"></div></form><div id="hup"></div><h2>Reading / Listening / Speaking / TKT testi</h2>
+    <div class="panel"><b>Tayyor TKT testlari fayli</b><p class="mute small">topexams-tkt.json faylini tanlang. Qayta yuklansa, testlar yangilanadi, o'quvchilarning natijasi saqlanadi.</p><input type="file" id="tkfile" accept=".json,application/json"><p class="mute" id="tkres" role="status"></p></div>
     <form class="panel" id="quizForm"><label>Tur</label><select name="skill"><option value="reading">Reading</option><option value="listening">Listening</option><option value="speaking">Speaking</option><option value="tkt">TKT exam</option></select>
       <label>Nomi</label><input name="title" required>
       <label>Listening audio (MP3/M4A/OGG, bir nechta bo'lishi mumkin)</label><input type="file" name="audio" multiple accept=".mp3,.m4a,.ogg">
@@ -265,6 +266,9 @@ async function adminQuizzes() {
     <h2>Akademik so'z to'plami</h2><form class="panel" id="setForm"><input name="title" placeholder="To'plam nomi" required><label>Har qatorda: word - tarjima</label><textarea name="source" rows="6" required></textarea><button class="primary wide">Qo'shish</button></form>`;
   htmlUploader($('#hup'));
   $('#freeForm').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/settings', { free: Object.fromEntries(new FormData(e.target)) }); adminQuizzes(); } catch (x) { $('#freeForm .err').textContent = x.message; } };
+  $('#tkfile').onchange = async (e) => { const f = e.target.files[0], out = $('#tkres'); if (!f) return; try { const j = JSON.parse(await f.text()); if (j.topexams !== 'tkt') throw new Error('Bu TKT testlari fayli emas'); let a = 0, u = 0;
+    for (let i = 0; i < j.quizzes.length; i += 12) { out.textContent = `Yuklanmoqda: ${i} / ${j.quizzes.length}`; const r = await api('admin/tkt/import', { topexams: 'tkt', quizzes: j.quizzes.slice(i, i + 12) }); a += r.added; u += r.updated; }
+    await adminQuizzes(); $('#tkres').textContent = `✓ ${a} ta test qo'shildi, ${u} tasi yangilandi.`; } catch (x) { out.textContent = x instanceof SyntaxError ? "Faylni o'qib bo'lmadi" : x.message; } };
   $('#quizForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target, data = Object.fromEntries(new FormData(f)), button = e.submitter;

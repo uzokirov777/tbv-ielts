@@ -59,7 +59,7 @@ async function collocPage() {
   draw();
 }
 
-const inTopic = () => location.hash.startsWith('#/topic/'), cBack = () => (inTopic() ? location.hash : '#/practice/collocations');
+const inTopic = () => location.hash.startsWith('#/topic/'), cBack = () => (inTopic() || location.hash === '#/tkt/terms' ? location.hash : '#/practice/collocations');
 // misol: o'rgatilayotgan so'z belgilanadi, tarjimasi ostida
 const exHtml = (x) => x.examples.map((e, i) => `<li><span lang="en" data-raw>${x.ans && e.includes(x.ans) ? esc(e).replace(esc(x.ans), (m) => `<mark>${m}</mark>`) : hl(e, x.phrase)}</span>${x.exu?.[i] ? `<small data-raw>${esc(x.exu[i])}</small>` : ''}</li>`).join('');
 // Mashq oynasi umumiy ramkasi
