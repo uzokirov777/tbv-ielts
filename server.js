@@ -149,7 +149,7 @@ function submitPayment(user, plan, file, ext, full) {
 const tgIdOf = (username) => /^tg_(\d+)$/.exec(username || '')?.[1];
 function openTkt(uid, username) {
   q('UPDATE users SET tkt_open=? WHERE id=?').run(Date.now(), uid);
-  botSend(tgIdOf(username), "🎓 TKT'ga yozilganingiz tasdiqlandi! Hamma modulning testlari siz uchun ochildi. Imtihonda omad!", null, openBtn('Testlarni ochish', '#/tkt'));
+  botSend(tgIdOf(username), "🎓 TKT'ga yozilganingiz tasdiqlandi! Hamma TKT testi siz uchun ochildi. Imtihonda omad!", null, openBtn('Testlarni ochish', '#/tkt'));
 }
 function decidePayment(id, approve, note) {
   const p = q('SELECT p.*, u.username FROM payments p JOIN users u ON u.id=p.user_id WHERE p.id=?').get(id);
@@ -159,7 +159,7 @@ function decidePayment(id, approve, note) {
     q("UPDATE payments SET status='approved', decided=? WHERE id=?").run(Date.now(), id);
     if (p.plan_days === -1) { openTkt(p.user_id, p.username); return null; }
     const until = extendPremium(p.user_id, p.plan_days ?? 0);
-    botSend(tgIdOf(p.username), `${p.amount === 0 ? "🎁 IELTS bonusingiz tasdiqlandi!" : "✅ To'lovingiz tasdiqlandi!"} Top Exams Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Endi hamma narsa siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
+    botSend(tgIdOf(p.username), `${p.amount === 0 ? "🎁 IELTS bonusingiz tasdiqlandi!" : "✅ To'lovingiz tasdiqlandi!"} Top Exams Premium (${planName(p.plan_days ?? 0)}) yoqildi${until >= FOREVER ? '' : ` — ${fmtDate(until)} gacha`}. Endi hamma IELTS materiali siz uchun ochiq.`, null, openBtn('Platformani ochish', '#/'));
   } else {
     note = note || (p.amount === 0 ? "Ro'yxatdan o'tganingiz topilmadi" : "Chek tasdiqlanmadi");
     q("UPDATE payments SET status='rejected', note=?, decided=? WHERE id=?").run(note, Date.now(), id);
@@ -563,7 +563,7 @@ async function onUpdate(u) {
     const reply = (text, markup) => botCall('sendMessage', { chat_id: m.chat.id, text, reply_markup: markup });
     const needAcc = () => reply("Avval saytga bir marta kiring, hisobingiz o'zi ochiladi.", openBtn('📚 Platformani ochish', '#/'));
     if (cmd === '/menu') return reply('📚 Bo\'limni tanlang 👇', menuKb() || openBtn('📚 Platformani ochish', '#/'));
-    if (cmd === '/premium') return reply(`⭐ Top Exams Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm${saveText(x)}`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
+    if (cmd === '/premium') return reply(`⭐ Top Exams IELTS Premium\n${plans().map((x) => `• ${planName(x.d)} — ${x.p.toLocaleString('ru-RU')} so'm${saveText(x)}`).join('\n')}${me && me.premium_until > Date.now() ? `\n\nSizda Premium bor: ${me.premium_until >= FOREVER ? 'doimiy' : fmtDate(me.premium_until) + ' gacha'}.` : ''}\n\n400+ CDI test, Collocations, Article Challenge, Shadowing va boshqa materiallar.`, openBtn('Premium haqida', '#/practice/premium'));
     if (cmd === '/natijalarim') {
       if (!me) return needAcc();
       const list = q("SELECT snapshot, band FROM attempts WHERE user_id=? AND status='done' ORDER BY id DESC LIMIT 5").all(me.id);
@@ -759,7 +759,7 @@ const TKT_12 = ['Toshkent', 'Samarqand', 'Andijon', "Farg'ona", 'Namangan', "Qo'
 const TKT_DATES = [{ day: '2027-02-07', till: '2027-01-07T16:00', cities: [...TKT_12, 'Jizzax'] }, { day: '2027-02-14', till: '2027-01-14T16:00', cities: [...TKT_12, 'Guliston'] }, { day: '2027-02-28', till: '2027-01-28T16:00', cities: TKT_12 }];
 const tktDates = () => { try { return JSON.parse(getSetting('tkt_dates') || 'null') || TKT_DATES; } catch { return TKT_DATES; } };
 const tktGate = (t) => { const m = /^Module \d: Test (\d+)$/.exec(t.title ?? q('SELECT title FROM quizzes WHERE id=?').get(t.id)?.title); return m ? +m[1] > freeN().tkt : !!t.premium; };
-const tktAll = (user) => !!user && (!!user.tkt_open || isPremium(user));
+const tktAll = (user) => !!user && (!!user.tkt_open || !!user.is_admin); // IELTS Premium TKT'ni ochmaydi: ikkalasi alohida imtihon
 const shutMsg = (t) => (t.skill === 'tkt' ? "Bu test TKT'ga biz orqali yozilganlarga ochiladi" : 'Bu test Premium bilan ochiladi');
 const quizShut = (t, user) => t.skill === 'tkt' ? !tktAll(user) && tktGate(t) && !(user && q("SELECT 1 FROM attempts WHERE user_id=? AND test_id=? AND skill='tkt' LIMIT 1").get(user.id, t.id)) : !!t.premium && !isPremium(user) && !(user && (q("SELECT 1 FROM attempts WHERE user_id=? AND test_id=? AND skill=? LIMIT 1").get(user.id, t.id, t.skill) || q('SELECT 1 FROM mock_runs r JOIN mocks m ON m.id=r.mock_id WHERE r.user_id=? AND (m.listening_id=? OR m.reading_id=?) LIMIT 1').get(user.id, t.id, t.id)));
 // "Full Test" raqamlari uzilishsiz ketadi (natijalardagi nom ham birga yangilanadi)
@@ -1583,7 +1583,7 @@ async function api(req, res, url) {
       } else if (days === 0) { until = 0; q('UPDATE users SET premium_until=0 WHERE id=?').run(id); }
       else if ([30, 90, 180, 365, -1].includes(days)) until = extendPremium(id, days === -1 ? 0 : days);
       else fail(400, "Noto'g'ri muddat");
-      if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ Top Exams Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Endi hamma narsa siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
+      if (b.notify && until > Date.now()) botSend(tgIdOf(u.username), `⭐ Top Exams Premium yoqildi${until >= FOREVER ? ' (doimiy)' : ` — ${fmtDate(until)} gacha`}. Endi hamma IELTS materiali siz uchun ochiq!`, null, openBtn('Platformani ochish', '#/'));
       return send(res, 200, { ok: true, until });
     }
     case 'GET /api/sample': { // kirish sahifasidagi namuna: birinchi bepul Reading testining bir necha savoli

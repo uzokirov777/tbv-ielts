@@ -114,7 +114,7 @@ async function refreshMe() {
   document.getElementById('adminLink').hidden = !me?.admin;
   const box = document.getElementById('account');
   box.innerHTML = me
-    ? `<a class="who" href="#/profile" title="Profilim" style="text-decoration:none;color:inherit"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">${me.streak} kun</span>` : ''}</a>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
+    ? `<a class="who" href="#/profile" title="Profilim" style="text-decoration:none;color:inherit"><b>${esc(me.username)}</b>${me.premium ? '<span class="badge gold" data-for="ielts">Premium</span>' : ''}${me.streak ? `<span class="badge fire" title="Kunlik streak">${me.streak} kun</span>` : ''}</a>${me.admin ? '<a class="link admin-m" href="#/admin">Admin</a>' : ''}<button class="link">Chiqish</button>`
     : `<a class="btn primary" href="#/signin">Kirish</a>`;
   const out = box.querySelector('button.link');
   if (out) out.onclick = async () => { drafts.flush(true); drafts.who = null; await api('logout', {}); await refreshMe(); location.hash = '#/'; route(); };
@@ -431,7 +431,7 @@ function offerHTML(d) {
   const plans = planMath(window.PLANS || []), low = Math.min(...plans.filter((x) => x.d).map((x) => x.month || x.p)), all = d.quizzes.filter((t) => ['reading', 'listening'].includes(t.skill)), free = all.filter((t) => !t.premium).length, mf = d.mocks.filter((x) => !x.premium && !x.locked).length, Y = `<i class="cm-y" role="img" aria-label="Bor">${ic('check', 16)}</i>`, N = '<i class="cm-n" role="img" aria-label="Yo\'q">–</i>';
   const soon = (t) => { const p = PERKS.find((x) => x[1] === t); return p && perkSoon(p) ? '<small>Tez orada</small>' : Y; };
   const rows = [['Reading va Listening testlari', free, all.length], ...(d.mocks.length ? [['Mock exam', mf, d.mocks.length]] : []), ['Xatolar daftari, kunlik vazifa, reyting', Y, Y], ...(d.colloc ? [['Collocations', Math.min(d.colloc - d.locked, d.colloc), d.colloc]] : []), ['Listening Challenge', N, soon('Listening Challenge')], ['Shadowing marafoni', N, soon('Shadowing marafoni')], ['42-Day Article Challenge', N, soon('42-Day Article Challenge')], ['Collocations in Use kitoblari', N, soon('Collocations in Use I')]];
-  return `<div class="offer"><section class="px">${sceneBg(7)}<div class="px-t"><h1>Premium bilan <em>hammasi ochiladi</em></h1><p>Hamma testlar va o'zimiz tayyorlagan materiallar bitta obunada. Keyin qo'shiladigan yangilari ham ichida.</p>
+  return `<div class="offer"><section class="px">${sceneBg(7)}<div class="px-t"><h1>IELTS Premium bilan <em>hammasi ochiladi</em></h1><p>Hamma IELTS testlari va o'zimiz tayyorlagan materiallar bitta obunada. Keyin qo'shiladigan yangilari ham ichida.</p>
       <div class="px-c"><a class="btn" href="#paybox" id="pxgo">Tarifni tanlash${ic('arrow', 18)}</a>${Number.isFinite(low) ? `<span>oyiga <b>${som(low)}</b> so'mdan</span>` : ''}</div></div>
       <div class="px-a" aria-hidden="true">${[['listening', 'Listening'], ['words', 'Collocations'], ['speaking', 'Shadowing'], ['free-articles', 'Articles']].map(([k, t], i) => `<div style="--i:${i}"><span>${ic(k, 24)}</span><b>${t}</b><i><u>${ic('lock', 16)}</u><u>${ic('check', 17)}</u></i></div>`).join('')}</div></section>
     <div class="buy" id="paybox"></div>
@@ -508,7 +508,7 @@ async function premium() {
   await refreshMe().catch(() => {});
   if (me?.premium) {
     const forever = me.admin || me.until > 4e12, dl = daysLeft(me.until);
-    app.innerHTML = `${pHero('', 'Sizda Premium bor', forever ? 'Sizga hammasi doim ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
+    app.innerHTML = `${pHero('', 'Sizda IELTS Premium bor', forever ? 'Hamma IELTS materiali sizga doim ochiq.' : `${untilText(me.until)} amal qiladi, ${dl} kun qoldi.`)}
       ${forever ? '' : `<section class="renew"><h2 class="sec">Obunani uzaytirish</h2><p class="mute">Hozir uzaytirsangiz, qolgan ${dl} kuningiz ham saqlanib qoladi.</p><div class="buy" id="paybox"></div></section>`}
       <h2 class="sec">Sizga ochiq</h2>${perkCards()}`;
     if (!forever) payBox();

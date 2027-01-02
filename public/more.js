@@ -127,7 +127,7 @@ const adminView = () => (me?.admin ? `<p class="avw"><span>${asStudent() ? "O'qu
 const adminViewLive = () => { if ($('#avb')) $('#avb').onclick = () => { store.set('adminall', asStudent() ? 1 : 0); route(); }; };
 // Premium devori: yopiq testlarning bir nechtasi xira ko'rinadi, ustida qulf va tugma
 const lowPrice = () => { const p = (window.PLANS || []).filter((x) => x.d).map((x) => Math.round(x.p / (x.d === 365 ? 12 : x.d / 30) / 100) * 100); return p.length ? Math.min(...p) : 0; };
-const premWall = (n, what, inner, cls = '') => `<section class="pw ${cls}"><div class="pw-b" aria-hidden="true" inert>${inner}</div><div class="pw-c"><span class="pw-i">${ic('lock', 26)}</span><h2>Yana ${n} ta ${what}</h2><p>Premium bilan hammasi ochiladi${lowPrice() ? `, oyiga ${som(lowPrice())} so'mdan` : ''}.</p><a class="btn" href="#/practice/premium">Premium'ni ochish</a></div></section>`;
+const premWall = (n, what, inner, cls = '') => `<section class="pw ${cls}"><div class="pw-b" aria-hidden="true" inert>${inner}</div><div class="pw-c"><span class="pw-i">${ic('lock', 26)}</span><h2>Yana ${n} ta ${what}</h2><p>Premium bilan hamma IELTS testi ochiladi${lowPrice() ? `, oyiga ${som(lowPrice())} so'mdan` : ''}.</p><a class="btn" href="#/practice/premium">Premium'ni ochish</a></div></section>`;
 const FULL = { listening: 4, reading: 3, speaking: 3 };
 const MINS = { listening: 30, reading: 60, speaking: 14 };
 const partNo = (t) => +((t.parts.join(' ').match(/(?:part|passage|section)\s*(\d)/i) || [])[1] || 0);
@@ -604,7 +604,7 @@ async function myStats() {
     <div><b>${list.length}</b><span>ishlangan test</span></div><div><b>${last.band}</b><span>oxirgi band, ${esc(last.title)}</span></div><div><b>${best}</b><span>eng yaxshi band</span></div></div>` : '');
 }
 let lbAll = false;
-const premTag = (x) => (x.prem ? `<span class="lb-prem">${ic('premium', 11)}Premium</span>` : '');
+const premTag = (x) => (x.prem && track !== 'tkt' ? `<span class="lb-prem">${ic('premium', 11)}Premium</span>` : '');
 const lbIni = (n) => { const w = String(n).replace(/^@/, '').split(/[\s_.]+/).filter(Boolean); return ((w[0]?.[0] || '?') + (w[1]?.[0] || w[0]?.[1] || '')).toUpperCase(); };
 let lbAllTracks = false;
 async function leaderboardPage() {
