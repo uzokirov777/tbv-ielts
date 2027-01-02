@@ -134,38 +134,6 @@ const partNo = (t) => +((t.parts.join(' ').match(/(?:part|passage|section)\s*(\d
 const tf = { find: '', kind: 'all', status: 'all', sort: 'rec' };
 // ---------- TKT exam: Cambridge Teaching Knowledge Test (Module 1, 2, 3, CLIL, YL)
 const TKT_MODS = [['m1', 'Module 1', /module\s*1|\bm1\b/i], ['m2', 'Module 2', /module\s*2|\bm2\b/i], ['m3', 'Module 3', /module\s*3|\bm3\b/i], ['clil', 'CLIL', /clil/i], ['yl', 'Young Learners', /young|\byl\b/i], ['kal', 'KAL', /\bkal\b|knowledge about language/i]];
-const tkf = { find: '', mod: '', status: 'all' };
-async function tktPage() {
-  const [all, mine] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : []]);
-  const best = new Map();
-  mine.filter((a) => a.skill === 'tkt' && a.status === 'done' && a.rows).forEach((a) => { const r = { correct: a.rows.filter((x) => x[1]).length, total: a.rows.length }; if (!best.has(a.title) || best.get(a.title).correct < r.correct) best.set(a.title, r); });
-  const list = all.filter((t) => t.skill === 'tkt').map((t, i) => ({ ...t, i, mod: (TKT_MODS.find(([, , re]) => re.test(t.title)) || [''])[0] })).sort(tkOrder);
-  const mods = TKT_MODS.filter(([k]) => list.some((t) => t.mod === k));
-  if (!tkf.mod) tkf.mod = (me && store.get('tktmod')) || 'm1'; if (tkf.mod !== 'all' && !mods.some(([k]) => k === tkf.mod)) tkf.mod = 'all';
-  app.innerHTML = `${tktTabs('tests')}<section class="mx tp tk">${sceneBg(6)}<div><h1>TKT testlari</h1><p>Modulni tanlang va testni ishlang. Xato savollaringiz daftarda saqlanadi.</p>${list.length ? `<div class="tp-s"><div><b>${best.size}<small>/${list.length}</small></b><span>ishlangan</span></div>${TKT_INFO.map(([k, n]) => `<div><b>${list.filter((t) => t.mod === k).length}</b><span>${n}</span></div>`).join('')}</div>` : ''}</div></section>
-    <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tkf.find)}"></label>
-      ${mods.length ? `<div class="seg">${[['all', 'Hammasi'], ...mods].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>` : ''}
-      <span class="grow"></span>
-      ${me && list.length ? `<div class="seg">${[['all', 'Hammasi'], ['todo', 'Ishlanmagan'], ['done', 'Ishlangan']].map(([k, n]) => `<button data-st="${k}">${n}</button>`).join('')}</div>` : ''}</div>
-    <div id="tkbx"></div><div class="tlist" id="grid"></div>`;
-  const draw = () => {
-    $$('[data-mod]').forEach((x) => x.classList.toggle('on', x.dataset.mod === tkf.mod));
-    $$('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === tkf.status));
-    const rows = list.filter((t) => t.title.toLowerCase().includes(tkf.find.toLowerCase()) && (tkf.find || tkf.mod === 'all' || t.mod === tkf.mod || t.kind === 'level')
-      && (tkf.status === 'all' || (tkf.status === 'done') === best.has(t.title))).sort((a, b) => (!!a.locked - !!b.locked) || tkOrder(a, b));
-    const top1 = !tkf.find && tkf.status === 'all' && rows.find((t) => t.kind && t.kind !== 'level' && !best.has(t.title) && !t.locked); $('#tkbx').innerHTML = top1 ? tkHero(top1, best.size) : '';
-    $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, r = best.get(t.title); if (t.kind) return tktRow(t, r);
-      return testRow({ icon: 'tkt', cls: 'sk-tkt' + (r ? ' isdone' : ''), title: t.title, sub: t.mod ? TKT_MODS.find(([k]) => k === t.mod)[1] : '', cols: [`${t.count} savol`, `${t.count} daqiqa`],
-        res: r ? `<b>${r.correct}</b> / ${r.total}` : '', premium: t.premium, lock, href: !me ? '#/signin' : t.locked ? '#/practice/premium' : '#/quiz/' + t.id, act: me && t.locked ? 'Ochish' : r ? 'Yana ishlash' : 'Boshlash' }); }).join('')
-      || (list.length ? empty('search', 'Test topilmadi', "Boshqa so'z yozib ko'ring yoki filtrni olib tashlang.") : empty('cap', 'Tez orada', "Testlar tayyorlanyapti, chiqqanda kanalda yozamiz. Imtihonga esa hozirdan ro'yxatdan o'tsangiz bo'ladi.", go('tkt')));
-  };
-  $('#find').oninput = (e) => { tkf.find = e.target.value; draw(); };
-  $$('[data-mod]').forEach((x) => (x.onclick = () => { tkf.mod = x.dataset.mod; draw(); }));
-  $$('[data-st]').forEach((x) => (x.onclick = () => { tkf.status = x.dataset.st; draw(); }));
-  $('#grid').addEventListener('click', (e) => { if (e.target.closest('a[href^="#/quiz/"]')) window.QSKILL = 'tkt'; });
-  draw();
-}
-
 async function skillTests(skill) {
   if (tf.skill !== skill) Object.assign(tf, { skill, kind: 'all', find: '' });
   window.QSKILL = '';
@@ -1011,7 +979,7 @@ document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afte
 // ---------- TKT'ga ro'yxatdan o'tish ----------
 const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKTCopy', tg: 'https://t.me/tktregbot?start=pr=Reg_TKTCopy' };
 function tktRegPage() {
-  app.innerHTML = `${tktTabs('reg')}${pHero('tkt', "TKT'ga ro'yxatdan o'tish", 'Saytdan yoki Telegram botdan, qaysi biri qulay bo\'lsa')}
+  app.innerHTML = `<a class="link" href="#/">← TKT</a>${pHero('tkt', "TKT'ga ro'yxatdan o'tish", 'Saytdan yoki Telegram botdan, qaysi biri qulay bo\'lsa')}
     <div class="reg">
       <div class="panel regcard"><h3>Sayt orqali</h3><p class="mute">Imtihon sanasi va markazni o'zingiz tanlaysiz.</p>
         <a class="btn primary" href="${TKT_REG.web}" target="_blank" rel="noopener">Saytga o'tish</a></div>
@@ -1104,7 +1072,7 @@ async function examPage(prov = 'idp') {
 
 // ---------- Tezkor qidiruv: Ctrl+K yoki qidiruv belgisi
 const QS_PAGES = [['home', 'Bosh sahifa', '#/'], ['practice', 'Mashq', '#/practice'], ['listening', 'Listening testlar', '#/practice/listening'], ['reading', 'Reading passage', '#/practice/reading'], ['target', 'Mock exam', '#/mock'], ['notebook', 'Xatolar daftari', '#/mistakes'], ['plan', 'Haftalik reja', '#/plan'], ['trophy', 'Reyting', '#/leaderboard'], ['progress', 'Natijalarim', '#/progress'],
-  ['idp', "IDP'da IELTS'ga ro'yxatdan o'tish", '#/idp'], ['idp', "British Council'da IELTS", '#/bc'], ['words', 'Collocations', '#/practice/collocations'], ['notebook', "Mening lug'atim", '#/words'], ['writing', 'Typing trener', '#/typing'], ['premium', 'Premium obuna', '#/practice/premium'], ['tkt', 'TKT testlari', '#/tkt'], ['words', 'TKT atamalari', '#/tkt/terms'], ['user', 'Profilim', '#/profile']];
+  ['idp', "IDP'da IELTS'ga ro'yxatdan o'tish", '#/idp'], ['idp', "British Council'da IELTS", '#/bc'], ['words', 'Collocations', '#/practice/collocations'], ['notebook', "Mening lug'atim", '#/words'], ['writing', 'Typing trener', '#/typing'], ['premium', 'Premium obuna', '#/practice/premium'], ['tkt', 'TKT testlari', '#/tkt'], ['target', 'TKT mavzu mashqi', '#/tkt/mashq'], ['words', 'TKT atamalari', '#/tkt/terms'], ['user', 'Profilim', '#/profile']];
 let qsData = null;
 async function quickSearch() {
   if ($('.qs') || document.body.classList.contains('in-exam') || $('.hx')) return;

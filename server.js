@@ -1061,10 +1061,10 @@ function eveningNudge(day) {
   for (const u of tk) {
     q('UPDATE users SET nudge_day=? WHERE id=?').run(day, u.id);
     try {
-      const t = TKT.today(u.id), s = streakOf(u.id); if (t.tests || t.practice >= 10) continue; // bugun ishlagan
+      const t = TKT.today(u), s = streakOf(u.id); if (t.tests || t.practice >= 10) continue; // bugun ishlagan
       let left = null; try { const v = q('SELECT v FROM drafts WHERE user_id=? AND k=?').get(u.id, `tktexam:${u.tg_name || u.username}:`)?.v, d = v && JSON.parse(v)?.date; if (d) left = Math.round((Date.parse(d) - Date.parse(day)) / 864e5); } catch {} if (left != null && left <= 0) continue;
       const head = !s.today && s.streak >= 2 ? `🔥 ${s.streak} kundan beri uzmay kelyapsiz, bugun ham uzilib qolmasin!` : left != null ? `🎓 TKT imtihoniga ${left} kun qoldi.` : '🎓 Bugun TKT uchun hali ishlamadingiz.';
-      sendQueue.push([tgIdOf(u.username), `${head}\n\n${t.weak[0] ? `Eng qiynalayotgan mavzungiz: ${t.weak[0].type}, ${t.weak[0].pct}%.` : "Bitta mavzudan boshlang."} 10 ta savol, 5–7 daqiqa yetadi.\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn('Mashqni boshlash', '#/tkt/mashq')]);
+      sendQueue.push([tgIdOf(u.username), `${head}\n\n${t.weak[0] ? `Eng qiynalayotgan mavzungiz: ${t.weak[0].type}, ${t.weak[0].pct}%.` : "Bitta mavzudan boshlang."} 10 ta savol, 5–7 daqiqa yetadi.${t.due ? `\n\n🔁 ${Math.min(15, t.due)} ta eski xatoni takrorlash vaqti keldi.` : ''}\n\nEslatma kerak bo'lmasa: /eslatma`, openBtn('Mashqni boshlash', '#/tkt/mashq')]);
     } catch (e) { console.error('TKT eslatma:', e.message); }
   }
   if (rows.length || tk.length) pumpQueue();
@@ -1103,7 +1103,7 @@ const movedTo = () => (IS_CF ? '' : getSetting('moved_to')); // eski server: ko'
 const botLive = () => (IS_CF ? !!getSetting('bot_live') : !movedTo());
 const hookSecret = () => crypto.createHmac('sha256', BOT_TOKEN).update('webhook').digest('hex');
 // ---------- Railway -> Cloudflare ko'chirish (serverdan serverga; imzo kaliti ikkala tomonda bor bot tokenidan) ----------
-const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts', 'tkt_practice', 'tkt_reports'];
+const MIG_TABLES = ['users', 'sessions', 'tests', 'attempts', 'usage', 'materials', 'quizzes', 'words', 'wordsets', 'partners', 'testimonials', 'prem_notes', 'fixed', 'mocks', 'mock_runs', 'colloc', 'colloc_prog', 'study', 'points', 'ref_pending', 'colloc_days', 'settings', 'typing', 'payments', 'exam_dates', 'drafts', 'tkt_practice', 'tkt_reports', 'tkt_rev'];
 const migSign = (ts, body) => crypto.createHmac('sha256', BOT_TOKEN).update(`migrate.${ts}.`).update(crypto.createHash('sha256').update(body).digest('hex')).digest('hex');
 const enterSign = (uid, ts) => crypto.createHmac('sha256', BOT_TOKEN).update(`enter.${uid}.${ts}`).digest('hex');
 async function migrateOut(to, user, dry) {
@@ -1197,7 +1197,7 @@ function tktMocks() {
   }
 }
 tktMocks();
-const TKT = require('./tktplus')({ db, q, str, fail, isCorrect, quizItems, shut: quizShut, addPts, tday, botSend, tgIdOf });
+const TKT = require('./tktplus')({ db, q, str, fail, isCorrect, quizItems, shut: quizShut, addPts, tday, mistakes: (uid) => mistakesOf(uid), botSend, tgIdOf });
 
 async function api(req, res, url) {
   const user = currentUser(req);
@@ -1363,7 +1363,7 @@ async function api(req, res, url) {
     case 'GET /api/attempts':
       need();
       return send(res, 200, q('SELECT id,skill,snapshot,status,band,result,created FROM attempts WHERE user_id=? ORDER BY id DESC LIMIT 100').all(user.id)
-        .map((a) => ({ id: a.id, skill: a.skill, title: JSON.parse(a.snapshot).title, status: a.status, band: a.band, created: a.created, rows: a.result && JSON.parse(a.result).rows?.map((r) => [r.type, r.ok]) })));
+        .map((a) => ({ id: a.id, skill: a.skill, title: JSON.parse(a.snapshot).title, status: a.status, band: a.band, created: a.created, rows: a.result && JSON.parse(a.result).rows?.map((r) => (a.skill === 'tkt' ? [r.type, r.ok, r.given ? 1 : 0] : [r.type, r.ok])) })));
     case 'GET /api/attempts/:id': {
       need();
       const a = q('SELECT * FROM attempts WHERE id=? AND user_id=?').get(id, user.id) || fail(404, 'Natija topilmadi');
@@ -1600,9 +1600,9 @@ async function api(req, res, url) {
       return res.end(page);
     }
     case 'GET /api/tkt/topics': { const m = url.searchParams.get('mod') || ''; return send(res, 200, { topics: TKT.topics(user, /^m[123]$/.test(m) ? m : ''), weak: user ? TKT.weakOf(user.id, /^m[123]$/.test(m) ? m : '').map((x) => ({ type: x.type, pct: x.pct })) : [] }); }
-    case 'GET /api/tkt/practice': { need(); await needChannel(user); const m = url.searchParams.get('mod') || ''; return send(res, 200, TKT.pick(user, { type: str(url.searchParams.get('type'), 60), mod: /^m[123]$/.test(m) ? m : '', n: Math.min(20, Math.max(5, Number(url.searchParams.get('n')) || 10)) })); }
+    case 'GET /api/tkt/practice': { need(); await needChannel(user); const m = url.searchParams.get('mod') || ''; return send(res, 200, TKT.pick(user, { type: str(url.searchParams.get('type'), 60), mod: /^m[123]$/.test(m) ? m : '', n: Math.min(20, Math.max(5, Number(url.searchParams.get('n')) || 10)), rev: url.searchParams.get('rev') === '1' })); }
     case 'POST /api/tkt/practice': need(); return send(res, 200, TKT.check(user, await readJson(req)));
-    case 'GET /api/tkt/today': need(); return send(res, 200, TKT.today(user.id));
+    case 'GET /api/tkt/today': need(); return send(res, 200, TKT.today(user));
     case 'POST /api/tkt/report': need(); return send(res, 200, TKT.report(user, await readJson(req)));
     case 'GET /api/admin/reports': admin(); return send(res, 200, TKT.reports());
     case 'POST /api/admin/reports/:id/done': admin(); await readJson(req); q('UPDATE tkt_reports SET done=1 WHERE id=?').run(id); return send(res, 200, { ok: true });
@@ -1641,7 +1641,7 @@ async function api(req, res, url) {
       const r = q('INSERT INTO attempts(user_id,test_id,skill,snapshot,answer1,seconds,status,result,band,created) VALUES(?,?,?,?,?,?,?,?,?,?)')
         .run(user.id, t.id, t.skill, JSON.stringify(snap), JSON.stringify(given), Math.max(0, Number(b.seconds) || 0),
           speaking ? 'new' : 'done', result && JSON.stringify(result), result?.band ?? null, Date.now());
-      const aid = Number(r.lastInsertRowid);
+      const aid = Number(r.lastInsertRowid); if (t.skill === 'tkt') TKT.submitted(user.id, t.id, result.rows);
       const p0 = weekPts(user.id);
       linkMock(user, b.mock, t.skill, t.id, aid); awardNew(aid, b.mock);
       if (!user.is_admin) notifyOvertaken(user.id, p0);

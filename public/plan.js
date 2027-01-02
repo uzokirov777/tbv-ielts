@@ -50,7 +50,7 @@ async function planPage() {
 }
 
 // Birinchi kirish: 3 ta savol, keyin shaxsiy reja. Profil orqali istalgan payt qayta ochiladi
-async function startPage() {
+async function startPage(from) {
   if (!me) return signin();
   const first = me.ask, MON = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
   const now = new Date(), months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
@@ -58,9 +58,9 @@ async function startPage() {
   const v = { goal: me.goal, exam: me.exam, focus: ['skip', null].includes(me.focus) ? null : me.focus };
   const F = [['listening', 'Listening', "audioga ulgurish"], ['reading', 'Reading', "matnga vaqt yetmaydi"], ['writing', 'Writing', "esse va grafik yozish"], ['speaking', 'Speaking', "ravon gapirish"]];
   document.body.classList.add('in-start'); cleanup = () => document.body.classList.remove('in-start');
-  let n = first ? -1 : 0;
+  let n = from === 'tkt' ? 9 : first ? -1 : 0, tm = '';
   const shell = (h, sub, body) => {
-    app.innerHTML = `<div class="st"><div class="st-top"><span class="st-dots" role="img" aria-label="${Math.max(n, 0) + 1}-savol, jami 3 ta">${[0, 1, 2].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>
+    app.innerHTML = `<div class="st"><div class="st-top"><span class="st-dots" role="img" aria-label="${(n > 8 ? n - 9 : Math.max(n, 0)) + 1}-savol, jami ${n > 8 ? 2 : 3} ta">${(n > 8 ? [9, 10] : [0, 1, 2]).map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>
         <a class="st-skip" href="#/">${first ? "O'tkazib yuborish" : 'Yopish'}</a></div>
       <h1 tabindex="-1">${h}</h1><p class="mute">${sub}</p>${body}<div class="err" role="alert"></div>${n > (first ? -1 : 0) ? '<button type="button" class="st-back">← Orqaga</button>' : ''}</div>`;
     if ($('.st-back')) $('.st-back').onclick = () => { n--; step(); };
@@ -73,21 +73,21 @@ async function startPage() {
       $$('[data-t]').forEach((b) => (b.onclick = () => { setTrack(b.dataset.t); n = b.dataset.t === 'tkt' ? 9 : 0; step(); }));
     } else if (n === 9) {
       shell('Qaysi moduldan boshlaysiz?', "Modullarni alohida-alohida topshirsa ham bo'ladi.", `<div class="st-skills st-mods">${TKT_INFO.map(([k, t, h]) => `<button type="button" data-m="${k}"><b>${t}</b><span>${h}</span></button>`).join('')}</div><button type="button" class="st-alt" data-m="">Hali bilmayman</button>`);
-      $('.st-back').onclick = () => { n = -1; step(); };
-      $$('[data-m]').forEach((b) => (b.onclick = async () => { store.set('tktmod', b.dataset.m); await api('start', { skip: 1 }).catch(() => {}); await refreshMe(); location.hash = '#/'; }));
+      $('.st-back').onclick = () => { if (from === 'tkt') return (location.hash = '#/'); n = -1; step(); };
+      $$('[data-m]').forEach((b) => (b.onclick = () => { tm = b.dataset.m; store.set('tktmod', tm); n = 10; step(); }));
     } else if (n === 0) {
       shell('Qaysi band kerak?', 'Shunga qarab reja tuzamiz. Keyin o\'zgartirsangiz ham bo\'ladi.', `<div class="st-bands">${[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5].map((b) => `<button type="button" data-v="${b}" class="${v.goal === b ? 'on' : ''}">${b.toFixed(1)}</button>`).join('')}</div><button type="button" class="st-alt" data-v="">Hali bilmayman</button>`);
       $$('[data-v]').forEach((b) => (b.onclick = () => { v.goal = b.dataset.v ? +b.dataset.v : null; n = 1; step(); }));
-    } else if (n === 1) {
+    } else if (n === 1 || n === 10) { const tk = n === 10, fin = async (date) => { store.set(tkKey(), { date, mod: tm }); if (first) { await api('start', { skip: 1 }).catch(() => {}); await refreshMe(); } setTrack('tkt'); location.hash = '#/'; };
       const [em, ed] = v.exam ? [v.exam.slice(0, 7), +v.exam.slice(8)] : ['', 0];
-      shell('Imtihon qachon?', "Yaqin qolgan bo'lsa, ko'proq topshiriq beramiz.", `<div class="st-date"><label>Oy<select id="sm"><option value="">Tanlang</option>${months.map((m) => `<option value="${iso(m)}"${iso(m) === em ? ' selected' : ''}>${MON[m.getMonth()]} ${m.getFullYear()}</option>`).join('')}</select></label>
-        <label>Kun<select id="sd"></select></label></div><button type="button" class="btn primary lg" id="sn" disabled>Davom etish</button><button type="button" class="st-alt" id="sx">Hali ro'yxatdan o'tmaganman</button>`);
+      shell('Imtihon qachon?', tk ? 'Kuniga nechta test kerakligini hisoblab beramiz.' : "Yaqin qolgan bo'lsa, ko'proq topshiriq beramiz.", `<div class="st-date"><label>Oy<select id="sm"><option value="">Tanlang</option>${months.map((m) => `<option value="${iso(m)}"${iso(m) === em ? ' selected' : ''}>${MON[m.getMonth()]} ${m.getFullYear()}</option>`).join('')}</select></label>
+        <label>Kun<select id="sd"></select></label></div><button type="button" class="btn primary lg" id="sn" disabled>${tk ? 'Rejani tuzish' : 'Davom etish'}</button><button type="button" class="st-alt" id="sx">Hali ro'yxatdan o'tmaganman</button>`);
       const days = () => { const m = $('#sm').value, sel = +$('#sd').value || ed, last = m ? new Date(+m.slice(0, 4), +m.slice(5), 0).getDate() : 31, from = m === iso(now) ? now.getDate() : 1;
         $('#sd').innerHTML = '<option value="">Tanlang</option>' + Array.from({ length: last - from + 1 }, (_, i) => from + i).map((d) => `<option${d === sel ? ' selected' : ''}>${d}</option>`).join(''); ok(); };
       const ok = () => { $('#sn').disabled = !($('#sm').value && $('#sd').value); };
       $('#sm').onchange = days; $('#sd').onchange = ok; days();
-      $('#sn').onclick = () => { v.exam = `${$('#sm').value}-${String($('#sd').value).padStart(2, '0')}`; n = 2; step(); };
-      $('#sx').onclick = () => { v.exam = null; n = 2; step(); };
+      $('#sn').onclick = () => { v.exam = `${$('#sm').value}-${String($('#sd').value).padStart(2, '0')}`; if (tk) return fin(v.exam); n = 2; step(); };
+      $('#sx').onclick = () => { if (tk) return fin(''); v.exam = null; n = 2; step(); };
     } else {
       shell("Qaysi bo'lim qiyinroq?", "Shunga ko'proq vaqt ajratamiz. Keyin reja natijalaringizga qarab o'zgaradi.", `<div class="st-skills">${F.map(([k, t, d]) => `<button type="button" data-f="${k}" class="${v.focus === k ? 'on' : ''}"><b>${t}</b><span>${d}</span></button>`).join('')}</div><button type="button" class="st-alt" data-f="none">Bilmayman, testda ko'ramiz</button>`);
       $$('[data-f]').forEach((b) => (b.onclick = async () => {
