@@ -89,3 +89,17 @@ async function tkWin(k, list) {
   if (navigator.canShare?.({ files: [new File([await blob()], name, { type: 'image/png' })] })) { s.hidden = false; s.onclick = async () => navigator.share({ files: [new File([await blob()], name, { type: 'image/png' })], text: 'topexams.uz' }).catch(() => {}); }
   d.querySelector('[data-d]').onclick = async () => { const l = document.createElement('a'); l.href = URL.createObjectURL(await blob()); l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 9e3); };
 }
+// --- imtihon sanalari: yozilish hali ochiq bo'lganlari
+const TK_MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'], TK_DAY = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
+async function tkDates(box, page) {
+  const { dates: L } = await api('tkt/dates').catch(() => ({ dates: [] })); if (!box?.isConnected || !L.length) return;
+  const day0 = Date.parse(new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10)), cities = [...new Set(L.flatMap((d) => d.cities))].sort((a, b) => (b === 'Toshkent') - (a === 'Toshkent') || a.localeCompare(b)), kc = me ? `tkcity:${me.username}:` : ''; let city = (kc && store.get(kc)) || ''; if (!cities.includes(city)) city = '';
+  const draw = () => {
+    const S = (city ? L.filter((d) => d.cities.includes(city)) : L).slice(0, page ? 12 : 3);
+    box.innerHTML = `<section class="tkdt"><header><div><h2>Yaqin TKT imtihonlari</h2><p>Uchala modul ham bor. Joylar cheklangan, yozilish imtihondan bir oy oldin yopiladi.</p></div><label>Shahringiz<select id="tkcity"><option value="">Hamma shaharlar</option>${cities.map((c) => `<option data-raw ${c === city ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></header>
+      <ol>${S.map((d) => { const [, m, x] = d.day.split('-').map(Number), [t, h] = d.till.split('T'), [, tm, tx] = t.split('-').map(Number), left = Math.round((Date.parse(t) - day0) / 864e5);
+        return `<li><a href="${page ? TKT_REG.web : '#/tkt-reg'}" ${page ? 'target="_blank" rel="noopener"' : ''}><span class="tkdt-c"><small>${TK_MON[m - 1]}</small><b>${x}</b></span><span class="tkdt-t"><b>${TK_DAY[new Date(d.day).getUTCDay()]}</b><small>Yozilish: ${tx}-${TK_MON[tm - 1]}, ${h} gacha</small><em class="${left <= 7 ? 'hot' : ''}">${left > 0 ? `${left} kun qoldi` : 'Bugun oxirgi kun'}</em></span>${page ? `<span class="tkdt-x" data-raw>${esc(d.cities.join(', '))}</span>` : ''}</a></li>`; }).join('')}</ol>${page ? '' : `<a class="tkdt-g" href="#/tkt-reg">TKT'ga yozilish${ic('arrow', 18)}</a>`}</section>`;
+    $('#tkcity').onchange = (e) => { city = e.target.value; if (kc) store.set(kc, city); draw(); };
+  };
+  draw();
+}

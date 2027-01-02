@@ -294,9 +294,11 @@ async function adminQuizzes() {
   $$('[data-del]').forEach((b) => (b.onclick = async () => { if ((await ask("O'chirilsinmi?"))) { await api(`admin/quizzes/${b.dataset.del}/delete`, {}); await adminQuizzes(); } }));
 }
 async function adminDates() {
-  const { dates } = await api('dates');
-  app.innerHTML = `${adminTabs('dates')}<h2>Imtihon sanalarini kiritish</h2>
-    <form class="panel"><label>Tashkilot</label><select name="provider"><option value="idp">IDP IELTS</option><option value="bc">British Council</option></select>
+  const [{ dates }, tk] = await Promise.all([api('dates'), api('admin/tkt-dates')]);
+  app.innerHTML = `${adminTabs('dates')}<h2>TKT sanalari</h2><form class="panel" id="tkdf"><label>Har qatorda: imtihon sanasi | yozilishning oxirgi kuni | shaharlar</label>
+      <textarea name="source" rows="6" placeholder="2027-03-07 | 2027-02-07 16:00 | Toshkent, Samarqand, Qarshi">${esc(tk.source)}</textarea><p class="mute small">TKT bosh sahifasi va yozilish sahifasida chiqadi. Muddati o'tgani o'zi yo'qoladi.</p><button class="primary wide">Saqlash</button><span class="mute" id="tkds"></span><div class="err"></div></form>
+    <h2>IELTS sanalarini kiritish</h2>
+    <form class="panel" id="ieldf"><label>Tashkilot</label><select name="provider"><option value="idp">IDP IELTS</option><option value="bc">British Council</option></select>
       <label>Shahar</label><select name="city">${CITIES.map((c) => `<option>${c}</option>`).join('')}</select>
       <label>Har qatorda bitta sana. Vaqtlarni yozmasangiz, uchalasi ham bo'sh deb olinadi.</label>
       <textarea name="source" rows="7" required placeholder="2026-12-16 morning afternoon evening&#10;2026-12-17 morning&#10;2026-12-18"></textarea>
@@ -306,10 +308,11 @@ async function adminDates() {
   const sel = $('[name=city]');
   sel.value = store.get('admin:city') || 'Tashkent';
   sel.onchange = () => store.set('admin:city', sel.value);
-  $('form').onsubmit = async (e) => {
+  $('#tkdf').onsubmit = async (e) => { e.preventDefault(); const er = e.target.querySelector('.err'); er.textContent = ''; $('#tkds').textContent = ''; try { const r = await api('admin/tkt-dates', { source: e.target.source.value }); $('#tkds').textContent = ` Saqlandi: ${r.n} ta sana`; } catch (x) { er.textContent = x.message; } };
+  $('#ieldf').onsubmit = async (e) => {
     e.preventDefault();
     try { await api('admin/dates', Object.fromEntries(new FormData(e.target))); await adminDates(); }
-    catch (x) { $('.err').textContent = x.message; }
+    catch (x) { $('#ieldf .err').textContent = x.message; }
   };
   $$('[data-del]').forEach((b) => (b.onclick = async () => { await api(`admin/dates/${b.dataset.del}/delete`, {}); await adminDates(); }));
 }

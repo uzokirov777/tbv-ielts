@@ -979,18 +979,18 @@ document.querySelectorAll('[data-ic]').forEach((e) => e.insertAdjacentHTML('afte
 // ---------- TKT'ga ro'yxatdan o'tish ----------
 const TKT_REG = { web: 'https://edu-action.uk/?pr=Reg_TKTCopy', tg: 'https://t.me/tktregbot?start=pr=Reg_TKTCopy' };
 async function tktRegPage() {
-  const D = await tktData(), all = D.tests.length - 1 || 93, open = !!me?.tkt && !asStudent(), shut = D.shut || D.tests.filter((t) => t.gate).length;
+  const D = await tktData(), all = D.tests.length > 1 ? D.tests.length - 1 : 93, open = !!me?.tkt && !asStudent(), shut = D.shut || D.tests.filter((t) => t.gate).length;
   app.innerHTML = `<section class="mx tk tkrg">${sceneBg(6)}<div><h1>${open ? 'Hamma TKT testi sizga ochiq' : "TKT'ga biz orqali yoziling, hamma test ochiladi"}</h1>
       <p>${open ? "TKT'ga yozilish uchun sayt yoki botdan foydalaning." : `Har modulda ${D.free} ta test hozir ham ochiq. Qolgan ${shut} tasi TKT'ga biz yoki bizning havolamiz orqali yozilganlarga bepul.`}</p>
       ${open ? `<div class="px-c"><a class="btn" href="#/tkt">Testlarga o'tish${ic('arrow', 18)}</a></div>` : `<ol class="tkrg-s"><li>TKT'ga yoziling</li><li>Tasdiqni skrinshot qilib yuboring</li><li>${all} ta testni ochib beramiz</li></ol>`}</div></section>
-    <h2 class="sec">${open ? '' : '1. '}TKT'ga yoziling</h2><div class="reg tkrg-w">
+    <div id="tkdt"></div><h2 class="sec">${open ? '' : '1. '}TKT'ga yoziling</h2><div class="reg tkrg-w">
       <a class="cmode" href="${TKT_REG.web}" target="_blank" rel="noopener">${ic('practice', 24)}<span><b>Sayt orqali</b><small>Imtihon sanasi va markazni o'zingiz tanlaysiz</small></span>${ic('arrow', 18)}</a>
       <a class="cmode" id="tktbot" href="${TKT_REG.tg}" target="_blank" rel="noopener">${ic('send', 24)}<span><b>Telegram bot orqali</b><small>Botning bir nechta savoliga javob berasiz</small></span>${ic('arrow', 18)}</a>
       <a class="cmode" id="tktadm" href="${CONTACT}" target="_blank" rel="noopener">${ic('user', 24)}<span><b>Admin yordamida</b><small>@murojaat_u ga yozing, o'zimiz yozib qo'yamiz</small></span>${ic('arrow', 18)}</a>
     </div>${open ? '' : '<section id="tkclaim"></section>'}`;
   const tg = window.Telegram?.WebApp;
   if (tg?.openTelegramLink) { $('#tktbot').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(TKT_REG.tg); }; $('#tktadm').onclick = (e) => { e.preventDefault(); tg.openTelegramLink(CONTACT); }; }
-  if (!open) tktClaim();
+  tkDates($('#tkdt'), 1); if (!open) tktClaim();
 }
 async function tktClaim() {
   const box = $('#tkclaim'), b = await api('tkt/claim').catch(() => null); if (!b || !box?.isConnected) return;

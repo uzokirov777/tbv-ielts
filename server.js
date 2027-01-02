@@ -754,6 +754,10 @@ function applyFree() {
 // Yopiq test: Premium kerak. O'quvchi avval ishlagan yoki boshlagan mockining ichidagi test ochiq qoladi
 const doneIds = (uid) => new Set(q("SELECT DISTINCT test_id id FROM attempts WHERE user_id=? AND skill IN ('reading','listening','tkt','speaking')").all(uid).map((x) => x.id));
 // TKT: har modulning boshidagi testlari hammaga ochiq, qolgani TKT'ga biz orqali yozilganlarga bepul
+// TKT imtihon sanalari: Edu-Action kalendaridan (02.01.2027 holati), keyin admin paneldan yangilanadi
+const TKT_12 = ['Toshkent', 'Samarqand', 'Andijon', "Farg'ona", 'Namangan', "Qo'qon", 'Buxoro', 'Navoiy', 'Qarshi', 'Termiz', 'Urganch', 'Nukus'];
+const TKT_DATES = [{ day: '2027-02-07', till: '2027-01-07T16:00', cities: [...TKT_12, 'Jizzax'] }, { day: '2027-02-14', till: '2027-01-14T16:00', cities: [...TKT_12, 'Guliston'] }, { day: '2027-02-28', till: '2027-01-28T16:00', cities: TKT_12 }];
+const tktDates = () => { try { return JSON.parse(getSetting('tkt_dates') || 'null') || TKT_DATES; } catch { return TKT_DATES; } };
 const tktGate = (t) => { const m = /^Module \d: Test (\d+)$/.exec(t.title ?? q('SELECT title FROM quizzes WHERE id=?').get(t.id)?.title); return m ? +m[1] > freeN().tkt : !!t.premium; };
 const tktAll = (user) => !!user && (!!user.tkt_open || isPremium(user));
 const shutMsg = (t) => (t.skill === 'tkt' ? "Bu test TKT'ga biz orqali yozilganlarga ochiladi" : 'Bu test Premium bilan ochiladi');
@@ -1804,6 +1808,18 @@ async function api(req, res, url) {
       if (!/^[A-Za-z0-9_]{5,32}$/.test(tg)) fail(400, "Telegram username noto'g'ri");
       q('INSERT OR REPLACE INTO partners VALUES(?,?,?,?,?)').run(user.id, tg, str(b.level, 20), str(b.note, 200), Date.now());
       return send(res, 200, { ok: true });
+    }
+    case 'GET /api/tkt/dates': return send(res, 200, { dates: tktDates().filter((d) => Date.parse(`${d.till}:00+05:00`) > Date.now()) });
+    case 'GET /api/admin/tkt-dates': admin(); return send(res, 200, { source: tktDates().map((d) => `${d.day} | ${d.till.replace('T', ' ')} | ${d.cities.join(', ')}`).join('\n') });
+    case 'POST /api/admin/tkt-dates': {
+      admin(); const out = [];
+      for (const line of str((await readJson(req)).source, 20000).split('\n')) {
+        if (!line.trim()) continue; const m = /^\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?\s*\|\s*(.+)$/.exec(line), c = m?.[4].split(',').map((x) => x.trim().slice(0, 30)).filter(Boolean);
+        if (!m || isNaN(Date.parse(m[1])) || isNaN(Date.parse(`${m[2]}T${m[3] || '16:00'}:00+05:00`)) || !c.length) fail(400, 'Tushunarsiz qator: ' + line.slice(0, 50));
+        if (m[2] > m[1]) fail(400, "Yozilish muddati imtihondan keyin bo'lib qolgan: " + line.slice(0, 30));
+        out.push({ day: m[1], till: `${m[2]}T${m[3] || '16:00'}`, cities: c });
+      }
+      q('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)').run('tkt_dates', JSON.stringify(out.sort((a, b) => (a.day < b.day ? -1 : 1)))); return send(res, 200, { ok: true, n: out.length });
     }
     case 'GET /api/dates':
       return send(res, 200, { dates: q('SELECT id,provider,city,day,slots FROM exam_dates WHERE day>=? ORDER BY day').all(today()),
