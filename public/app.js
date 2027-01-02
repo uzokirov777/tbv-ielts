@@ -291,7 +291,7 @@ function quizResult(a, quiz, all) {
   const st = (r) => (r.ok ? 'ok' : r.given ? 'bad' : 'nil'), NM = { ok: "to'g'ri", bad: 'xato', nil: 'javob berilmagan' };
   app.innerHTML = `<a class="link" href="#/progress">← Natijalarim</a>
     <section class="res-head rz">${sceneBg(6)}<div class="rs-main"><h1>${esc(a.snapshot.title)}</h1>
-        <div class="rs-num"><span class="band" id="rzb" data-v="${tkt ? pct : Number(a.band)}">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? "to'g'ri javoblar" : 'taxminiy band'}</span></div>
+        <div class="rs-num"><span class="band" id="rzb" data-v="${tkt ? pct : Number(a.band)}">${tkt ? pct + '%' : Number(a.band)}</span><span>${tkt ? `${R.total} tadan ${R.correct} tasi to'g'ri` : 'taxminiy band'}</span></div>
         ${say ? `<p>${say}</p>` : ''}
         ${a.pts ? `<a class="rs-pts" href="#/leaderboard">${ic('trophy', 16)} +${a.pts} ball</a>` : a.first ? '' : `<p class="mute small">Bu test uchun ballni birinchi marta topshirganda olgansiz.</p>`}
         <div class="rs-btns">${wrong ? '<a class="btn primary" href="#/mistakes">Xatolar ustida ishlash</a>' : ''}<a class="btn${wrong ? '' : ' primary'}" href="#/quiz/${a.test_id}">Yana bir marta ishlash</a><button type="button" class="btn" id="shr">${ic('send', 17)}Natijani ulashish</button></div></div>
@@ -314,7 +314,7 @@ function quizResult(a, quiz, all) {
     el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit');
   }));
-  if (tkt) $('#next').innerHTML = '<p class="rs-more"><a href="#/tkt">Boshqa TKT testlari</a></p>'; else nextStep($('#next'));
+  if (tkt) { $('#next').innerHTML = '<p class="rs-more"><a href="#/tkt">Boshqa TKT testlari</a></p>'; tktNext($('#next'), a); } else nextStep($('#next'));
 }
 async function result(id) {
   let timer, alive = true;

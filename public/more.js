@@ -134,14 +134,14 @@ const partNo = (t) => +((t.parts.join(' ').match(/(?:part|passage|section)\s*(\d
 const tf = { find: '', kind: 'all', status: 'all', sort: 'rec' };
 // ---------- TKT exam: Cambridge Teaching Knowledge Test (Module 1, 2, 3, CLIL, YL)
 const TKT_MODS = [['m1', 'Module 1', /module\s*1|\bm1\b/i], ['m2', 'Module 2', /module\s*2|\bm2\b/i], ['m3', 'Module 3', /module\s*3|\bm3\b/i], ['clil', 'CLIL', /clil/i], ['yl', 'Young Learners', /young|\byl\b/i], ['kal', 'KAL', /\bkal\b|knowledge about language/i]];
-const tkf = { find: '', mod: 'all', status: 'all' };
+const tkf = { find: '', mod: '', status: 'all' };
 async function tktPage() {
   const [all, mine] = await Promise.all([api('quizzes'), me ? api('attempts').catch(() => []) : []]);
   const best = new Map();
   mine.filter((a) => a.skill === 'tkt' && a.status === 'done' && a.rows).forEach((a) => { const r = { correct: a.rows.filter((x) => x[1]).length, total: a.rows.length }; if (!best.has(a.title) || best.get(a.title).correct < r.correct) best.set(a.title, r); });
   const list = all.filter((t) => t.skill === 'tkt').map((t, i) => ({ ...t, i, mod: (TKT_MODS.find(([, , re]) => re.test(t.title)) || [''])[0] })).sort(tkOrder);
   const mods = TKT_MODS.filter(([k]) => list.some((t) => t.mod === k));
-  if (!mods.some(([k]) => k === tkf.mod)) tkf.mod = 'all';
+  if (!tkf.mod) tkf.mod = (me && store.get('tktmod')) || 'm1'; if (tkf.mod !== 'all' && !mods.some(([k]) => k === tkf.mod)) tkf.mod = 'all';
   app.innerHTML = `${tktTabs('tests')}<section class="mx tp tk">${sceneBg(6)}<div><h1>TKT testlari</h1><p>Modulni tanlang va testni ishlang. Xato savollaringiz daftarda saqlanadi.</p>${list.length ? `<div class="tp-s"><div><b>${best.size}<small>/${list.length}</small></b><span>ishlangan</span></div>${TKT_INFO.map(([k, n]) => `<div><b>${list.filter((t) => t.mod === k).length}</b><span>${n}</span></div>`).join('')}</div>` : ''}</div></section>
     <div class="pfilters${few(list)}"><label class="psearch">${ic('search', 16)}<input id="find" placeholder="Test qidirish" value="${esc(tkf.find)}"></label>
       ${mods.length ? `<div class="seg">${[['all', 'Hammasi'], ...mods].map(([k, n]) => `<button data-mod="${k}">${n}</button>`).join('')}</div>` : ''}
@@ -151,7 +151,7 @@ async function tktPage() {
   const draw = () => {
     $$('[data-mod]').forEach((x) => x.classList.toggle('on', x.dataset.mod === tkf.mod));
     $$('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === tkf.status));
-    const rows = list.filter((t) => t.title.toLowerCase().includes(tkf.find.toLowerCase()) && (tkf.mod === 'all' || t.mod === tkf.mod)
+    const rows = list.filter((t) => t.title.toLowerCase().includes(tkf.find.toLowerCase()) && (tkf.find || tkf.mod === 'all' || t.mod === tkf.mod || t.kind === 'level')
       && (tkf.status === 'all' || (tkf.status === 'done') === best.has(t.title))).sort((a, b) => (!!a.locked - !!b.locked) || a.i - b.i);
     $('#grid').innerHTML = rows.map((t) => { const lock = !me || t.locked, r = best.get(t.title); if (t.kind) return tktRow(t, r);
       return testRow({ icon: 'tkt', cls: 'sk-tkt' + (r ? ' isdone' : ''), title: t.title, sub: t.mod ? TKT_MODS.find(([k]) => k === t.mod)[1] : '', cols: [`${t.count} savol`, `${t.count} daqiqa`],
@@ -759,32 +759,30 @@ async function quiz(id, arg) {
   const mock = /^mock-(\d+)$/.exec(arg || '')?.[1];
   const t = await api('quizzes/' + id);
   if (t.html) return htmlQuiz(t, mock);
+  if (t.parts[0]?.instr) return tktQuiz(t);
   if (t.skill === 'speaking') return speaking(t);
-  let n = 0, curPart = 0, curOpts = false;
+  let n = 0, curPart = 0;
   const qPart = [];
   const field = (x) => {
     if (x.note) return `<p><i>${esc(x.note)}</i></p>`;
     const i = n++;
     qPart[i] = curPart;
-    return `<div class="q" id="q${i}"><p><b>${i + (t.start || 1)}.</b> ${rich(x.q)}<button type="button" class="flag" data-flag="${i}" title="Keyinroq qaytish uchun belgilash" aria-label="Belgilash">${ic('flag', 15)}</button></p>${curOpts ? `<div class="tq-k" role="radiogroup">${x.options.map((o) => `<label><input type="radio" name="a${i}" value="${esc(o)}"><span>${esc(o[0])}</span></label>`).join('')}</div><p class="tq-v" lang="en"></p>` : x.options.length
+    return `<div class="q" id="q${i}"><p><b>${i + (t.start || 1)}.</b> ${rich(x.q)}<button type="button" class="flag" data-flag="${i}" title="Keyinroq qaytish uchun belgilash" aria-label="Belgilash">${ic('flag', 15)}</button></p>${x.options.length
       ? x.options.map((o) => `<label class="opt"><input type="radio" name="a${i}" value="${esc(o)}"> ${rich(o)}</label>`).join('')
       : `<input name="a${i}" autocomplete="off" spellcheck="false" placeholder="Javob">`}</div>`;
   };
   const tkt = t.skill === 'tkt';
-  // TKT: ko'rsatma, moslashtirish ro'yxati va matn savollar tepasida
-  const tkHead = (p) => `<p class="tq-t">${esc(p.title)}</p><p class="tq-i" lang="en">${rich(p.instr)}</p>${p.text ? `<div class="tq-x" lang="en">${rich(p.text).replace(/\n/g, '<br>')}</div>` : ''}${p.opts ? `<div class="tq-b" lang="en">${p.box ? `<b>${esc(p.box)}</b>` : ''}<ul>${Object.entries(p.opts).map(([k, v]) => `<li><u>${esc(k)}</u><span>${rich(v)}</span></li>`).join('')}</ul></div>` : ''}`;
-  const body = t.parts.map((p, pi) => p.instr ? { pi, text: '', qs: tkHead(p) + (curPart = pi, curOpts = !!p.opts, p.items.map(field).join('')) + `<div class="tq-n"><button type="button" data-step="${pi - 1}" ${pi ? '' : 'disabled'}>← Oldingi</button><button type="button" class="primary" data-step="${pi + 1}" ${pi < t.parts.length - 1 ? '' : 'disabled'}>Keyingi →</button></div>` } : ({ text: `<h3>${esc(p.title)}</h3><div class="pre">${esc(p.text.trim())}</div>`, qs: `<h3>${esc(p.title)}</h3>${tkt && p.text.trim() ? `<div class="pre tkt-ins">${esc(p.text.trim())}</div>` : ''}${(curPart = pi, p.items.map(field).join(''))}`, pi }));
+  const body = t.parts.map((p, pi) => ({ text: `<h3>${esc(p.title)}</h3><div class="pre">${esc(p.text.trim())}</div>`, qs: `<h3>${esc(p.title)}</h3>${tkt && p.text.trim() ? `<div class="pre tkt-ins">${esc(p.text.trim())}</div>` : ''}${(curPart = pi, p.items.map(field).join(''))}`, pi }));
   const listening = t.skill === 'listening' || tkt; // TKT: matnsiz, faqat savollar
   app.innerHTML = `<div class="exam-top"><a class="btn" href="${mock ? '#/mock/run/' + mock : tkt ? '#/tkt' : '#/practice/' + t.skill}">←<span class="hide-m"> Chiqish</span></a><b>${mock ? '<span class="badge">Mock</span> ' : ''}${esc(t.title)}</b>${examTools()}<span class="timer"></span><button class="primary" id="submit">Topshirish</button></div>
     ${listening ? '' : `<div class="mswitch"><button type="button" data-v="text" class="on">${ic('reading', 15)} Matn</button><button type="button" data-v="qs">${ic('practice', 15)} Savollar</button></div>`}
     <div class="err"></div>${(t.audio || []).map((a, i) => `<div class="panel">Audio ${i + 1}<audio controls preload="metadata" src="/audio/${esc(a)}" style="width:100%"></audio></div>`).join('')}
-    <form id="form" class="${listening ? 'view-qs' : 'view-text'}">${t.parts.length > 1 ? `<div class="tabs${t.parts[0].instr ? ' tq-tabs' : ''}">${t.parts.map((p, i) => `<button type="button" data-p="${i}">${p.instr ? (p.items.length > 1 ? `${p.items[0].n}–${p.items.at(-1).n}` : p.items[0].n) : tkt ? esc(p.title) : 'Part ' + (i + 1)}</button>`).join('')}</div>` : ''}
+    <form id="form" class="${listening ? 'view-qs' : 'view-text'}">${t.parts.length > 1 ? `<div class="tabs">${t.parts.map((p, i) => `<button type="button" data-p="${i}">${tkt ? esc(p.title) : 'Part ' + (i + 1)}</button>`).join('')}</div>` : ''}
     ${body.map((b) => `<div data-body="${b.pi}" class="${listening ? '' : 'split'}">${listening ? `<div class="panel">${b.qs}</div>` : `<div class="panel passage">${b.text}</div><div class="panel">${b.qs}</div>`}</div>`).join('')}</form>
     <div class="qnav"><span class="qcount"></span><div class="qnums">${qPart.map((_, i) => `<button type="button" data-q="${i}">${i + (t.start || 1)}</button>`).join('')}</div></div>`;
   document.body.classList.add('in-exam');
   const show = (i) => { $$('[data-body]').forEach((x) => (x.hidden = +x.dataset.body !== i)); $$('[data-p]').forEach((x) => x.classList.toggle('on', +x.dataset.p === i)); };
   $$('[data-p]').forEach((b) => (b.onclick = () => show(+b.dataset.p)));
-  $$('[data-step]').forEach((b) => (b.onclick = () => { show(+b.dataset.step); scrollTo(0, 0); $('.tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }));
   show(0);
   const key = `quiz:${me.username}:${mock ? 'm' + mock + '-' : ''}${id}`;
   const clock = examClock(key), limit = (tkt ? Math.max(10, qPart.length) : listening ? 32 : 20 * t.parts.length) * 60;
@@ -796,7 +794,6 @@ async function quiz(id, arg) {
   const refresh = () => {
     const data = new FormData(form); let done = 0;
     $$('[data-q]').forEach((b) => { const has = !!data.get('a' + b.dataset.q); b.classList.toggle('done', has); done += has; });
-    $$('.tq-k').forEach((k) => { const v = k.querySelector(':checked')?.value; k.nextElementSibling.textContent = v ? v.slice(3) : ''; });
     $('.qcount').textContent = `${done} / ${n} javob`;
     if (done || store.get(key)) store.set(key, Object.fromEntries(data)); // hech narsa yozilmagan test "tugallanmagan" bo'lib qolmaydi
     if (!done) store.del(key);

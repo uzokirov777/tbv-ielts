@@ -804,6 +804,7 @@ async function postWeeklyWinners(current) {
   return { ok: !!ok, count: top.length };
 }
 // --- xatolar daftari
+db.exec('CREATE TABLE IF NOT EXISTS quiz_checks(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, quiz_id INTEGER NOT NULL, part INTEGER NOT NULL, answers TEXT, created INTEGER, PRIMARY KEY(user_id, quiz_id, part))');
 const quizMeta = new Map();
 const quizItems = (data) => data.parts.flatMap((p, pi) => p.items.filter((i) => !i.note).map((i) => ({ ...i, pi })));
 function mistakesOf(uid) {
@@ -1573,6 +1574,14 @@ async function api(req, res, url) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' });
       return res.end(page);
     }
+    case 'POST /api/quizzes/:id/check': { // TKT mashq rejimi: bitta topshiriq tekshiriladi. Birinchi javob yoziladi, yakuniy natija shundan chiqadi
+      need(); const b = await readJson(req), t = q("SELECT * FROM quizzes WHERE id=? AND hidden=0 AND skill='tkt'").get(id) || fail(404, 'Test topilmadi'); if (quizShut(t, user)) fail(403, 'Bu test Premium bilan ochiladi'); await needChannel(user);
+      if (b.reset) { q('DELETE FROM quiz_checks WHERE user_id=? AND quiz_id=?').run(user.id, id); return send(res, 200, { ok: true }); }
+      const d = JSON.parse(t.data), n = Number(b.part), p = Number.isInteger(n) && d.parts[n] || fail(400, 'Topshiriq topilmadi'), a = p.items.map((_, i) => str(b.answers?.[i], 400));
+      q('INSERT OR IGNORE INTO quiz_checks VALUES(?,?,?,?,?)').run(user.id, id, n, JSON.stringify(a), Date.now());
+      const got = JSON.parse(q('SELECT answers FROM quiz_checks WHERE user_id=? AND quiz_id=? AND part=?').get(user.id, id, n).answers);
+      return send(res, 200, { rows: p.items.map((x, i) => ({ given: got[i] || '', ok: isCorrect(x, got[i]), answer: x.answers[0], explain: x.explain || null })) });
+    }
     case 'POST /api/quizzes/:id/submit': {
       need();
       const b = await readJson(req);
@@ -1580,6 +1589,10 @@ async function api(req, res, url) {
       if (quizShut(t, user)) fail(403, "Bu test Premium bilan ochiladi");
       const data = JSON.parse(t.data);
       const given = (Array.isArray(b.answers) ? b.answers : []).slice(0, 100).map((x) => str(x, 2000));
+      if (t.skill === 'tkt') { // mashq rejimida tekshirilgan topshiriqlarning birinchi javobi hisoblanadi
+        if (b.mode === 'study') { const at = data.parts.reduce((m, p) => [...m, m.at(-1) + p.items.length], [0]); for (const c of q('SELECT part, answers FROM quiz_checks WHERE user_id=? AND quiz_id=?').all(user.id, id)) JSON.parse(c.answers).forEach((v, i) => { given[at[c.part] + i] = v; }); }
+        q('DELETE FROM quiz_checks WHERE user_id=? AND quiz_id=?').run(user.id, id);
+      }
       const speaking = t.skill === 'speaking';
       const result = speaking ? null : data.html ? scoreHtml(data, given, Array.isArray(b.oks) ? b.oks : [], t.skill) : score(data, given, t.skill);
       const snap = { title: t.title, questions: speaking ? data.parts.flatMap((p) => p.items.map((i) => i.q)) : undefined };
@@ -2133,7 +2146,7 @@ function sendFile(req, res, file, name) {
 // ---------- statik fayllar ----------
 const AUDIO = /^\/audio\/([a-f0-9]{24}\.(mp3|m4a|ogg))$/;
 const BUILD = Date.now().toString(36); // har ishga tushishda yangi versiya
-const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/og.jpg': 'og.jpg', '/art.js': 'art.js', '/topic.js': 'topic.js', '/admin.js': 'admin.js', '/robots.txt': 'robots.txt', '/sitemap.xml': 'sitemap.xml', '/ielts-reading': 'ielts-reading.html', '/ielts-listening': 'ielts-listening.html', '/ielts-mock': 'ielts-mock.html', '/ielts-band-kalkulyator': 'ielts-band-kalkulyator.html', '/ielts-royxatdan-otish': 'ielts-royxatdan-otish.html', '/tkt-exam': 'tkt-exam.html', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
+const STATIC = { '/': 'index.html', '/en.js': 'en.js', '/app.json': 'app.json', '/app-192.png': 'app-192.png', '/app-mask.png': 'app-mask.png', '/og.jpg': 'og.jpg', '/art.js': 'art.js', '/topic.js': 'topic.js', '/tktq.js': 'tktq.js', '/admin.js': 'admin.js', '/robots.txt': 'robots.txt', '/sitemap.xml': 'sitemap.xml', '/ielts-reading': 'ielts-reading.html', '/ielts-listening': 'ielts-listening.html', '/ielts-mock': 'ielts-mock.html', '/ielts-band-kalkulyator': 'ielts-band-kalkulyator.html', '/ielts-royxatdan-otish': 'ielts-royxatdan-otish.html', '/tkt-exam': 'tkt-exam.html', '/i18n.js': 'i18n.js', '/privacy': 'privacy.html', '/app.js': 'app.js', '/more.js': 'more.js', '/mock.js': 'mock.js', '/colloc.js': 'colloc.js', '/typing.js': 'typing.js', '/profile.js': 'profile.js', '/plan.js': 'plan.js', '/tkt.js': 'tkt.js', '/ht.js': 'ht.js', '/htmltest.js': 'htmltest.js', '/motion.js': 'motion.js', '/qrcode.js': 'qrcode.js', '/mark.png': 'mark.png', '/icon.png': 'icon.png', '/logo-idp.png': 'logo-idp.png', '/logo-bc.png': 'logo-bc.png', '/logo-ielts.png': 'logo-ielts.png', '/style.css': 'style.css', '/ui.css': 'ui.css', ...Object.fromEntries(['golos', 'literata'].flatMap((f) => ['latin', 'latin-ext', 'cyrillic'].map((x) => [`/fonts/${f}-${x}.woff2`, `fonts/${f}-${x}.woff2`]))), '/logo.png': 'logo.png' };
 const TYPES = { '.txt': 'text/plain', '.xml': 'application/xml', '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 
 async function handler(req, res) {
