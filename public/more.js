@@ -857,7 +857,7 @@ async function wordsPage() {
     <form class="wd-f"><input name="word" aria-label="Yangi so'z" placeholder="Yangi so'z" maxlength="100" required><input name="meaning" aria-label="Tarjimasi" placeholder="Tarjimasi" maxlength="300"><button class="btn primary">Qo'shish</button></form><div class="err" role="alert"></div>
     ${list.length > 8 ? `<label class="psearch wd-s">${ic('search', 16)}<input id="wfind" placeholder="Lug'atdan qidirish" value="${esc(find)}"></label>` : ''}
     <div class="wd-l" id="wdl"></div>`;
-    if (!list.length) $('#wdl').innerHTML = `<section class="wd-e"><div class="wd-d" aria-hidden="true" lang="en"><p>The sheets were <mark>polished</mark> until they were smooth.</p><span data-raw><i></i>Highlight</span><span data-raw>Lug'atga</span></div><h2>Hali so'z saqlamagansiz</h2><p>Istalgan Reading testini oching, notanish so'zni belgilang va "Lug'atga" tugmasini bosing.</p><a class="btn primary" href="#/practice/reading">Reading testini ochish</a></section>`;
+    if (!list.length) $('#wdl').innerHTML = `<section class="wd-e"><div class="wd-d" aria-hidden="true" lang="en"><p>The sheets were <mark>polished</mark> until they were smooth.</p><span data-raw><i></i>Highlight</span><span>Lug'atga</span></div><h2>Hali so'z saqlamagansiz</h2><p>Istalgan Reading testini oching, notanish so'zni belgilang va "Lug'atga" tugmasini bosing.</p><a class="btn primary" href="#/practice/reading">Reading testini ochish</a></section>`;
     rows();
     if ($('#wgo')) $('#wgo').onclick = () => run();
     if ($('#wfind')) $('#wfind').oninput = (e) => { find = e.target.value; rows(); };

@@ -21,10 +21,10 @@ async function collocPage() {
     const due10 = d.items.filter((x) => !x.seen || (x.due <= now && x.box < 5)), allL = d.items.filter((x) => x.box >= 3).length, show = d.items.filter((x) => x.phrase && x.uz).slice(0, 4);
     const gs = [...TGROUP.map((g) => g[0]), 'Boshqa'].filter((g) => d.topics.some((t) => tGroup(t.name) === g));
     const by = (t) => d.items.filter((x) => x.topic === t), SKIN = ['#552583', '#17705a', '#b0356f', '#1f5fae', '#a66a00', '#3d1a68'];
-    app.innerHTML = `<section class="mx cx">${sceneBg(6)}<div><h1>Collocations</h1><p>IELTS'da ko'p uchraydigan iboralar, o'zbekcha tarjimasi va misoli bilan. Kuniga 10 tadan yodlaysiz, vaqti kelganda yana chiqadi.</p>
+    app.innerHTML = `<section class="mx cx${window.TEN ? ' solo' : ''}">${sceneBg(6)}<div><h1>Collocations</h1><p>IELTS'da ko'p uchraydigan iboralar, o'zbekcha tarjimasi va misoli bilan. Kuniga 10 tadan yodlaysiz, vaqti kelganda yana chiqadi.</p>
         <div class="px-c">${d.total ? `<button type="button" class="btn" id="cxgo">${due10.length ? `Bugungi ${Math.min(10, due10.length)} ta ibora` : 'Takrorlash'}${ic('arrow', 18)}</button>` : `<a class="btn" href="#/words">Mening lug'atim${ic('arrow', 18)}</a>`}</div>
         ${d.total ? `<dl><div><dt>yodlandi</dt><dd>${allL}<small>/${d.items.length}</small></dd></div><div><dt>bugun takrorlash</dt><dd>${d.items.filter((x) => x.seen && x.due <= now && x.box < 5).length}</dd></div></dl>` : ''}</div>
-      <div class="cx-a" aria-hidden="true">${(show.length ? show : [{ phrase: 'raise awareness', uz: "xabardorlikni oshirmoq" }, { phrase: 'take responsibility', uz: "mas'uliyatni o'z zimmasiga olmoq" }, { phrase: 'play a key role', uz: "muhim rol o'ynamoq" }]).map((x, k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${esc(x.phrase)}</b><span data-raw>${esc(x.uz)}</span></div>`).join('')}</div></section>
+      ${window.TEN ? '' : `<div class="cx-a" aria-hidden="true">${(show.length ? show : [{ phrase: 'raise awareness', uz: "xabardorlikni oshirmoq" }, { phrase: 'take responsibility', uz: "mas'uliyatni o'z zimmasiga olmoq" }, { phrase: 'play a key role', uz: "muhim rol o'ynamoq" }]).map((x, k, a) => `<div style="--i:${k};--n:${a.length}"><b lang="en" data-raw>${esc(x.phrase)}</b><span data-raw>${esc(x.uz)}</span></div>`).join('')}</div>`}</section>
       <a class="wdl" href="#/words">${ic('notebook', 20)}<span><b>Mening lug'atim</b><small>Test matnidan saqlagan so'zlaringiz</small></span>${ic('arrow', 18)}</a>
       ${!d.total ? empty('words', "Iboralar tez orada qo'shiladi", "Iboralarni tayyorlayapmiz. Kartochka va mashqlar ham shu yerda bo'ladi.", go('typing')) : `
       <div class="cs"><label>${ic('search', 20)}<input id="cfind" type="search" autocomplete="off" placeholder="Mavzu yoki ibora qidiring"></label></div>
@@ -116,7 +116,7 @@ function collocQuiz(items) {
     if (!x) return cdone(`${list.length} tadan ${score} ta to'g'ri javob.`, () => collocQuiz(items));
     const opts = shuffle([x, ...shuffle(items.filter((y) => y.id !== x.id)).slice(0, 3)]);
     const q = x.gap ? `<p class="gapq">${esc(x.gap).replace('____', '<span class="blank">______</span>')}</p>${x.gapuz ? `<p class="gapuz" data-raw>${esc(x.gapuz)}</p>` : ''}<p class="mute small">Bo'sh joyga qaysi ibora mos keladi?</p>`
-      : `<p class="gapq">«${esc(x.uz || '')}»</p><p class="mute small">Inglizchasi qaysi?</p>`;
+      : `<p class="gapq">«${esc(x.uz || '')}»</p><p class="mute small">${window.TEN && /^TKT: /.test(x.topic || '') ? 'Which term is this?' : 'Inglizchasi qaysi?'}</p>`;
     app.innerHTML = `${cframe("Bo'sh joyni to'ldirish", i, list.length)}<div class="panel cq">${q}
       <div class="copts">${opts.map((o) => `<button data-o="${o.id}">${esc(o.phrase)}</button>`).join('')}</div><div id="fb"></div></div>`;
     $$('[data-o]').forEach((b) => (b.onclick = () => {

@@ -94,6 +94,12 @@ async function api(url, body) {
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || "Xatolik chiqdi, qayta urinib ko'ring"), { channel: j.channel });
+  return window.TEN && /^(colloc|topic\?)/.test(url) ? enTopics(j) : j;
+}
+// inglizcha rejim: TKT atamalarining izohi ham inglizcha, mavzuning o'zbekcha nomi ko'rsatilmaydi
+function enTopics(j) {
+  (j.topics || []).forEach((t) => (t.uz = '')); if (j.name) j.uz = '';
+  (j.items || []).forEach((x) => { const e = /^TKT: /.test(x.topic || j.name || '') && TEN[x.phrase]; if (e) Object.assign(x, { uz: e, exu: null, gapuz: '' }); });
   return j;
 }
 

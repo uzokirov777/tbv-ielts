@@ -3,7 +3,7 @@
   const EN = window.EN, on = !!EN; window.LANG = on ? 'en' : 'uz';
   const store = (v) => { try { localStorage.setItem('lang', v); } catch {} };
   const btn = document.getElementById('lang');
-  if (btn) { btn.innerHTML = `<span${on ? '' : ' class="on"'}>UZ</span><span${on ? ' class="on"' : ''}>EN</span>`; btn.setAttribute('aria-label', on ? "O'zbekchaga o'tish" : 'Switch to English'); btn.onclick = () => { store(on ? 'uz' : 'en'); location.reload(); }; }
+  if (btn) { btn.innerHTML = `<span${on ? '' : ' class="on"'}>UZ</span><span${on ? ' class="on"' : ''}>EN</span>`; btn.setAttribute('aria-label', on ? 'Switch to Uzbek' : 'Switch to English'); btn.onclick = () => { store(on ? 'uz' : 'en'); location.reload(); }; }
   window.tr = (s) => s;
   if (!on) return;
   document.documentElement.lang = 'en';
